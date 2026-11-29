@@ -5,18 +5,23 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import ch.ahdis.matchbox.engine.MatchboxEngine;
 import fr.aphp.mapbuilder.model.ParsingError;
 import fr.aphp.mapbuilder.model.ValidationError;
+import fr.aphp.mapbuilder.packages.TestPackages;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.hl7.fhir.exceptions.FHIRException;
 import org.hl7.fhir.r4.model.StructureMap;
+import org.hl7.fhir.utilities.npm.NpmPackage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,9 +42,17 @@ class MatchBoxServiceUnitTest {
 
     MatchBoxService service;
 
+    final Map<String, NpmPackage> sources = new HashMap<>();
+
     @BeforeEach
     void init() {
-        service = new MatchBoxService(engine);
+        service = new MatchBoxService(engine, packageId -> {
+            NpmPackage npm = sources.get(packageId.toString());
+            if (npm == null) {
+                throw new java.io.IOException("not in this test");
+            }
+            return npm;
+        });
     }
 
     @Test
@@ -111,36 +124,37 @@ class MatchBoxServiceUnitTest {
     }
 
     @Test
-    void includePackages_returnsFalse_whenNoIgArgsAreGiven() {
-        // no "-ig" -> empty IG list -> loadCustomGuides logs and returns false
+    void includePackages_doesNotThrow_whenNoIgArgsAreGiven() {
         assertThatCode(() -> service.includePackages(new String[] {})).doesNotThrowAnyException();
     }
 
     @Test
-    void loadCustomGuides_returnsFalse_forNullOrEmptyPaths() {
-        assertThat(service.loadCustomGuides(null)).isFalse();
-        assertThat(service.loadCustomGuides(List.of())).isFalse();
+    void includePackages_doesNotThrow_whenAnIgCannotBeRead(@TempDir Path tmp) {
+        // At startup, a package that cannot be loaded is logged: the server still starts
+        assertThatCode(() -> service.includePackages(
+                        "-ig", tmp.resolve("missing.tgz").toString()))
+                .doesNotThrowAnyException();
     }
 
     @Test
-    void loadCustomGuides_returnsFalse_whenAPathCannotBeRead(@TempDir Path tmp) {
-        assertThat(service.loadCustomGuides(List.of(tmp.resolve("missing.tgz").toString())))
-                .isFalse();
+    void includePackages_loadsTheIgAndItsDependencies(@TempDir Path tmp) throws Exception {
+        Path ig = Files.write(
+                tmp.resolve("ig.tgz"),
+                TestPackages.tgz(Map.of("package.json", TestPackages.manifest("my.ig", "0.1.0", "fr.core", "2.1.0"))));
+        sources.put("fr.core#2.1.0", TestPackages.npm("fr.core", "2.1.0"));
+
+        service.includePackages("-ig", ig.toString());
+
+        verify(engine, times(2)).loadPackage(any());
     }
 
     @Test
-    void loadCustomGuides_returnsTrue_whenTheEngineAcceptsThePackage(@TempDir Path tmp) throws Exception {
-        Path pkg = Files.write(tmp.resolve("ig.tgz"), new byte[] {1, 2, 3});
-        doNothing().when(engine).loadPackage(any());
-
-        assertThat(service.loadCustomGuides(List.of(pkg.toString()))).isTrue();
-    }
-
-    @Test
-    void loadCustomGuides_returnsFalse_whenTheEngineRejectsEveryPackage(@TempDir Path tmp) throws Exception {
-        Path pkg = Files.write(tmp.resolve("ig.tgz"), new byte[] {1, 2, 3});
+    void includePackages_doesNotThrow_whenTheEngineRejectsTheIg(@TempDir Path tmp) throws Exception {
+        Path ig = Files.write(
+                tmp.resolve("ig.tgz"),
+                TestPackages.tgz(Map.of("package.json", TestPackages.manifest("my.ig", "0.1.0"))));
         doThrow(new RuntimeException("bad package")).when(engine).loadPackage(any());
 
-        assertThat(service.loadCustomGuides(List.of(pkg.toString()))).isFalse();
+        assertThatCode(() -> service.includePackages("-ig", ig.toString())).doesNotThrowAnyException();
     }
 }

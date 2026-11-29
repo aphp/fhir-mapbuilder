@@ -1,6 +1,7 @@
 package fr.aphp.mapbuilder.controller;
 
 import fr.aphp.mapbuilder.model.FileUnreadableError;
+import fr.aphp.mapbuilder.model.PackageUnloadableError;
 import fr.aphp.mapbuilder.model.ParsingError;
 import fr.aphp.mapbuilder.model.TransformationError;
 import java.net.URI;
@@ -45,6 +46,14 @@ public class ValidationServerProblems extends ResponseEntityExceptionHandler {
         log.error("Unreadable input file", error);
         return problem(
                 HttpStatus.INTERNAL_SERVER_ERROR, "file-unreadable", "Input file unreadable", error.getMessage());
+    }
+
+    // Not a domain error either (ADR 0004, ADR 0009): only the IG package itself fails a load, never a dependency
+    @ExceptionHandler(PackageUnloadableError.class)
+    public ProblemDetail packageUnloadable(PackageUnloadableError error) {
+        log.error("Unloadable IG package", error);
+        return problem(
+                HttpStatus.INTERNAL_SERVER_ERROR, "package-unloadable", "IG package unloadable", error.getMessage());
     }
 
     // Anything else is a failure of the server, never of the map: a generic message, the detail for the log. Spring's

@@ -1,0 +1,48 @@
+{
+  "resourceType": "StructureDefinition",
+  "id": "GenderRow",
+  "url": "http://aphp.fr/fhir/StructureDefinition/GenderRow",
+  "version": "0.1.0",
+  "name": "GenderRow",
+  "status": "active",
+  "fhirVersion": "4.0.1",
+  "kind": "logical",
+  "abstract": false,
+  "type": "http://aphp.fr/fhir/StructureDefinition/GenderRow",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/Element",
+  "derivation": "specialization",
+  "snapshot": {
+    "element": [
+      {
+        "id": "GenderRow",
+        "path": "GenderRow",
+        "min": 0,
+        "max": "*",
+        "base": { "path": "GenderRow", "min": 0, "max": "*" }
+      },
+      {
+        "id": "GenderRow.patientId",
+        "path": "GenderRow.patientId",
+        "min": 0,
+        "max": "1",
+        "base": { "path": "GenderRow.patientId", "min": 0, "max": "1" },
+        "type": [{ "code": "string" }]
+      },
+      {
+        "id": "GenderRow.gender",
+        "path": "GenderRow.gender",
+        "min": 0,
+        "max": "1",
+        "base": { "path": "GenderRow.gender", "min": 0, "max": "1" },
+        "type": [{ "code": "code" }]
+      }
+    ]
+  },
+  "differential": {
+    "element": [
+      { "id": "GenderRow", "path": "GenderRow" },
+      { "id": "GenderRow.patientId", "path": "GenderRow.patientId", "min": 0, "max": "1", "type": [{ "code": "string" }] },
+      { "id": "GenderRow.gender", "path": "GenderRow.gender", "min": 0, "max": "1", "type": [{ "code": "code" }] }
+    ]
+  }
+}

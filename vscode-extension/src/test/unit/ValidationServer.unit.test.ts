@@ -479,35 +479,61 @@ suite("ValidationServer", () => {
     });
 
     suite("resetAndLoadEngine", () => {
-        test("loads the working package and returns the success message", async () => {
+        const LOAD = {
+            loaded: ["aphp.fhir.fr.dm#0.1.0", "hl7.fhir.fr.core#2.1.0"],
+            missing: [{ package: "aphp.fhir.fr.edsh#dev", reason: "Not found in the package cache." }],
+        };
+
+        test("loads the working package and returns what the server loaded and could not find", async () => {
             http.running = true;
-            http.routes["/api/matchbox/resetAndLoadEngine"] = () => ({ status: 200, data: true });
+            http.routes["/api/matchbox/resetAndLoadEngine"] = () => ({ status: 200, data: LOAD });
 
             const result = await server().resetAndLoadEngine();
 
-            assert.deepStrictEqual(result, {
-                ok: true,
-                data: "New package loading completed successfully. Package path: /ws/output/package.tgz",
-            });
+            assert.deepStrictEqual(result, { ok: true, data: LOAD });
             const [call] = http.callsTo("/api/matchbox/resetAndLoadEngine");
             assert.strictEqual(new URL(call.url).searchParams.get("path"), "/ws/output/package.tgz");
             assert.deepStrictEqual(call.headers, { "X-MapBuilder-Token": TOKEN });
         });
 
-        test("fails when the server did not load the package", async () => {
+        test("fails with the server's problem when the package itself cannot be loaded", async () => {
             http.running = true;
-            http.routes["/api/matchbox/resetAndLoadEngine"] = () => ({ status: 200, data: false });
+            http.routes["/api/matchbox/resetAndLoadEngine"] = () => ({
+                status: 500,
+                data: {
+                    type: "urn:fhir-mapbuilder:problem:package-unloadable",
+                    title: "IG package unloadable",
+                    status: 500,
+                    detail: "The IG package could not be loaded. See the validation server logs.",
+                },
+            });
 
             const result = await server().resetAndLoadEngine();
 
             assert.deepStrictEqual(result, {
                 ok: false,
-                message: "the validation server could not load /ws/output/package.tgz",
+                message: "The IG package could not be loaded. See the validation server logs.",
+                problem: {
+                    type: "package-unloadable",
+                    detail: "The IG package could not be loaded. See the validation server logs.",
+                },
+            });
+        });
+
+        test("fails when the answer does not say what was loaded", async () => {
+            http.running = true;
+            http.routes["/api/matchbox/resetAndLoadEngine"] = () => ({ status: 200, data: true });
+
+            const result = await server().resetAndLoadEngine();
+
+            assert.deepStrictEqual(result, {
+                ok: false,
+                message: "the validation server gave no account of what it loaded from /ws/output/package.tgz",
             });
         });
 
         test("starts the server first", async () => {
-            http.routes["/api/matchbox/resetAndLoadEngine"] = () => ({ status: 200, data: true });
+            http.routes["/api/matchbox/resetAndLoadEngine"] = () => ({ status: 200, data: LOAD });
 
             assert.strictEqual((await server().resetAndLoadEngine()).ok, true);
             assert.strictEqual(launcher.spawns.length, 1);

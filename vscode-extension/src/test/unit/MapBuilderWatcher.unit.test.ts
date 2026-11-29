@@ -19,13 +19,13 @@ import {
     Uri,
     window,
 } from "./vscode.mock";
-import { makeLogger, noopChannel, standardTeardown } from "./_helpers";
+import { LOADED, makeLogger, MISSING_WARNING, noopChannel, PARTLY_LOADED, standardTeardown } from "./_helpers";
 
 function makeServer(): ValidationServer {
     return {
         ensureRunning: sinon.stub().resolves({ ok: true, data: { started: false } }),
         parseStructureMap: sinon.stub().resolves({ ok: true, data: undefined }),
-        resetAndLoadEngine: sinon.stub().resolves({ ok: true, data: "loaded" }),
+        resetAndLoadEngine: sinon.stub().resolves({ ok: true, data: { loaded: ["my.ig#0.1.0"], missing: [] } }),
     } as unknown as ValidationServer;
 }
 
@@ -97,6 +97,36 @@ suite("MapBuilderWatcher", () => {
             assert.strictEqual(parseAll.called, true);
         });
 
+        test("warns, without a modal, about the dependencies that could not be loaded", async () => {
+            (server.resetAndLoadEngine as sinon.SinonStub).resolves({ ok: true, data: PARTLY_LOADED });
+            const warn = sinon.stub(window, "showWarningMessage");
+            const logger = makeLogger();
+            const w = new MapBuilderWatcher(logger, server, new FmlDiagnostics(diagnostics as never));
+            sinon.stub(w, "parseAllFmlFiles").resolves(0);
+
+            await w.loadPackageAndParseFmlFiles();
+
+            assert.deepStrictEqual(warn.firstCall.args, [MISSING_WARNING]);
+            const lines = (logger.appendLine as sinon.SinonSpy).getCalls().map((c) => c.args[0] as string);
+            assert.ok(
+                lines.some((l) =>
+                    l.includes("aphp.edsh#dev: Not found in the package cache or on the package servers."),
+                ),
+                "the reason of each missing dependency goes to the output channel",
+            );
+        });
+
+        test("does not warn when every dependency was loaded", async () => {
+            (server.resetAndLoadEngine as sinon.SinonStub).resolves({ ok: true, data: LOADED });
+            const warn = sinon.stub(window, "showWarningMessage");
+            const w = makeWatcher();
+            sinon.stub(w, "parseAllFmlFiles").resolves(0);
+
+            await w.loadPackageAndParseFmlFiles();
+
+            assert.strictEqual(warn.called, false);
+        });
+
         test("shows an error when the package fails to load", async () => {
             (server.resetAndLoadEngine as sinon.SinonStub).resolves({ ok: false, message: "HTTP 500" });
             const err = sinon.stub(window, "showErrorMessage");
@@ -143,7 +173,7 @@ suite("MapBuilderWatcher", () => {
         });
 
         test("a package reload re-parses nothing and shows no per-file toast", async () => {
-            (server.resetAndLoadEngine as sinon.SinonStub).resolves({ ok: true, data: "loaded" });
+            (server.resetAndLoadEngine as sinon.SinonStub).resolves({ ok: true, data: LOADED });
             const w = makeWatcher();
             collect.callsFake((_p, files) => (files as string[]).push("/ws/a.fml", "/ws/b.fml"));
             const err = sinon.stub(window, "showErrorMessage");

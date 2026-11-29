@@ -1,12 +1,13 @@
 package fr.aphp.mapbuilder.controller;
 
 import fr.aphp.mapbuilder.model.FileUnreadableError;
+import fr.aphp.mapbuilder.model.PackageUnloadableError;
 import fr.aphp.mapbuilder.model.ParsingError;
 import fr.aphp.mapbuilder.model.TransformationError;
 import fr.aphp.mapbuilder.model.ValidationError;
+import fr.aphp.mapbuilder.packages.PackageLoad;
 import fr.aphp.mapbuilder.service.MatchBoxService;
 import java.io.IOException;
-import java.util.List;
 import org.hl7.fhir.r4.model.StructureMap;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -52,9 +53,10 @@ public class MatchBoxController {
         return ResponseEntity.ok("structureMap is parsed!");
     }
 
+    /** The IG package and its dependencies (ADR 0009): a dependency that cannot be loaded is reported, not failed. */
     @GetMapping("/resetAndLoadEngine")
-    public ResponseEntity<Boolean> path(@RequestParam String path) {
-        boolean result = this.matchBoxService.resetAndLoadEngine(List.of(path));
-        return ResponseEntity.ok(result);
+    public PackageLoad resetAndLoadEngine(@RequestParam String path) throws PackageUnloadableError {
+        log.info("Get Reset And Load Engine Request, path:{}", path);
+        return matchBoxService.resetAndLoadEngine(path);
     }
 }

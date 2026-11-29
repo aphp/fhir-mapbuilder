@@ -181,10 +181,13 @@ suite("Extension Commands Test Suite", () => {
     });
 
     test("loadPackageAndParseFmlFiles should log engine message and parsed file count", async () => {
-        const engineMessage = "Engine loaded successfully.";
+        const engineMessage = "Package my.ig#0.1.0 loaded, with fr.core#2.1.0.";
         const parsedCount = 2;
 
-        mockApi.resetAndLoadEngine.resolves({ ok: true, data: engineMessage });
+        mockApi.resetAndLoadEngine.resolves({
+            ok: true,
+            data: { loaded: ["my.ig#0.1.0", "fr.core#2.1.0"], missing: [] },
+        });
         const parseStub = sinon.stub(mapBuilderWatcherInstance, "parseAllFmlFiles").resolves(parsedCount);
 
         const loggerStub = sinon.stub(mapBuilderWatcherInstance["logger"], "appendLine");

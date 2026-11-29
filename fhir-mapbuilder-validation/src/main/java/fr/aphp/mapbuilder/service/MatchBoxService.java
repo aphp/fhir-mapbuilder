@@ -3,13 +3,16 @@ package fr.aphp.mapbuilder.service;
 import ch.ahdis.matchbox.engine.MatchboxEngine;
 import ch.ahdis.matchbox.engine.cli.VersionUtil;
 import fr.aphp.mapbuilder.model.FileUnreadableError;
+import fr.aphp.mapbuilder.model.PackageUnloadableError;
 import fr.aphp.mapbuilder.model.ParsingError;
 import fr.aphp.mapbuilder.model.TransformationError;
 import fr.aphp.mapbuilder.model.ValidationError;
+import fr.aphp.mapbuilder.packages.PackageLoad;
+import fr.aphp.mapbuilder.packages.PackageLoader;
+import fr.aphp.mapbuilder.packages.PackageSource;
 import fr.aphp.mapbuilder.utils.FileUtils;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -25,7 +28,6 @@ import org.hl7.fhir.r5.elementmodel.Manager;
 import org.hl7.fhir.r5.fhirpath.FHIRLexer;
 import org.hl7.fhir.utilities.validation.ValidationMessage;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.core.io.FileSystemResource;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -34,14 +36,16 @@ public class MatchBoxService {
     private static final Pattern LEXER_POSITION_PREFIX = Pattern.compile("^Error @\\d+, \\d+: ");
 
     private MatchboxEngine engine;
+    private final PackageLoader packages;
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(MatchBoxService.class);
 
     private String paramsPath;
     private String resultPath;
     private String qualityAssessmentPath;
 
-    public MatchBoxService(@Qualifier("matchboxEngineR4") MatchboxEngine matchboxEngine) {
+    public MatchBoxService(@Qualifier("matchboxEngineR4") MatchboxEngine matchboxEngine, PackageSource packages) {
         this.engine = matchboxEngine;
+        this.packages = new PackageLoader(packages);
     }
 
     // method that set path to files for each case with a datetime formated
@@ -175,14 +179,21 @@ public class MatchBoxService {
         return error;
     }
 
+    // Startup (-ig): a package that cannot be loaded is logged, and the server still starts
     public void includePackages(String... args) {
-        try {
-            boolean result = this.includePackages(getIgs(args));
-            if (result) {
-                log.info("Packages included successfully.");
+        log.info("Initializing Packages. Memory Info: {}", VersionUtil.getMemory());
+        List<String> igs = getIgs(args);
+        if (igs.isEmpty()) {
+            log.warn("No implementation guides found in parameters.");
+            return;
+        }
+        for (String ig : igs) {
+            try {
+                PackageLoad load = packages.load(engine, ig);
+                log.info("Packages loaded: {}, missing: {}", load.loaded(), load.missing());
+            } catch (PackageUnloadableError e) {
+                log.error("Error loading package. IG path: {}", ig, e);
             }
-        } catch (Exception e) {
-            log.error("Error loading packages, message: {}", e.getMessage());
         }
     }
 
@@ -200,39 +211,9 @@ public class MatchBoxService {
         return igs;
     }
 
-    public boolean includePackages(List<String> igPaths) {
-        log.info("Initializing Packages. Memory Info: {}", VersionUtil.getMemory());
-        // Load custom implementation guides from igPaths
-        return loadCustomGuides(igPaths);
-    }
-
-    public boolean resetAndLoadEngine(List<String> packagePaths) {
+    public PackageLoad resetAndLoadEngine(String packagePath) throws PackageUnloadableError {
         this.engine = new MatchboxEngine.MatchboxEngineBuilder().getEngineR4();
-        return includePackages(packagePaths);
-    }
-
-    /**
-     * Loads custom implementation guides from a list of paths.
-     */
-    public boolean loadCustomGuides(List<String> igPaths) {
-        if (igPaths == null || igPaths.isEmpty()) {
-            log.warn("No implementation guides found in parameters.");
-            return false;
-        }
-
-        log.info("Loading packages from output folder. IG paths: {}", String.join(", ", igPaths));
-        boolean success = false;
-
-        for (String igPath : igPaths) {
-            try (InputStream inputStream = new FileSystemResource(igPath).getInputStream()) {
-                engine.loadPackage(inputStream);
-                success = true;
-            } catch (Exception e) {
-                log.error("Error loading package from output folder. IG path: {}", igPath, e);
-            }
-        }
-
-        return success;
+        return packages.load(engine, packagePath);
     }
 
     private void handleExistingResource(StructureMap sm) {

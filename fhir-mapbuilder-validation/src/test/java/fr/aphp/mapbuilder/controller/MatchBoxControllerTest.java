@@ -3,7 +3,6 @@ package fr.aphp.mapbuilder.controller;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
@@ -13,11 +12,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import fr.aphp.mapbuilder.model.FileUnreadableError;
+import fr.aphp.mapbuilder.model.PackageUnloadableError;
 import fr.aphp.mapbuilder.model.ParsingError;
 import fr.aphp.mapbuilder.model.TransformationError;
 import fr.aphp.mapbuilder.model.ValidationError;
+import fr.aphp.mapbuilder.packages.MissingPackage;
+import fr.aphp.mapbuilder.packages.PackageId;
+import fr.aphp.mapbuilder.packages.PackageLoad;
 import fr.aphp.mapbuilder.service.MatchBoxService;
 import java.io.IOException;
+import java.util.List;
 import org.hl7.fhir.r4.model.StructureMap;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -200,12 +204,36 @@ class MatchBoxControllerTest {
     // ---- /api/matchbox/resetAndLoadEngine -----------------------------------------
 
     @Test
-    void resetAndLoadEngine_returns200WithResult() throws Exception {
-        when(matchBoxService.resetAndLoadEngine(anyList())).thenReturn(true);
+    void resetAndLoadEngine_answersTheLoadedAndTheMissingPackages() throws Exception {
+        when(matchBoxService.resetAndLoadEngine("ig.tgz"))
+                .thenReturn(new PackageLoad(
+                        List.of(new PackageId("aphp.fhir.fr.dm", "0.1.0"), new PackageId("hl7.fhir.fr.core", "2.1.0")),
+                        List.of(new MissingPackage(new PackageId("aphp.fhir.fr.edsh", "dev"), "Not found."))));
 
         mockMvc.perform(get("/api/matchbox/resetAndLoadEngine").param("path", "ig.tgz"))
                 .andExpect(status().isOk())
-                .andExpect(content().string("true"));
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(content().json("""
+                                {"loaded": ["aphp.fhir.fr.dm#0.1.0", "hl7.fhir.fr.core#2.1.0"],
+                                 "missing": [{"package": "aphp.fhir.fr.edsh#dev", "reason": "Not found."}]}
+                                """, true));
+    }
+
+    @Test
+    void resetAndLoadEngine_answers500WithAPackageUnloadableProblem_whenTheIgPackageCannotBeLoaded() throws Exception {
+        when(matchBoxService.resetAndLoadEngine(anyString()))
+                .thenThrow(new PackageUnloadableError(
+                        "The IG package could not be loaded. See the validation server logs.",
+                        new IOException("/home/alice/ig/package.tgz is not a gzip")));
+
+        mockMvc.perform(get("/api/matchbox/resetAndLoadEngine").param("path", "ig.tgz"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value("urn:fhir-mapbuilder:problem:package-unloadable"))
+                .andExpect(jsonPath("$.title").value("IG package unloadable"))
+                .andExpect(jsonPath("$.detail")
+                        .value("The IG package could not be loaded. See the validation server logs."))
+                .andExpect(content().string(not(containsString("/home/alice"))));
     }
 
     @Test

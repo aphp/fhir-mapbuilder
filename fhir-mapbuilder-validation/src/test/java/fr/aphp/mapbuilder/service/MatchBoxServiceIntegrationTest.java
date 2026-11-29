@@ -8,6 +8,7 @@ import com.jayway.jsonpath.JsonPath;
 import fr.aphp.mapbuilder.model.FileUnreadableError;
 import fr.aphp.mapbuilder.model.ParsingError;
 import fr.aphp.mapbuilder.model.TransformationError;
+import fr.aphp.mapbuilder.packages.TestPackages;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -41,7 +42,7 @@ class MatchBoxServiceIntegrationTest {
     @BeforeAll
     void setUp() throws Exception {
         MatchboxEngine engine = new MatchboxEngine.MatchboxEngineBuilder().getEngineR4();
-        service = new MatchBoxService(engine);
+        service = new MatchBoxService(engine, TestPackages.noSource());
         fml = copyResource("integration/tiny.map", "tiny.map");
         // tiny.map with the "->" of the rule on line 7 removed
         brokenFml = copyResource("integration/broken-syntax.map", "broken-syntax.map");
