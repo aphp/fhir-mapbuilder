@@ -8,10 +8,11 @@ import { MapBuilderWatcher } from "../../MapBuilderWatcher";
 import type { ValidationServer } from "../../ValidationServer";
 import * as utils from "../../utils";
 import { setWorkspaceFolders, Uri, window } from "./vscode.mock";
-import { noopChannel, standardTeardown } from "./_helpers";
+import { makeLogger, noopChannel, standardTeardown } from "./_helpers";
 
 function makeServer(): ValidationServer {
     return {
+        ensureRunning: sinon.stub().resolves({ ok: true, data: { started: false } }),
         parseStructureMap: sinon.stub().resolves({ ok: true, data: undefined }),
         resetAndLoadEngine: sinon.stub().resolves({ ok: true, data: "loaded" }),
     } as unknown as ValidationServer;
@@ -103,6 +104,53 @@ suite("MapBuilderWatcher", () => {
 
         assert.strictEqual(total, 3);
         assert.strictEqual(perPath.calledOnce, true);
+    });
+
+    suite("parseAllFmlFiles when the validation server cannot start (#283)", () => {
+        const cause = "Invalid Java version. Expected >= 21, got 17";
+
+        setup(() => {
+            (server.ensureRunning as sinon.SinonStub).resolves({ ok: false, message: cause });
+            (server.parseStructureMap as sinon.SinonStub).resolves({ ok: false, message: cause });
+        });
+
+        test("logs the cause once instead of one error toast per file", async () => {
+            const logger = makeLogger();
+            const w = new MapBuilderWatcher(logger, server);
+            collect.callsFake((_p, files) => (files as string[]).push("/ws/a.fml", "/ws/b.fml", "/ws/c.fml"));
+            const err = sinon.stub(window, "showErrorMessage");
+
+            const parsed = await w.parseAllFmlFiles();
+
+            assert.strictEqual(parsed, 0);
+            assert.strictEqual(err.called, false);
+            assert.strictEqual((server.parseStructureMap as sinon.SinonStub).called, false);
+            const lines = (logger.appendLine as sinon.SinonSpy).getCalls().map((c) => c.args[0] as string);
+            assert.strictEqual(lines.filter((l) => l.includes(cause)).length, 1);
+        });
+
+        test("a package reload re-parses nothing and shows no per-file toast", async () => {
+            (server.resetAndLoadEngine as sinon.SinonStub).resolves({ ok: true, data: "loaded" });
+            const w = makeWatcher();
+            collect.callsFake((_p, files) => (files as string[]).push("/ws/a.fml", "/ws/b.fml"));
+            const err = sinon.stub(window, "showErrorMessage");
+
+            await w.loadPackageAndParseFmlFiles();
+            await new Promise((resolve) => setImmediate(resolve)); // the re-parse is not awaited
+
+            assert.strictEqual(err.called, false);
+            assert.strictEqual((server.parseStructureMap as sinon.SinonStub).called, false);
+        });
+
+        test("a single saved file still reports its parse failure", async () => {
+            const w = makeWatcher();
+            collect.callsFake((_p, files) => (files as string[]).push("/ws/a.fml"));
+            const err = sinon.stub(window, "showErrorMessage");
+
+            await w.parseFmlFilesFromPath(Uri.file("/ws/a.fml") as never, undefined, "change");
+
+            assert.strictEqual(err.calledOnceWith(`Error parsing StructureMap in file /ws/a.fml: ${cause}`), true);
+        });
     });
 
     test("dispose tears both watchers down", () => {
