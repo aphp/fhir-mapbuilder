@@ -394,3 +394,44 @@ the Java suite (including the #276 regression test) runs with both separators. I
 not the `os-smoke` job of 2026-09-20 back: no macOS (same separator as Linux), no jar
 smoke test and no extension tests. It runs what the Linux suite cannot check. It is
 not a required check of the `main` ruleset until it is stably green (ADR 0001).
+
+### 2026-11-29 — the Maven cache falls back on a prefix, and the resolver retries 429s longer
+
+On 2026-11-25 three Java jobs failed before compiling anything: Maven Central answered
+`429 Too Many Requests` on the Spring Boot parent POM (#279). A rerun passed both
+times. `actions/setup-java` with `cache: maven` keys its cache on the hash of
+`pom.xml` and has no fallback, so every change to `pom.xml` (release-please bumps,
+Dependabot Maven bumps, build configuration) started with an empty `~/.m2`. The four
+Java jobs of `ci.yml` then downloaded the whole dependency tree from Central at the
+same time. The release PR is the worst case: its `workflow_dispatch` run and its
+`pull_request` run both start cold on the same `pom.xml`.
+
+- **Fallback cache.** The five Java jobs (`lint-java`, `test-java`,
+  `test-java-windows`, `build` in `ci.yml`, and `build` in `release.yml`) drop
+  `cache: maven` for an `actions/cache` step on `~/.m2/repository`. The key is
+  `maven-<runner.os>-<hash of pom.xml>`, the restore key is the `maven-<runner.os>-`
+  prefix. A `pom.xml` change restores the latest cache for that OS and downloads
+  only the delta. The key is shared by the jobs of one OS, not one key per job: a
+  Maven cache weighs about 300 MiB and the repository has 10 GiB of cache. As
+  before, the first job to finish saves the cache, so the others may download their
+  own plugins again on later runs.
+- **Retries.** `fhir-mapbuilder-validation/.mvn/maven.config` sets
+  `aether.connector.http.retryHandler.count=6` and
+  `aether.connector.http.retryHandler.interval=10000`. Maven 3.9.x (Resolver 1.9.x,
+  the names were read in `maven-resolver-transport-http` 1.9.18) already retries
+  429, 502, 503 and 504. The wait is the `Retry-After` header when Central sends
+  one, otherwise `n × interval`. The defaults (3 retries, 5 s) give up after
+  30 s of waiting. The new values wait up to 10 + 20 + … + 60 = 210 s. The file also
+  applies to local builds, where it only changes behaviour when a repository
+  throttles. `interval` and `serviceUnavailable` exist since Resolver 1.9.16
+  (Maven 3.9.5). Resolver 2 (Maven 4) renames the prefix to
+  `aether.transport.http.retryHandler`, so the file must be revisited then.
+- **Not done.** One job that resolves the tree and fans out to the others through
+  `needs:` (option 3 of #279) would serialise the CI. It is not needed while the
+  two measures above hold.
+- **Cost.** A cache restored from the prefix keeps the artifacts of the previous
+  versions and is saved again under the new key, so the chain never prunes itself:
+  GitHub evicting old entries (7 days without access) does not shrink the new one.
+  To start from scratch, delete the `maven-*` caches with `gh cache delete`. The
+  `maven-` key does not match the `setup-java-…` caches, so the first run after
+  this change starts cold once, on Linux and on Windows; the retries cover it.
