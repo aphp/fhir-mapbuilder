@@ -9,9 +9,10 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import fr.aphp.mapbuilder.model.CompilationError;
+import fr.aphp.mapbuilder.model.FileUnreadableError;
 import fr.aphp.mapbuilder.model.ParsingError;
 import fr.aphp.mapbuilder.model.TransformationError;
 import fr.aphp.mapbuilder.model.ValidationError;
@@ -23,7 +24,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 /**
  * Teste les codes HTTP et le mapping d'erreurs des endpoints, pas la logique de
@@ -54,28 +57,36 @@ class MatchBoxControllerTest {
     }
 
     @Test
-    void validate_returns500_whenCompileReturnsNull() throws Exception {
+    void validate_answers500WithAnInternalProblem_whenCompileReturnsNull() throws Exception {
         when(matchBoxService.compile(anyString())).thenReturn(null);
 
-        mockMvc.perform(get("/api/matchbox/validate")
-                        .param("source", "map.fml")
-                        .param("data", "data.json")
-                        .param("output", "out"))
-                .andExpect(status().isInternalServerError())
-                .andExpect(content().string("StructureMap is null!"));
+        expectInternalProblem(performValidate());
     }
 
     @Test
-    void validate_returns500_whenValidationFails() throws Exception {
+    void validate_answers500WithAnInternalProblem_whenTheValidationEngineFails() throws Exception {
+        // A failing validation is an engine failure: the map's own findings go to qa.json, not to an error
         when(matchBoxService.compile(anyString())).thenReturn(new StructureMap());
-        doThrow(new ValidationError("bad map")).when(matchBoxService).validate(any());
+        doThrow(new ValidationError("engine exploded", new IllegalStateException()))
+                .when(matchBoxService)
+                .validate(any());
 
-        mockMvc.perform(get("/api/matchbox/validate")
-                        .param("source", "map.fml")
-                        .param("data", "data.json")
-                        .param("output", "out"))
-                .andExpect(status().isInternalServerError())
-                .andExpect(content().string(containsString("Error during validation")));
+        expectInternalProblem(performValidate()).andExpect(content().string(not(containsString("engine exploded"))));
+    }
+
+    @Test
+    void validate_answers422WithATransformationProblem_whenTheEngineCannotTransformTheData() throws Exception {
+        when(matchBoxService.compile(anyString())).thenReturn(new StructureMap());
+        doThrow(new TransformationError("Rule \"r1\": no source", new IllegalStateException()))
+                .when(matchBoxService)
+                .transform(any(), anyString(), anyString());
+
+        performValidate()
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value("urn:fhir-mapbuilder:problem:transformation"))
+                .andExpect(jsonPath("$.detail").value("Rule \"r1\": no source"))
+                .andExpect(jsonPath("$.line").doesNotExist());
     }
 
     @Test
@@ -85,43 +96,32 @@ class MatchBoxControllerTest {
     }
 
     @Test
-    void validate_returns500_whenSetPathsThrows() throws Exception {
+    void validate_answers500WithAnInternalProblem_whenSetPathsThrows() throws Exception {
         doThrow(new IOException("disk full")).when(matchBoxService).setPaths(anyString());
 
-        mockMvc.perform(get("/api/matchbox/validate")
-                        .param("source", "map.fml")
-                        .param("data", "data.json")
-                        .param("output", "out"))
-                .andExpect(status().isInternalServerError())
-                .andExpect(content().string(containsString("Unexpected error")));
+        expectInternalProblem(performValidate()).andExpect(content().string(not(containsString("disk full"))));
     }
 
     @Test
-    void validate_returns500_whenTransformationFails() throws Exception {
-        when(matchBoxService.compile(anyString())).thenReturn(new StructureMap());
-        doThrow(new TransformationError("bad transform"))
-                .when(matchBoxService)
-                .transform(any(), anyString(), anyString());
-
-        mockMvc.perform(get("/api/matchbox/validate")
-                        .param("source", "map.fml")
-                        .param("data", "data.json")
-                        .param("output", "out"))
-                .andExpect(status().isInternalServerError())
-                .andExpect(content().string(containsString("Error during transformation")));
-    }
-
-    @Test
-    void validate_returns500_whenTransformRaisesIoError() throws Exception {
+    void validate_answers500WithAnInternalProblem_whenWritingTheResultFails() throws Exception {
         when(matchBoxService.compile(anyString())).thenReturn(new StructureMap());
         doThrow(new IOException("io boom")).when(matchBoxService).transform(any(), anyString(), anyString());
 
-        mockMvc.perform(get("/api/matchbox/validate")
-                        .param("source", "map.fml")
-                        .param("data", "data.json")
-                        .param("output", "out"))
-                .andExpect(status().isInternalServerError())
-                .andExpect(content().string(containsString("IO Error")));
+        expectInternalProblem(performValidate()).andExpect(content().string(not(containsString("io boom"))));
+    }
+
+    private ResultActions performValidate() throws Exception {
+        return mockMvc.perform(get("/api/matchbox/validate")
+                .param("source", "map.fml")
+                .param("data", "data.json")
+                .param("output", "out"));
+    }
+
+    private static ResultActions expectInternalProblem(ResultActions result) throws Exception {
+        return result.andExpect(status().isInternalServerError())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value("urn:fhir-mapbuilder:problem:internal"))
+                .andExpect(jsonPath("$.detail").value("Unexpected error. See the validation server logs."));
     }
 
     // ---- /api/matchbox/parse --------------------------------------------------
@@ -134,12 +134,62 @@ class MatchBoxControllerTest {
     }
 
     @Test
-    void parse_returns500_whenServiceThrows() throws Exception {
-        when(matchBoxService.parse(anyString())).thenThrow(new ParsingError("boom", new RuntimeException()));
+    void parse_answers422WithAnFmlSyntaxProblem_whenTheParserRejectsTheMap() throws Exception {
+        when(matchBoxService.parse(anyString()))
+                .thenThrow(new ParsingError(
+                        "Error during parsing process: Error @7, 18: Found \"tgt\" expecting \";\"",
+                        "Found \"tgt\" expecting \";\"",
+                        7,
+                        18,
+                        new RuntimeException()));
+
+        mockMvc.perform(get("/api/matchbox/parse").param("source", "map.fml"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value("urn:fhir-mapbuilder:problem:fml-syntax"))
+                .andExpect(jsonPath("$.status").value(422))
+                .andExpect(jsonPath("$.detail").value("Found \"tgt\" expecting \";\""))
+                .andExpect(jsonPath("$.line").value(7))
+                .andExpect(jsonPath("$.column").value(18));
+    }
+
+    @Test
+    void parse_leavesThePositionOut_whenTheParserGivesNone() throws Exception {
+        when(matchBoxService.parse(anyString()))
+                .thenThrow(new ParsingError("Error during parsing process: boom", "boom", null, null, null));
+
+        mockMvc.perform(get("/api/matchbox/parse").param("source", "map.fml"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail").value("boom"))
+                .andExpect(jsonPath("$.line").doesNotExist())
+                .andExpect(jsonPath("$.column").doesNotExist());
+    }
+
+    @Test
+    void parse_answers500WithAFileUnreadableProblem_withoutThePath() throws Exception {
+        when(matchBoxService.parse(anyString()))
+                .thenThrow(new FileUnreadableError(
+                        "The FML file could not be read. See the validation server logs.",
+                        new java.nio.file.NoSuchFileException("/home/alice/secret.fml")));
 
         mockMvc.perform(get("/api/matchbox/parse").param("source", "map.fml"))
                 .andExpect(status().isInternalServerError())
-                .andExpect(content().string(containsString("Unexpected error")));
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value("urn:fhir-mapbuilder:problem:file-unreadable"))
+                .andExpect(
+                        jsonPath("$.detail").value("The FML file could not be read. See the validation server logs."))
+                .andExpect(content().string(not(containsString("secret.fml"))));
+    }
+
+    @Test
+    void parse_keepsSpringsOwnStatus_forASpringErrorThatIsNotAnErrorResponse() throws Exception {
+        // TypeMismatchException is resolved to 400 by Spring; the catch-all must not turn it into a 500 "internal"
+        when(matchBoxService.parse(anyString()))
+                .thenThrow(new org.springframework.beans.TypeMismatchException("abc", Integer.class));
+
+        mockMvc.perform(get("/api/matchbox/parse").param("source", "map.fml"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(not(containsString("urn:fhir-mapbuilder:problem:internal"))));
     }
 
     @Test
@@ -171,35 +221,14 @@ class MatchBoxControllerTest {
                 .when(matchBoxService)
                 .setPaths(anyString());
 
-        mockMvc.perform(get("/api/matchbox/validate")
-                        .param("source", "map.fml")
-                        .param("data", "data.json")
-                        .param("output", "out"))
-                .andExpect(status().isInternalServerError())
-                .andExpect(content().string(containsString("Unexpected error during validation")))
-                .andExpect(content().string(not(containsString("secret.key"))));
+        expectInternalProblem(performValidate()).andExpect(content().string(not(containsString("secret.key"))));
     }
 
     @Test
     void parse_hidesUnexpectedExceptionDetails_fromTheResponse() throws Exception {
         when(matchBoxService.parse(anyString())).thenThrow(new IllegalStateException("/home/alice/secret.key"));
 
-        mockMvc.perform(get("/api/matchbox/parse").param("source", "map.fml"))
-                .andExpect(status().isInternalServerError())
-                .andExpect(content().string(containsString("Unexpected error during parsing")))
+        expectInternalProblem(mockMvc.perform(get("/api/matchbox/parse").param("source", "map.fml")))
                 .andExpect(content().string(not(containsString("secret.key"))));
-    }
-
-    @Test
-    void validate_keepsTheFmlCompilationMessage_becauseItIsTheProductOutput() throws Exception {
-        when(matchBoxService.compile(anyString()))
-                .thenThrow(new CompilationError("Error during compilation process: line 3, unexpected token"));
-
-        mockMvc.perform(get("/api/matchbox/validate")
-                        .param("source", "map.fml")
-                        .param("data", "data.json")
-                        .param("output", "out"))
-                .andExpect(status().isInternalServerError())
-                .andExpect(content().string(containsString("line 3, unexpected token")));
     }
 }

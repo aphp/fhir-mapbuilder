@@ -1,0 +1,87 @@
+# 8. Problem details for validation server errors
+
+Date: 2026-11-29
+
+## Status
+
+Accepted.
+
+Comes from #284. The research behind it is in
+`docs/research/0284-typed-validation-server-errors.md`. Also covers #288.
+
+## Context
+
+Every failure of `/api/matchbox/parse` and `/api/matchbox/validate` came back
+as HTTP 500 with a free-text body. The extension could not tell an error in the
+user's map from a failure of the server, and it could not point at the line of
+an FML syntax error.
+
+What the engine can tell apart, per the research:
+
+- **FML syntax errors.** The lexer's exception carries a 1-based line and
+  column that mark the end of the offending token. Only parse errors have a
+  position.
+- **Transformation errors.** The engine's text, without a position.
+- **Validation findings.** These never fail a request: they go to `qa.json`.
+
+## Decision
+
+Errors of those two endpoints are `application/problem+json` (RFC 9457,
+Spring's `ProblemDetail`), with `type` = `urn:fhir-mapbuilder:problem:<name>`:
+
+| `type` | Status | When | `detail` |
+|---|---|---|---|
+| `fml-syntax` | 422 | the FML parser rejects the map (a `FHIRException`) | the parser's text, without its `Error @l, c: ` prefix, plus `line` and `column` when the lexer gives them |
+| `transformation` | 422 | the engine cannot transform the data with the map (writing the output folder is not part of it) | the engine's text |
+| `file-unreadable` | 500 | the `.fml` or the data file cannot be read | a generic text |
+| `internal` | 500 | anything else | `Unexpected error. See the validation server logs.` |
+
+- Responses on success do not change (`200`, `text/plain`).
+- Spring's own errors, such as a missing parameter or a type mismatch, keep
+  their status and headers: the advice extends `ResponseEntityExceptionHandler`,
+  and Spring picks the most specific handler before the catch-all.
+- A failure inside the parser that is not a `FHIRException` is the server's,
+  not the map's: it is `internal`.
+- Every exception keeps its cause, so the log has the full trace. Only the two
+  domain types (`fml-syntax`, `transformation`) carry the engine's text in the
+  response. The others stay generic, as ADR 0004 requires.
+- `ValidationServerProblems`, a `@RestControllerAdvice` scoped to
+  `MatchBoxController`, holds the mapping. The controller has no `try/catch`.
+- The extension reads the problem into its `Result`, and shows an `fml-syntax`
+  error that has a position as a diagnostic on the token in the `.fml`. The
+  diagnostic goes away once the map parses: on a success, and on a
+  `transformation` error, which comes after a successful parse. An `fml-syntax`
+  error without a position also removes it, since the old position is stale. Any
+  other failure (server unreachable, unreadable file) leaves it as it is.
+- The extension ignores a `type` it does not know and reads the body as text.
+
+The only engine-specific code is the `instanceof` on
+`FHIRLexer.FHIRLexerException`. At the Matchbox 5 migration (#248), its package
+changes from `org.hl7.fhir.r5.fhirpath` to `org.hl7.fhir.services.fhirpath`,
+and the compiler points at that import.
+
+## Considered options
+
+- **A home-made JSON body** (`{ type, message, line?, column? }`). Rejected: RFC
+  9457 costs the same with Spring and is readable from `curl` for a
+  standalone jar.
+- **A FHIR `OperationOutcome`.** Rejected: heavier to build and to read, for no
+  gain to the only client.
+- **Always 500, with the type in the body only.** Rejected: the status would no
+  longer say whether the user can fix the error.
+- **Failing `/validate` on validation findings of severity ERROR.** Not done:
+  that would change what "validation completed" means for the user, and is a
+  separate decision.
+
+## Consequences
+
+- A client that read the old text body (`Unexpected error: …`) must read
+  `detail` instead. The extension and the server ship together (ADR 0004).
+- The column is the end of the token. The extension finds the token's start by
+  scanning back over word characters (`[A-Za-z0-9_]`). For a punctuation token
+  such as `->`, it marks only the character before the column.
+- The 4.1.21 lexer has two known gaps, both fixed in matchbox 5:
+  - some truncated inputs make the lexer throw a
+    `StringIndexOutOfBoundsException`, which is not a `FHIRException` and so
+    comes back as `internal`;
+  - an unclosed `/*` comment raises no error at all.

@@ -8,6 +8,7 @@ import vscode, {
     WorkspaceConfiguration,
 } from "vscode";
 import fs from "fs";
+import { FmlDiagnostics } from "./FmlDiagnostics";
 import { ValidationServer } from "./ValidationServer";
 import { executeWithProgress, getDataFile, logData } from "./utils";
 import { UiConstants } from "./constants/UiConstants";
@@ -19,7 +20,11 @@ export class FmlValidation {
     config: WorkspaceConfiguration;
     server: ValidationServer;
 
-    constructor(outputChannel: OutputChannel, server: ValidationServer) {
+    constructor(
+        outputChannel: OutputChannel,
+        server: ValidationServer,
+        private readonly diagnostics: FmlDiagnostics,
+    ) {
         this.logger = outputChannel;
         this.config = workspace.getConfiguration(UiConstants.configName);
         this.server = server;
@@ -76,6 +81,9 @@ export class FmlValidation {
         await executeWithProgress("Validation in progress...", async () => {
             const sourceFilePath = window.activeTextEditor?.document.uri.fsPath ?? "";
             const result = await this.server.validateStructureMap(sourceFilePath, getDataFile());
+            if (sourceFilePath) {
+                this.diagnostics.update(sourceFilePath, result);
+            }
             logData("End validation", this.logger);
             if (result.ok) {
                 window.showInformationMessage("Validation completed successfully.");

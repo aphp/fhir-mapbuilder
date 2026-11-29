@@ -2,6 +2,7 @@ import * as assert from "assert";
 import * as vscode from "vscode";
 import { window } from "vscode";
 import * as sinon from "sinon";
+import { FmlDiagnostics } from "../FmlDiagnostics";
 import { FmlValidation } from "../FmlValidation";
 import { ValidationServer } from "../ValidationServer";
 import { MapBuilderWatcher } from "../MapBuilderWatcher";
@@ -43,6 +44,7 @@ suite("Extension Commands Test Suite", () => {
     let fmlValidationInstance: FmlValidation;
     let mapBuilderWatcherInstance: MapBuilderWatcher;
     let mockApi: sinon.SinonStubbedInstance<ValidationServer>;
+    let diagnostics: FmlDiagnostics;
 
     setup(() => {
         showErrorMessageStub = sinon.stub(vscode.window, "showErrorMessage").resolves(undefined);
@@ -54,9 +56,15 @@ suite("Extension Commands Test Suite", () => {
         mockApi.parseStructureMap.resolves({ ok: false, message: "stubbed failure" });
         mockApi.resetAndLoadEngine.resolves({ ok: false, message: "stubbed failure" });
 
-        fmlValidationInstance = new FmlValidation(vscode.window.createOutputChannel("test"), mockApi);
+        diagnostics = new FmlDiagnostics(vscode.languages.createDiagnosticCollection("fml-test"));
 
-        mapBuilderWatcherInstance = new MapBuilderWatcher(vscode.window.createOutputChannel("test"), mockApi);
+        fmlValidationInstance = new FmlValidation(vscode.window.createOutputChannel("test"), mockApi, diagnostics);
+
+        mapBuilderWatcherInstance = new MapBuilderWatcher(
+            vscode.window.createOutputChannel("test"),
+            mockApi,
+            diagnostics,
+        );
 
         sinon.stub(fmlValidationInstance, "openFileDialog").resolves(true);
 

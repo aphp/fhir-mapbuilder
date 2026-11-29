@@ -4,10 +4,21 @@
  */
 import * as assert from "assert";
 import * as sinon from "sinon";
+import fs from "fs";
+import os from "os";
+import path from "path";
+import { FmlDiagnostics } from "../../FmlDiagnostics";
 import { MapBuilderWatcher } from "../../MapBuilderWatcher";
 import type { ValidationServer } from "../../ValidationServer";
 import * as utils from "../../utils";
-import { setWorkspaceFolders, Uri, window } from "./vscode.mock";
+import {
+    DiagnosticCollectionLike,
+    DiagnosticSeverity,
+    languages,
+    setWorkspaceFolders,
+    Uri,
+    window,
+} from "./vscode.mock";
 import { makeLogger, noopChannel, standardTeardown } from "./_helpers";
 
 function makeServer(): ValidationServer {
@@ -21,18 +32,20 @@ function makeServer(): ValidationServer {
 suite("MapBuilderWatcher", () => {
     let server: ValidationServer;
     let collect: sinon.SinonStub;
+    let diagnostics: DiagnosticCollectionLike;
 
     setup(() => {
         setWorkspaceFolders(["/ws"]);
         // constructor kicks off parseAllFmlFiles(); keep it from touching disk.
         collect = sinon.stub(utils, "collectFilesWithExtension");
         server = makeServer();
+        diagnostics = languages.createDiagnosticCollection("fml");
     });
 
     teardown(standardTeardown);
 
     function makeWatcher(): MapBuilderWatcher {
-        return new MapBuilderWatcher(noopChannel, server);
+        return new MapBuilderWatcher(noopChannel, server, new FmlDiagnostics(diagnostics as never));
     }
 
     test("constructor wires both watchers", () => {
@@ -116,7 +129,7 @@ suite("MapBuilderWatcher", () => {
 
         test("logs the cause once instead of one error toast per file", async () => {
             const logger = makeLogger();
-            const w = new MapBuilderWatcher(logger, server);
+            const w = new MapBuilderWatcher(logger, server, new FmlDiagnostics(diagnostics as never));
             collect.callsFake((_p, files) => (files as string[]).push("/ws/a.fml", "/ws/b.fml", "/ws/c.fml"));
             const err = sinon.stub(window, "showErrorMessage");
 
@@ -150,6 +163,87 @@ suite("MapBuilderWatcher", () => {
             await w.parseFmlFilesFromPath(Uri.file("/ws/a.fml") as never, undefined, "change");
 
             assert.strictEqual(err.calledOnceWith(`Error parsing StructureMap in file /ws/a.fml: ${cause}`), true);
+        });
+    });
+
+    suite("diagnostics (#284)", () => {
+        let dir: string;
+        let file: string;
+
+        setup(() => {
+            dir = fs.mkdtempSync(path.join(os.tmpdir(), "fml-284-"));
+            file = path.join(dir, "broken.fml");
+            const lines = ['map "x" = "x"', "", "", "", "", "group g(source src, target tgt) {"];
+            fs.writeFileSync(file, [...lines, '  src.id as s tgt.id = s "id";', "}"].join("\n"));
+            collect.callsFake((_p, files) => (files as string[]).push(file));
+        });
+
+        teardown(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+        test("shows an FML syntax error on its token, then clears it once the map parses", async () => {
+            const w = makeWatcher();
+            (server.parseStructureMap as sinon.SinonStub).resolves({
+                ok: false,
+                message: 'line 7, column 18: Found "tgt" expecting ";"',
+                problem: { type: "fml-syntax", detail: 'Found "tgt" expecting ";"', line: 7, column: 18 },
+            });
+            sinon.stub(window, "showErrorMessage");
+
+            await w.parseFmlFilesFromPath(file);
+
+            const [diagnostic] = diagnostics.get(Uri.file(file)) ?? [];
+            assert.ok(diagnostic, "a diagnostic is shown");
+            assert.deepStrictEqual(
+                [
+                    diagnostic.range.startLine,
+                    diagnostic.range.startCharacter,
+                    diagnostic.range.endLine,
+                    diagnostic.range.endCharacter,
+                ],
+                [6, 14, 6, 17],
+                "on `tgt`, line 7",
+            );
+            assert.strictEqual(diagnostic.message, 'Found "tgt" expecting ";"');
+            assert.strictEqual(diagnostic.severity, DiagnosticSeverity.Error);
+            assert.strictEqual(diagnostic.source, "FHIR MapBuilder");
+
+            (server.parseStructureMap as sinon.SinonStub).resolves({ ok: true, data: undefined });
+            await w.parseFmlFilesFromPath(file);
+
+            assert.strictEqual(diagnostics.get(Uri.file(file)), undefined);
+        });
+
+        test("drops a stale diagnostic when the new syntax error has no position", async () => {
+            const w = makeWatcher();
+            sinon.stub(window, "showErrorMessage");
+            const parse = server.parseStructureMap as sinon.SinonStub;
+            parse.resolves({
+                ok: false,
+                message: "x",
+                problem: { type: "fml-syntax", detail: "x", line: 7, column: 18 },
+            });
+            await w.parseFmlFilesFromPath(file);
+
+            parse.resolves({ ok: false, message: "y", problem: { type: "fml-syntax", detail: "y" } });
+            await w.parseFmlFilesFromPath(file);
+
+            assert.strictEqual(diagnostics.get(Uri.file(file)), undefined);
+        });
+
+        test("keeps the diagnostic when the server could not tell", async () => {
+            const w = makeWatcher();
+            (server.parseStructureMap as sinon.SinonStub).resolves({
+                ok: false,
+                message: "x",
+                problem: { type: "fml-syntax", detail: "x", line: 7, column: 18 },
+            });
+            sinon.stub(window, "showErrorMessage");
+            await w.parseFmlFilesFromPath(file);
+
+            (server.parseStructureMap as sinon.SinonStub).resolves({ ok: false, message: "connect ECONNREFUSED" });
+            await w.parseFmlFilesFromPath(file);
+
+            assert.strictEqual(diagnostics.get(Uri.file(file))?.length, 1);
         });
     });
 

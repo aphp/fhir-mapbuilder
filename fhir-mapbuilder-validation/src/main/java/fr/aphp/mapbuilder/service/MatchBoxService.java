@@ -2,7 +2,7 @@ package fr.aphp.mapbuilder.service;
 
 import ch.ahdis.matchbox.engine.MatchboxEngine;
 import ch.ahdis.matchbox.engine.cli.VersionUtil;
-import fr.aphp.mapbuilder.model.CompilationError;
+import fr.aphp.mapbuilder.model.FileUnreadableError;
 import fr.aphp.mapbuilder.model.ParsingError;
 import fr.aphp.mapbuilder.model.TransformationError;
 import fr.aphp.mapbuilder.model.ValidationError;
@@ -16,9 +16,13 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.regex.Pattern;
+import org.hl7.fhir.exceptions.FHIRException;
 import org.hl7.fhir.r4.formats.JsonParser;
 import org.hl7.fhir.r4.model.StructureMap;
 import org.hl7.fhir.r5.elementmodel.Manager;
+import org.hl7.fhir.r5.fhirpath.FHIRLexer;
 import org.hl7.fhir.utilities.validation.ValidationMessage;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.io.FileSystemResource;
@@ -26,6 +30,8 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class MatchBoxService {
+
+    private static final Pattern LEXER_POSITION_PREFIX = Pattern.compile("^Error @\\d+, \\d+: ");
 
     private MatchboxEngine engine;
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(MatchBoxService.class);
@@ -53,25 +59,21 @@ public class MatchBoxService {
         qualityAssessmentPath = Paths.get(folder, dateTime + "_qa.json").toString();
     }
 
-    public StructureMap compile(String source) throws CompilationError {
-        try {
-            log.info("Start Compiling fml");
-            StructureMap sm = parse(source);
-            if (sm == null) {
-                log.error("StructureMap is null!");
-                return null;
-            }
-
-            FileUtils.writeFile(paramsPath, "FML : \n\n" + sm + "\n\n", false);
-            log.info("End compiling");
-            return sm;
-        } catch (Exception exception) {
-            // Keep the cause: the controller logs this exception, and the parser's trace must reach the log
-            throw new CompilationError("Error during compilation process: " + exception.getMessage(), exception);
+    // A parse error passes through as is: it carries the position the extension shows (ADR 0008)
+    public StructureMap compile(String source) throws ParsingError, FileUnreadableError, IOException {
+        log.info("Start Compiling fml");
+        StructureMap sm = parse(source);
+        if (sm == null) {
+            log.error("StructureMap is null!");
+            return null;
         }
+
+        FileUtils.writeFile(paramsPath, "FML : \n\n" + sm + "\n\n", false);
+        log.info("End compiling");
+        return sm;
     }
 
-    public StructureMap parse(String source) throws ParsingError {
+    public StructureMap parse(String source) throws ParsingError, FileUnreadableError, IOException {
         if (source == null) {
             log.error("Source is null!");
             return null;
@@ -81,20 +83,33 @@ public class MatchBoxService {
         try {
             content = Files.readString(Path.of(source));
         } catch (Exception exception) {
-            // Not a domain error (ADR 0004): a generic message for the response, the detail for the log
-            throw new ParsingError(
-                    "Error during parsing process: the FML file could not be read. See the validation server logs.",
-                    exception);
+            throw new FileUnreadableError("The FML file could not be read. See the validation server logs.", exception);
         }
 
+        StructureMap sm;
         try {
-            StructureMap sm = engine.parseMap(content);
-            handleExistingResource(sm);
-            return sm;
-        } catch (Exception exception) {
-            // The parser's message (Error @<line>, <col>: ...) is what the user needs: keep it, not only the cause
-            throw new ParsingError("Error during parsing process: " + exception.getMessage(), exception);
+            sm = engine.parseMap(content);
+        } catch (FHIRException exception) {
+            // Only the parser's FHIRException says something about the map; any other failure is the server's
+            throw parsingError(exception);
         }
+        handleExistingResource(sm);
+        return sm;
+    }
+
+    // The parser's text and, for a lexer error, its position. The lexer prefixes its message with "Error @<l>, <c>: ",
+    // which the position already says. At the Matchbox 5 migration (#248) only FHIRLexerException's package changes.
+    private static ParsingError parsingError(FHIRException exception) {
+        String message = Objects.requireNonNullElse(exception.getMessage(), "The FML parser rejected the map.");
+        Integer line = null;
+        Integer column = null;
+        String detail = message;
+        if (exception instanceof FHIRLexer.FHIRLexerException lexerError && lexerError.getLocation() != null) {
+            line = lexerError.getLocation().getLine();
+            column = lexerError.getLocation().getColumn();
+            detail = LEXER_POSITION_PREFIX.matcher(message).replaceFirst("");
+        }
+        return new ParsingError("Error during parsing process: " + message, detail, line, column, exception);
     }
 
     // method that validate structureMap passed when called
@@ -115,31 +130,49 @@ public class MatchBoxService {
             }
 
         } catch (Exception exception) {
-            throw new ValidationError("Error during validation process inside method doValidation");
+            throw new ValidationError("Error during validation process", exception);
         }
     }
 
     // method that transform the data send in args with engine and structureMap give in parameters
     public void transform(final StructureMap structureMap, String data, String output)
-            throws TransformationError, IOException {
+            throws TransformationError, FileUnreadableError, IOException {
+        log.info("Start data transformation");
+        final String stringData;
         try {
-            log.info("Start data transformation");
-            final String stringData = Files.readString(Path.of(data));
-            FileUtils.writeFile(this.paramsPath, "DATA : \n\n" + stringData, true);
-
-            final String result = engine.transform(stringData, true, structureMap.getUrl(), true);
-            FileUtils.writeFile(this.resultPath, result, false);
-
-            log.info("End of transformation");
-            log.info("All files can be found inside " + FileUtils.createOrRetrieveFolderPath(output));
+            stringData = Files.readString(Path.of(data));
         } catch (Exception exception) {
-            FileUtils.writeFile(
-                    this.resultPath,
-                    "Error during transformation process inside method doTransformation " + exception,
-                    false);
-            throw new TransformationError(
-                    "Error during transformation process inside method doTransformation " + exception);
+            throw new FileUnreadableError(
+                    "The data file could not be read. See the validation server logs.", exception);
         }
+
+        // Writing to the output folder is not part of the transformation: its failures are the server's (ADR 0004)
+        FileUtils.writeFile(this.paramsPath, "DATA : \n\n" + stringData, true);
+
+        final String result;
+        try {
+            result = engine.transform(stringData, true, structureMap.getUrl(), true);
+        } catch (Exception exception) {
+            throw transformationError(exception);
+        }
+        FileUtils.writeFile(this.resultPath, result, false);
+
+        log.info("End of transformation");
+        log.info("All files can be found inside " + FileUtils.createOrRetrieveFolderPath(output));
+    }
+
+    // The engine's failure stays the error the user sees; failing to record it in the result file must not hide it
+    private TransformationError transformationError(Exception exception) {
+        TransformationError error = new TransformationError(
+                Objects.requireNonNullElse(
+                        exception.getMessage(), "The engine could not transform the data with the map."),
+                exception);
+        try {
+            FileUtils.writeFile(this.resultPath, "Error during transformation process: " + exception, false);
+        } catch (IOException writeFailure) {
+            error.addSuppressed(writeFailure);
+        }
+        return error;
     }
 
     public void includePackages(String... args) {

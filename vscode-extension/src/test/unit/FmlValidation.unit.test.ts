@@ -5,9 +5,10 @@
 import * as assert from "assert";
 import * as sinon from "sinon";
 import fs from "fs";
+import { FmlDiagnostics } from "../../FmlDiagnostics";
 import { FmlValidation } from "../../FmlValidation";
 import type { ValidationServer } from "../../ValidationServer";
-import { setConfig, setWorkspaceFolders, Uri, window } from "./vscode.mock";
+import { DiagnosticCollectionLike, languages, setConfig, setWorkspaceFolders, Uri, window } from "./vscode.mock";
 import { noopChannel, priv, standardTeardown } from "./_helpers";
 
 function makeServer(): ValidationServer {
@@ -20,10 +21,12 @@ function makeServer(): ValidationServer {
 suite("FmlValidation", () => {
     let server: ValidationServer;
     let val: FmlValidation;
+    let diagnostics: DiagnosticCollectionLike;
 
     setup(() => {
         server = makeServer();
-        val = new FmlValidation(noopChannel, server);
+        diagnostics = languages.createDiagnosticCollection("fml");
+        val = new FmlValidation(noopChannel, server, new FmlDiagnostics(diagnostics as never));
     });
 
     teardown(standardTeardown);
@@ -74,6 +77,31 @@ suite("FmlValidation", () => {
                 ),
                 true,
             );
+        });
+    });
+
+    suite("diagnostics (#284)", () => {
+        const syntaxError = {
+            ok: false,
+            message: "line 1, column 4: boom",
+            problem: { type: "fml-syntax", detail: "boom", line: 1, column: 4 },
+        };
+
+        test("shows the FML syntax error of the validated file, then clears it once validation succeeds", async () => {
+            window.activeTextEditor = { document: { uri: { fsPath: "/ws/missing-on-disk.fml" } } };
+            sinon.stub(window, "showErrorMessage");
+            (server.validateStructureMap as sinon.SinonStub).resolves(syntaxError);
+
+            await val.validateWithDefaultFiles();
+
+            const [diagnostic] = diagnostics.get(Uri.file("/ws/missing-on-disk.fml")) ?? [];
+            assert.strictEqual(diagnostic?.message, "boom");
+            assert.strictEqual(diagnostic.range.startLine, 0, "on line 1, even when the file cannot be read back");
+
+            (server.validateStructureMap as sinon.SinonStub).resolves({ ok: true, data: undefined });
+            await val.validateWithDefaultFiles();
+
+            assert.strictEqual(diagnostics.get(Uri.file("/ws/missing-on-disk.fml")), undefined);
         });
     });
 
