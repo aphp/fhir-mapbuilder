@@ -60,7 +60,8 @@ curl -X GET -H "X-MapBuilder-Token: $MAPBUILDER_API_TOKEN" "http://localhost:808
 The server also loads the dependencies listed in the package's `package.json`, transitively. It looks for them in the
 FHIR package cache first, then on the package servers of `~/.fhir/fhir-settings.json` and the default ones. The cache
 folder is the `mapbuilder.packages.cache` property, `~/.fhir/packages` by default
-(`-Dmapbuilder.packages.cache=...`). See ADR 0009.
+(`-Dmapbuilder.packages.cache=...`). The FHIR core packages are not loaded (the engine embeds the R4 ones), nor is a
+dependency of another FHIR version than R4, such as an R5 IG: it is listed in `missing`. See ADR 0009.
 
 **Response:**
 

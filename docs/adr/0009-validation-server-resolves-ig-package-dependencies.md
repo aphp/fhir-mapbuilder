@@ -36,9 +36,21 @@ The server resolves the dependencies of the package it loads:
   to `-ig` at startup alike. The API does not change: it still takes one
   `path`.
 - **Scope**: the transitive closure, breadth first. Each package is loaded
-  once. The packages the engine embeds are skipped, whatever version an IG asks
-  for: `hl7.fhir.r4.core`, `hl7.terminology`(`.r4`),
-  `hl7.fhir.uv.extensions`(`.r4`) and `hl7.fhir.uv.xver*`.
+  once. The core packages of **every** FHIR version are skipped by name,
+  whatever version an IG asks for: `hl7.fhir.r<n>.*` (core, examples…),
+  `hl7.terminology*`, `hl7.fhir.uv.extensions*` and `hl7.fhir.uv.xver*`. The
+  engine embeds the R4 ones; those of another version have no place in an R4
+  engine.
+- **Other FHIR versions** (amended 2026-11-29): a dependency whose
+  `fhirVersions` is not 4.0.x is not loaded, nor are its own dependencies. It
+  is reported in `missing` as a "FHIR 5.0.0 package, not loaded into the R4
+  engine". A package that states no FHIR version is taken as R4. The first
+  version of this ADR only skipped the R4 core packages: `aphp.fhir.fr.dm`
+  depends on `org.sql-on-fhir.ig`, an R5 IG, which brought `hl7.fhir.r5.core`
+  into the engine. Loading took two minutes per `/resetAndLoadEngine`, and the
+  validator warned that the core's canonical URLs, such as
+  `http://hl7.org/fhir/StructureDefinition/Patient`, had matches in both
+  4.0.1 and 5.0.0.
 - **Where packages come from**: the package cache, through a narrow
   `PackageSource` interface. Its production adapter is
   `FilesystemPackageCacheManager`, which looks in the cache folder first, then
@@ -61,7 +73,7 @@ The server resolves the dependencies of the package it loads:
 - **Response** of `/resetAndLoadEngine` on success: `200 application/json`,
   `{"loaded": ["id#version", …], "missing": [{"package": "id#version",
   "reason": "…"}]}`. `loaded` starts with the IG package and does not list the
-  embedded packages. When the IG package itself cannot be loaded, the answer is
+  core packages. When the IG package itself cannot be loaded, the answer is
   a `package-unloadable` problem (ADR 0008).
 - **Extension**: it reads that body. When `missing` is not empty, it shows a
   non-modal warning naming the packages, and writes each reason to the output

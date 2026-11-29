@@ -21,6 +21,11 @@ public final class TestPackages {
 
     /** A package manifest; {@code dependencies} alternate id and version: {@code "a", "1.0.0", "b", "dev"}. */
     public static String manifest(String id, String version, String... dependencies) {
+        return manifestOfFhirVersion("4.0.1", id, version, dependencies);
+    }
+
+    /** A manifest of a package of the given FHIR version, such as {@code 5.0.0} for an R5 IG. */
+    public static String manifestOfFhirVersion(String fhirVersion, String id, String version, String... dependencies) {
         Map<String, String> deps = new LinkedHashMap<>();
         for (int i = 0; i < dependencies.length; i += 2) {
             deps.put(dependencies[i], dependencies[i + 1]);
@@ -28,8 +33,8 @@ public final class TestPackages {
         String depsJson = deps.entrySet().stream()
                 .map(e -> "\"" + e.getKey() + "\": \"" + e.getValue() + "\"")
                 .collect(Collectors.joining(", "));
-        return "{\"name\": \"" + id + "\", \"version\": \"" + version + "\", \"fhirVersions\": [\"4.0.1\"],"
-                + " \"type\": \"IG\", \"dependencies\": {" + depsJson + "}}";
+        return "{\"name\": \"" + id + "\", \"version\": \"" + version + "\", \"fhirVersions\": [\"" + fhirVersion
+                + "\"]," + " \"type\": \"IG\", \"dependencies\": {" + depsJson + "}}";
     }
 
     /** A {@code package.tgz} with the given text files, each placed under {@code package/}. */
@@ -75,6 +80,11 @@ public final class TestPackages {
     /** A package with no content besides its manifest. */
     public static NpmPackage npm(String id, String version, String... dependencies) {
         return fromTgz(tgz(Map.of("package.json", manifest(id, version, dependencies))));
+    }
+
+    /** A package of the given FHIR version with no content besides its manifest. */
+    public static NpmPackage npmOfFhirVersion(String fhirVersion, String id, String version, String... dependencies) {
+        return fromTgz(tgz(Map.of("package.json", manifestOfFhirVersion(fhirVersion, id, version, dependencies))));
     }
 
     public static NpmPackage fromTgz(byte[] tgz) {

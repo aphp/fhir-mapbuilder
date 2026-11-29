@@ -15,6 +15,11 @@ public record MissingPackage(@JsonProperty("package") PackageId packageId, Strin
         return new MissingPackage(packageId, "Not found in the package cache or on the package servers.");
     }
 
+    /** A package of another FHIR version than the engine's R4, such as an R5 IG (ADR 0009). */
+    public static MissingPackage otherFhirVersion(PackageId packageId, String fhirVersion) {
+        return new MissingPackage(packageId, "FHIR " + fhirVersion + " package, not loaded into the R4 engine.");
+    }
+
     /** Found, but the engine could not load it. */
     public static MissingPackage refusedByEngine(PackageId packageId) {
         return new MissingPackage(packageId, "Found, but the engine could not load it.");

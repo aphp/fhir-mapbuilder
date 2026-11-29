@@ -130,4 +130,45 @@ class PackageResolverTest {
         assertThat(ids(resolution.dependencies())).containsExactly("fr.core#2.1.0");
         assertThat(source.requested).doesNotContain("my.ig#0.1.0");
     }
+
+    @Test
+    void resolve_skipsTheCorePackagesOfEveryFhirVersion() {
+        FakeSource source = new FakeSource();
+
+        PackageResolution resolution = new PackageResolver(source)
+                .resolve(npm(
+                        "my.ig",
+                        "0.1.0",
+                        "hl7.fhir.r5.core",
+                        "5.0.0",
+                        "hl7.fhir.r4b.core",
+                        "4.3.0",
+                        "hl7.fhir.r4.examples",
+                        "4.0.1",
+                        "hl7.terminology.r5",
+                        "6.0.2",
+                        "hl7.fhir.uv.extensions.r5",
+                        "5.1.0"));
+
+        assertThat(resolution.dependencies()).isEmpty();
+        assertThat(resolution.missing()).isEmpty();
+        assertThat(source.requested).isEmpty();
+    }
+
+    @Test
+    void resolve_reportsADependencyOfAnotherFhirVersion_andSkipsItsOwnDependencies() {
+        FakeSource source = new FakeSource()
+                .with(TestPackages.npmOfFhirVersion("5.0.0", "org.sql-on-fhir.ig", "2.0.0", "r5.only", "1.0.0"))
+                .with(TestPackages.npmOfFhirVersion("5.0.0", "r5.only", "1.0.0"));
+
+        PackageResolution resolution =
+                new PackageResolver(source).resolve(npm("my.ig", "0.1.0", "org.sql-on-fhir.ig", "2.0.0"));
+
+        assertThat(resolution.dependencies()).isEmpty();
+        assertThat(resolution.missing())
+                .containsExactly(new MissingPackage(
+                        new PackageId("org.sql-on-fhir.ig", "2.0.0"),
+                        "FHIR 5.0.0 package, not loaded into the R4 engine."));
+        assertThat(source.requested).doesNotContain("r5.only#1.0.0");
+    }
 }
