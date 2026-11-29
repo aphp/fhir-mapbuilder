@@ -1,0 +1,1011 @@
+{
+  "entry" : [ {
+    "fullUrl" : "urn:uuid:cas1-pat-01",
+    "resource" : {
+      "address" : [ {
+        "_line" : [ {
+          "extension" : [ {
+            "url" : "http://hl7.org/fhir/StructureDefinition/iso21090-ADXP-censusTract",
+            "valueString" : "751010105"
+          } ]
+        } ],
+        "extension" : [ {
+          "url" : "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-pmsi-code-geo",
+          "valueCode" : "75001"
+        }, {
+          "extension" : [ {
+            "url" : "latitude",
+            "valueDecimal" : 48.8566
+          }, {
+            "url" : "longitude",
+            "valueDecimal" : 2.3522
+          } ],
+          "url" : "http://hl7.org/fhir/StructureDefinition/geolocation"
+        } ]
+      } ],
+      "birthDate" : "1965-09-21",
+      "gender" : "female",
+      "id" : "cas1-pat-01",
+      "identifier" : [ {
+        "system" : "urn:oid:1.2.250.1.213.1.4.8",
+        "type" : {
+          "coding" : [ {
+            "code" : "NIR",
+            "system" : "http://interopsante.org/fhir/CodeSystem/fr-v2-0203"
+          } ]
+        },
+        "value" : "265094415372655"
+      } ],
+      "meta" : {
+        "profile" : [ "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-patient" ]
+      },
+      "multipleBirthInteger" : 1,
+      "name" : [ {
+        "family" : "Dupont",
+        "given" : [ "Marie" ]
+      } ],
+      "resourceType" : "Patient"
+    }
+  }, {
+    "fullUrl" : "urn:uuid:cas1-sej-01",
+    "resource" : {
+      "class" : {
+        "code" : "IMP",
+        "display" : "inpatient encounter",
+        "system" : "http://terminology.hl7.org/CodeSystem/v3-ActCode"
+      },
+      "hospitalization" : {
+        "admitSource" : {
+          "coding" : [ {
+            "code" : "8"
+          } ]
+        },
+        "dischargeDisposition" : {
+          "coding" : [ {
+            "code" : "8"
+          } ]
+        }
+      },
+      "id" : "cas1-sej-01",
+      "meta" : {
+        "profile" : [ "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-encounter" ]
+      },
+      "period" : {
+        "end" : "2024-01-14",
+        "start" : "2024-01-10"
+      },
+      "resourceType" : "Encounter",
+      "status" : "finished",
+      "subject" : {
+        "reference" : "Patient/cas1-pat-01"
+      }
+    }
+  }, {
+    "fullUrl" : "urn:uuid:cas1-diag-01",
+    "resource" : {
+      "category" : [ {
+        "coding" : [ {
+          "code" : "DP",
+          "system" : "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/CodeSystem/pmsi-mco-diag-type"
+        } ]
+      } ],
+      "code" : {
+        "coding" : [ {
+          "code" : "I21.9"
+        } ]
+      },
+      "encounter" : {
+        "reference" : "Encounter/cas1-sej-01"
+      },
+      "id" : "cas1-diag-01",
+      "meta" : {
+        "profile" : [ "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-condition" ]
+      },
+      "recordedDate" : "2024-01-10",
+      "resourceType" : "Condition",
+      "subject" : {
+        "reference" : "Patient/cas1-pat-01"
+      }
+    }
+  }, {
+    "fullUrl" : "urn:uuid:cas1-diag-02",
+    "resource" : {
+      "category" : [ {
+        "coding" : [ {
+          "code" : "DA",
+          "system" : "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/CodeSystem/pmsi-mco-diag-type"
+        } ]
+      } ],
+      "code" : {
+        "coding" : [ {
+          "code" : "E78.0"
+        } ]
+      },
+      "encounter" : {
+        "reference" : "Encounter/cas1-sej-01"
+      },
+      "id" : "cas1-diag-02",
+      "meta" : {
+        "profile" : [ "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-condition" ]
+      },
+      "recordedDate" : "2024-01-10",
+      "resourceType" : "Condition",
+      "subject" : {
+        "reference" : "Patient/cas1-pat-01"
+      }
+    }
+  }, {
+    "fullUrl" : "urn:uuid:cas1-diag-03",
+    "resource" : {
+      "category" : [ {
+        "coding" : [ {
+          "code" : "DA",
+          "system" : "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/CodeSystem/pmsi-mco-diag-type"
+        } ]
+      } ],
+      "code" : {
+        "coding" : [ {
+          "code" : "Occlusion de l'IVA"
+        } ]
+      },
+      "encounter" : {
+        "reference" : "Encounter/cas1-sej-01"
+      },
+      "id" : "cas1-diag-03",
+      "meta" : {
+        "profile" : [ "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-condition" ]
+      },
+      "recordedDate" : "2024-01-10",
+      "resourceType" : "Condition",
+      "subject" : {
+        "reference" : "Patient/cas1-pat-01"
+      }
+    }
+  }, {
+    "fullUrl" : "urn:uuid:cas1-diag-04",
+    "resource" : {
+      "category" : [ {
+        "coding" : [ {
+          "code" : "DA",
+          "system" : "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/CodeSystem/pmsi-mco-diag-type"
+        } ]
+      } ],
+      "code" : {
+        "coding" : [ {
+          "code" : "I21.9"
+        } ]
+      },
+      "encounter" : {
+        "reference" : "Encounter/cas1-sej-01"
+      },
+      "id" : "cas1-diag-04",
+      "meta" : {
+        "profile" : [ "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-condition" ]
+      },
+      "recordedDate" : "2024-01-10",
+      "resourceType" : "Condition",
+      "subject" : {
+        "reference" : "Patient/cas1-pat-01"
+      }
+    }
+  }, {
+    "fullUrl" : "urn:uuid:cas1-acte-01",
+    "resource" : {
+      "code" : {
+        "coding" : [ {
+          "code" : "DDAF008"
+        } ]
+      },
+      "encounter" : {
+        "reference" : "Encounter/cas1-sej-01"
+      },
+      "id" : "cas1-acte-01",
+      "meta" : {
+        "profile" : [ "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-procedure" ]
+      },
+      "performedDateTime" : "2024-01-10T13:30:00.000Z",
+      "resourceType" : "Procedure",
+      "status" : "completed",
+      "subject" : {
+        "reference" : "Patient/cas1-pat-01"
+      }
+    }
+  }, {
+    "fullUrl" : "urn:uuid:cas1-acte-02",
+    "resource" : {
+      "code" : {
+        "coding" : [ {
+          "code" : "DEQP003"
+        } ]
+      },
+      "encounter" : {
+        "reference" : "Encounter/cas1-sej-01"
+      },
+      "id" : "cas1-acte-02",
+      "meta" : {
+        "profile" : [ "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-procedure" ]
+      },
+      "performedDateTime" : "2024-01-10T13:12:00.000Z",
+      "resourceType" : "Procedure",
+      "status" : "completed",
+      "subject" : {
+        "reference" : "Patient/cas1-pat-01"
+      }
+    }
+  }, {
+    "fullUrl" : "urn:uuid:cas1-acte-03",
+    "resource" : {
+      "code" : {
+        "coding" : [ {
+          "code" : "DZQM006"
+        } ]
+      },
+      "encounter" : {
+        "reference" : "Encounter/cas1-sej-01"
+      },
+      "id" : "cas1-acte-03",
+      "meta" : {
+        "profile" : [ "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-procedure" ]
+      },
+      "performedDateTime" : "2024-01-10T15:00:00.000Z",
+      "resourceType" : "Procedure",
+      "status" : "completed",
+      "subject" : {
+        "reference" : "Patient/cas1-pat-01"
+      }
+    }
+  }, {
+    "fullUrl" : "urn:uuid:cas1-bio-creat-01",
+    "resource" : {
+      "category" : [ {
+        "coding" : [ {
+          "code" : "laboratory",
+          "system" : "http://terminology.hl7.org/CodeSystem/observation-category"
+        } ]
+      } ],
+      "code" : {
+        "coding" : [ {
+          "code" : "14682-9",
+          "display" : "Créatinine [Moles/Volume] Sérum/Plasma ; Numérique",
+          "system" : "http://loinc.org"
+        } ]
+      },
+      "effectiveDateTime" : "2024-01-10T07:00:00.000Z",
+      "id" : "cas1-bio-creat-01",
+      "meta" : {
+        "profile" : [ "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-observation-laboratory-creat" ]
+      },
+      "referenceRange" : [ {
+        "high" : {
+          "code" : "umol/L",
+          "system" : "http://unitsofmeasure.org",
+          "unit" : "umol/L",
+          "value" : 106
+        },
+        "low" : {
+          "code" : "umol/L",
+          "system" : "http://unitsofmeasure.org",
+          "unit" : "umol/L",
+          "value" : 62
+        }
+      } ],
+      "resourceType" : "Observation",
+      "status" : "final",
+      "subject" : {
+        "reference" : "Patient/cas1-pat-01"
+      },
+      "valueQuantity" : {
+        "code" : "umol/L",
+        "system" : "http://unitsofmeasure.org",
+        "unit" : "umol/L",
+        "value" : 85
+      }
+    }
+  }, {
+    "fullUrl" : "urn:uuid:cas1-bio-dfg-01",
+    "resource" : {
+      "category" : [ {
+        "coding" : [ {
+          "code" : "laboratory",
+          "system" : "http://terminology.hl7.org/CodeSystem/observation-category"
+        } ]
+      } ],
+      "code" : {
+        "coding" : [ {
+          "code" : "62238-1",
+          "system" : "http://loinc.org"
+        } ]
+      },
+      "effectiveDateTime" : "2024-01-10T07:00:00.000Z",
+      "id" : "cas1-bio-dfg-01",
+      "meta" : {
+        "profile" : [ "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-observation-laboratory-dfg" ]
+      },
+      "referenceRange" : [ {
+        "high" : {
+          "system" : "http://unitsofmeasure.org",
+          "unit" : "mL/min/{1.73_m2}",
+          "value" : 120
+        },
+        "low" : {
+          "system" : "http://unitsofmeasure.org",
+          "unit" : "mL/min/{1.73_m2}",
+          "value" : 60
+        }
+      } ],
+      "resourceType" : "Observation",
+      "status" : "final",
+      "subject" : {
+        "reference" : "Patient/cas1-pat-01"
+      },
+      "valueQuantity" : {
+        "system" : "http://unitsofmeasure.org",
+        "unit" : "mL/min/{1.73_m2}",
+        "value" : 74
+      }
+    }
+  }, {
+    "fullUrl" : "urn:uuid:cas1-bio-leuco-01",
+    "resource" : {
+      "category" : [ {
+        "coding" : [ {
+          "code" : "laboratory",
+          "system" : "http://terminology.hl7.org/CodeSystem/observation-category"
+        } ]
+      } ],
+      "code" : {
+        "coding" : [ {
+          "code" : "6690-2",
+          "display" : "Leucocytes [Nombre/Volume] Sang ; Numérique ; Comptage automate",
+          "system" : "http://loinc.org"
+        } ]
+      },
+      "effectiveDateTime" : "2024-01-10T06:00:00.325Z",
+      "id" : "cas1-bio-leuco-01",
+      "meta" : {
+        "profile" : [ "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-observation-laboratory-leucocytes" ]
+      },
+      "referenceRange" : [ {
+        "high" : {
+          "code" : "10*3/uL",
+          "system" : "http://unitsofmeasure.org",
+          "unit" : "10*3/uL",
+          "value" : 10
+        },
+        "low" : {
+          "code" : "10*3/uL",
+          "system" : "http://unitsofmeasure.org",
+          "unit" : "10*3/uL",
+          "value" : 4
+        }
+      } ],
+      "resourceType" : "Observation",
+      "status" : "final",
+      "subject" : {
+        "reference" : "Patient/cas1-pat-01"
+      },
+      "valueQuantity" : {
+        "code" : "10*3/uL",
+        "system" : "http://unitsofmeasure.org",
+        "unit" : "10*3/uL",
+        "value" : 7
+      }
+    }
+  }, {
+    "fullUrl" : "urn:uuid:cas1-bio-hb-01",
+    "resource" : {
+      "category" : [ {
+        "coding" : [ {
+          "code" : "laboratory",
+          "system" : "http://terminology.hl7.org/CodeSystem/observation-category"
+        } ]
+      } ],
+      "code" : {
+        "coding" : [ {
+          "code" : "718-7",
+          "display" : "Hémoglobine [Masse/Volume] Sang ; Numérique",
+          "system" : "http://loinc.org"
+        } ]
+      },
+      "effectiveDateTime" : "2024-01-10T07:00:00.000Z",
+      "id" : "cas1-bio-hb-01",
+      "meta" : {
+        "profile" : [ "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-observation-laboratory-hemoglobine" ]
+      },
+      "referenceRange" : [ {
+        "high" : {
+          "code" : "g/dL",
+          "system" : "http://unitsofmeasure.org",
+          "unit" : "g/dL",
+          "value" : 16
+        },
+        "low" : {
+          "code" : "g/dL",
+          "system" : "http://unitsofmeasure.org",
+          "unit" : "g/dL",
+          "value" : 12
+        }
+      } ],
+      "resourceType" : "Observation",
+      "status" : "final",
+      "subject" : {
+        "reference" : "Patient/cas1-pat-01"
+      },
+      "valueQuantity" : {
+        "code" : "g/dL",
+        "system" : "http://unitsofmeasure.org",
+        "unit" : "g/dL",
+        "value" : 14.2
+      }
+    }
+  }, {
+    "fullUrl" : "urn:uuid:cas1-bio-plq-01",
+    "resource" : {
+      "category" : [ {
+        "coding" : [ {
+          "code" : "laboratory",
+          "system" : "http://terminology.hl7.org/CodeSystem/observation-category"
+        } ]
+      } ],
+      "code" : {
+        "coding" : [ {
+          "code" : "777-3",
+          "display" : "Plaquettes [Nombre/Volume] Sang ; Numérique ; Comptage automate",
+          "system" : "http://loinc.org"
+        } ]
+      },
+      "effectiveDateTime" : "2024-01-10T06:00:00.375Z",
+      "id" : "cas1-bio-plq-01",
+      "meta" : {
+        "profile" : [ "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-observation-laboratory-plaquettes" ]
+      },
+      "referenceRange" : [ {
+        "high" : {
+          "code" : "10*3/uL",
+          "system" : "http://unitsofmeasure.org",
+          "unit" : "10*3/uL",
+          "value" : 450
+        },
+        "low" : {
+          "code" : "10*3/uL",
+          "system" : "http://unitsofmeasure.org",
+          "unit" : "10*3/uL",
+          "value" : 150
+        }
+      } ],
+      "resourceType" : "Observation",
+      "status" : "final",
+      "subject" : {
+        "reference" : "Patient/cas1-pat-01"
+      },
+      "valueQuantity" : {
+        "code" : "10*3/uL",
+        "system" : "http://unitsofmeasure.org",
+        "unit" : "10*3/uL",
+        "value" : 295
+      }
+    }
+  }, {
+    "fullUrl" : "urn:uuid:cas1-bio-asat-01",
+    "resource" : {
+      "category" : [ {
+        "coding" : [ {
+          "code" : "laboratory",
+          "system" : "http://terminology.hl7.org/CodeSystem/observation-category"
+        } ]
+      } ],
+      "code" : {
+        "coding" : [ {
+          "code" : "30239-8",
+          "display" : "Aspartate aminotransférase [Catalytique/Volume] Sérum/Plasma ; Numérique ; Avec phosphate de pyridoxal",
+          "system" : "http://loinc.org"
+        } ]
+      },
+      "effectiveDateTime" : "2024-01-10T06:00:00.285Z",
+      "id" : "cas1-bio-asat-01",
+      "meta" : {
+        "profile" : [ "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-observation-laboratory-asat" ]
+      },
+      "referenceRange" : [ {
+        "high" : {
+          "code" : "[IU]/L",
+          "system" : "http://unitsofmeasure.org",
+          "unit" : "[IU]/L",
+          "value" : 40
+        },
+        "low" : {
+          "code" : "[IU]/L",
+          "system" : "http://unitsofmeasure.org",
+          "unit" : "[IU]/L",
+          "value" : 20
+        }
+      } ],
+      "resourceType" : "Observation",
+      "status" : "final",
+      "subject" : {
+        "reference" : "Patient/cas1-pat-01"
+      },
+      "valueQuantity" : {
+        "code" : "[IU]/L",
+        "system" : "http://unitsofmeasure.org",
+        "unit" : "[IU]/L",
+        "value" : 50
+      }
+    }
+  }, {
+    "fullUrl" : "urn:uuid:cas1-bio-alat-01",
+    "resource" : {
+      "category" : [ {
+        "coding" : [ {
+          "code" : "laboratory",
+          "system" : "http://terminology.hl7.org/CodeSystem/observation-category"
+        } ]
+      } ],
+      "code" : {
+        "coding" : [ {
+          "code" : "1743-4",
+          "display" : "Alanine aminotransférase [Catalytique/Volume] Sérum/Plasma ; Numérique ; Avec phosphate de pyridoxal",
+          "system" : "http://loinc.org"
+        } ]
+      },
+      "effectiveDateTime" : "2024-01-10T07:00:00.000Z",
+      "id" : "cas1-bio-alat-01",
+      "meta" : {
+        "profile" : [ "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-observation-laboratory-alat" ]
+      },
+      "referenceRange" : [ {
+        "high" : {
+          "code" : "[IU]/L",
+          "system" : "http://unitsofmeasure.org",
+          "unit" : "[IU]/L",
+          "value" : 40
+        },
+        "low" : {
+          "code" : "[IU]/L",
+          "system" : "http://unitsofmeasure.org",
+          "unit" : "[IU]/L",
+          "value" : 20
+        }
+      } ],
+      "resourceType" : "Observation",
+      "status" : "final",
+      "subject" : {
+        "reference" : "Patient/cas1-pat-01"
+      },
+      "valueQuantity" : {
+        "code" : "[IU]/L",
+        "system" : "http://unitsofmeasure.org",
+        "unit" : "[IU]/L",
+        "value" : 45
+      }
+    }
+  }, {
+    "fullUrl" : "urn:uuid:cas1-bio-ggt-01",
+    "resource" : {
+      "category" : [ {
+        "coding" : [ {
+          "code" : "laboratory",
+          "system" : "http://terminology.hl7.org/CodeSystem/observation-category"
+        } ]
+      } ],
+      "code" : {
+        "coding" : [ {
+          "code" : "2324-2",
+          "display" : "Gamma glutamyltransférase [Catalytique/Volume] Sérum/Plasma ; Numérique",
+          "system" : "http://loinc.org"
+        } ]
+      },
+      "effectiveDateTime" : "2024-01-10T06:00:00.191Z",
+      "id" : "cas1-bio-ggt-01",
+      "meta" : {
+        "profile" : [ "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-observation-laboratory-ggt" ]
+      },
+      "referenceRange" : [ {
+        "high" : {
+          "code" : "U/L",
+          "system" : "http://unitsofmeasure.org",
+          "unit" : "U/L",
+          "value" : 30
+        },
+        "low" : {
+          "code" : "U/L",
+          "system" : "http://unitsofmeasure.org",
+          "unit" : "U/L",
+          "value" : 10
+        }
+      } ],
+      "resourceType" : "Observation",
+      "status" : "final",
+      "subject" : {
+        "reference" : "Patient/cas1-pat-01"
+      },
+      "valueQuantity" : {
+        "code" : "U/L",
+        "system" : "http://unitsofmeasure.org",
+        "unit" : "U/L",
+        "value" : 70
+      }
+    }
+  }, {
+    "fullUrl" : "urn:uuid:cas1-bio-pal-01",
+    "resource" : {
+      "category" : [ {
+        "coding" : [ {
+          "code" : "laboratory",
+          "system" : "http://terminology.hl7.org/CodeSystem/observation-category"
+        } ]
+      } ],
+      "code" : {
+        "coding" : [ {
+          "code" : "6768-6",
+          "display" : "Phosphatases alcalines [Catalytique/Volume] Sérum/Plasma ; Numérique",
+          "system" : "http://loinc.org"
+        } ]
+      },
+      "effectiveDateTime" : "2024-01-10T11:53:34.253Z",
+      "id" : "cas1-bio-pal-01",
+      "meta" : {
+        "profile" : [ "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-observation-laboratory-pal" ]
+      },
+      "referenceRange" : [ {
+        "high" : {
+          "code" : "U/L",
+          "system" : "http://unitsofmeasure.org",
+          "unit" : "U/L",
+          "value" : 120
+        },
+        "low" : {
+          "code" : "U/L",
+          "system" : "http://unitsofmeasure.org",
+          "unit" : "U/L",
+          "value" : 30
+        }
+      } ],
+      "resourceType" : "Observation",
+      "status" : "final",
+      "subject" : {
+        "reference" : "Patient/cas1-pat-01"
+      },
+      "valueQuantity" : {
+        "code" : "U/L",
+        "system" : "http://unitsofmeasure.org",
+        "unit" : "U/L",
+        "value" : 30
+      }
+    }
+  }, {
+    "fullUrl" : "urn:uuid:cas1-medpresc-01",
+    "resource" : {
+      "dosageInstruction" : [ {
+        "route" : {
+          "coding" : [ {
+            "code" : "20053000"
+          } ]
+        },
+        "timing" : {
+          "repeat" : {
+            "boundsPeriod" : {
+              "end" : "2024-02-10",
+              "start" : "2024-01-11"
+            }
+          }
+        }
+      } ],
+      "id" : "cas1-medpresc-01",
+      "intent" : "order",
+      "medicationCodeableConcept" : {
+        "coding" : [ {
+          "code" : "B01AC06",
+          "display" : "Aspirine 75mg"
+        } ]
+      },
+      "meta" : {
+        "profile" : [ "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-medication-request" ]
+      },
+      "resourceType" : "MedicationRequest",
+      "status" : "active",
+      "subject" : {
+        "reference" : "Patient/cas1-pat-01"
+      }
+    }
+  }, {
+    "fullUrl" : "urn:uuid:cas1-medpresc-02",
+    "resource" : {
+      "dosageInstruction" : [ {
+        "route" : {
+          "coding" : [ {
+            "code" : "20053000"
+          } ]
+        },
+        "timing" : {
+          "repeat" : {
+            "boundsPeriod" : {
+              "end" : "2024-04-11",
+              "start" : "2024-01-11"
+            }
+          }
+        }
+      } ],
+      "id" : "cas1-medpresc-02",
+      "intent" : "order",
+      "medicationCodeableConcept" : {
+        "coding" : [ {
+          "code" : "C10AA05",
+          "display" : "Atorvastatine 40mg"
+        } ]
+      },
+      "meta" : {
+        "profile" : [ "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-medication-request" ]
+      },
+      "resourceType" : "MedicationRequest",
+      "status" : "active",
+      "subject" : {
+        "reference" : "Patient/cas1-pat-01"
+      }
+    }
+  }, {
+    "fullUrl" : "urn:uuid:cas1-medpresc-03",
+    "resource" : {
+      "dosageInstruction" : [ {
+        "route" : {
+          "coding" : [ {
+            "code" : "20053000"
+          } ]
+        },
+        "timing" : {
+          "repeat" : {
+            "boundsPeriod" : {
+              "end" : "2025-01-12",
+              "start" : "2024-01-11"
+            }
+          }
+        }
+      } ],
+      "id" : "cas1-medpresc-03",
+      "intent" : "order",
+      "medicationCodeableConcept" : {
+        "coding" : [ {
+          "code" : "B01AC24",
+          "display" : "Ticagrelor 90mg"
+        } ]
+      },
+      "meta" : {
+        "profile" : [ "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-medication-request" ]
+      },
+      "resourceType" : "MedicationRequest",
+      "status" : "active",
+      "subject" : {
+        "reference" : "Patient/cas1-pat-01"
+      }
+    }
+  }, {
+    "fullUrl" : "urn:uuid:cas1-medpresc-04",
+    "resource" : {
+      "dosageInstruction" : [ {
+        "route" : {
+          "coding" : [ {
+            "code" : "20053000"
+          } ]
+        },
+        "timing" : {
+          "repeat" : {
+            "boundsPeriod" : {
+              "end" : "2024-02-15",
+              "start" : "2024-01-14"
+            }
+          }
+        }
+      } ],
+      "id" : "cas1-medpresc-04",
+      "intent" : "order",
+      "medicationCodeableConcept" : {
+        "coding" : [ {
+          "code" : "C07AB07",
+          "display" : "Bisoprolol 10mg"
+        } ]
+      },
+      "meta" : {
+        "profile" : [ "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-medication-request" ]
+      },
+      "resourceType" : "MedicationRequest",
+      "status" : "active",
+      "subject" : {
+        "reference" : "Patient/cas1-pat-01"
+      }
+    }
+  }, {
+    "fullUrl" : "urn:uuid:cas1-medpresc-05",
+    "resource" : {
+      "dosageInstruction" : [ {
+        "route" : {
+          "coding" : [ {
+            "code" : "20053000"
+          } ]
+        },
+        "timing" : {
+          "repeat" : {
+            "boundsPeriod" : {
+              "end" : "2024-02-15",
+              "start" : "2024-01-14"
+            }
+          }
+        }
+      } ],
+      "id" : "cas1-medpresc-05",
+      "intent" : "order",
+      "medicationCodeableConcept" : {
+        "coding" : [ {
+          "code" : "C09AA05",
+          "display" : "Ramipril 5 mg"
+        } ]
+      },
+      "meta" : {
+        "profile" : [ "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-medication-request" ]
+      },
+      "resourceType" : "MedicationRequest",
+      "status" : "active",
+      "subject" : {
+        "reference" : "Patient/cas1-pat-01"
+      }
+    }
+  }, {
+    "fullUrl" : "urn:uuid:cas1-medadm-01",
+    "resource" : {
+      "dosage" : {
+        "dose" : {
+          "unit" : "mg",
+          "value" : 250
+        },
+        "route" : {
+          "coding" : [ {
+            "code" : "20053000"
+          } ]
+        }
+      },
+      "effectivePeriod" : {
+        "end" : "2024-01-10T12:05:00.000Z",
+        "start" : "2024-01-10T12:00:00.000Z"
+      },
+      "id" : "cas1-medadm-01",
+      "medicationCodeableConcept" : {
+        "coding" : [ {
+          "code" : "B01AC06",
+          "display" : "Aspirine 250mg"
+        } ]
+      },
+      "meta" : {
+        "profile" : [ "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-medication-administration" ]
+      },
+      "resourceType" : "MedicationAdministration",
+      "status" : "completed",
+      "subject" : {
+        "reference" : "Patient/cas1-pat-01"
+      }
+    }
+  }, {
+    "fullUrl" : "urn:uuid:cas1-medadm-02",
+    "resource" : {
+      "dosage" : {
+        "dose" : {
+          "unit" : "mg",
+          "value" : 180
+        },
+        "route" : {
+          "coding" : [ {
+            "code" : "20053000"
+          } ]
+        }
+      },
+      "effectivePeriod" : {
+        "end" : "2024-01-10T12:10:00.000Z",
+        "start" : "2024-01-10T12:06:00.000Z"
+      },
+      "id" : "cas1-medadm-02",
+      "medicationCodeableConcept" : {
+        "coding" : [ {
+          "code" : "B01AC24",
+          "display" : "Ticagrelor 180mg"
+        } ]
+      },
+      "meta" : {
+        "profile" : [ "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-medication-administration" ]
+      },
+      "resourceType" : "MedicationAdministration",
+      "status" : "completed",
+      "subject" : {
+        "reference" : "Patient/cas1-pat-01"
+      }
+    }
+  }, {
+    "fullUrl" : "urn:uuid:cas1-medadm-03",
+    "resource" : {
+      "dosage" : {
+        "dose" : {
+          "unit" : "UI",
+          "value" : 3500
+        },
+        "route" : {
+          "coding" : [ {
+            "code" : "20045000"
+          } ]
+        }
+      },
+      "effectivePeriod" : {
+        "end" : "2024-01-10T12:15:00.000Z",
+        "start" : "2024-01-10T12:11:00.000Z"
+      },
+      "id" : "cas1-medadm-03",
+      "medicationCodeableConcept" : {
+        "coding" : [ {
+          "code" : "B01AB01",
+          "display" : "Héparine sodique (HNF)"
+        } ]
+      },
+      "meta" : {
+        "profile" : [ "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-medication-administration" ]
+      },
+      "resourceType" : "MedicationAdministration",
+      "status" : "completed",
+      "subject" : {
+        "reference" : "Patient/cas1-pat-01"
+      }
+    }
+  }, {
+    "fullUrl" : "urn:uuid:cas1-exam-tas-01-cas1-exam-tad-01",
+    "resource" : {
+      "category" : [ {
+        "coding" : [ {
+          "code" : "vital-signs",
+          "display" : "Vital Signs",
+          "system" : "http://terminology.hl7.org/CodeSystem/observation-category"
+        } ]
+      } ],
+      "code" : {
+        "coding" : [ {
+          "code" : "85354-9",
+          "system" : "http://loinc.org"
+        } ]
+      },
+      "component" : [ {
+        "code" : {
+          "coding" : [ {
+            "code" : "8480-6",
+            "system" : "http://loinc.org"
+          } ]
+        },
+        "valueQuantity" : {
+          "code" : "mm[Hg]",
+          "system" : "http://unitsofmeasure.org",
+          "unit" : "mm[Hg]",
+          "value" : 135
+        }
+      }, {
+        "code" : {
+          "coding" : [ {
+            "code" : "8462-4",
+            "system" : "http://loinc.org"
+          } ]
+        },
+        "valueQuantity" : {
+          "code" : "mm[Hg]",
+          "system" : "http://unitsofmeasure.org",
+          "unit" : "mm[Hg]",
+          "value" : 85
+        }
+      } ],
+      "effectiveDateTime" : "2024-01-10",
+      "id" : "cas1-exam-tas-01-cas1-exam-tad-01",
+      "meta" : {
+        "profile" : [ "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-observation-blood-pressure" ]
+      },
+      "resourceType" : "Observation",
+      "status" : "final",
+      "subject" : {
+        "reference" : "Patient/cas1-pat-01"
+      }
+    }
+  } ],
+  "resourceType" : "Bundle",
+  "timestamp" : "<timestamp>",
+  "type" : "collection"
+}

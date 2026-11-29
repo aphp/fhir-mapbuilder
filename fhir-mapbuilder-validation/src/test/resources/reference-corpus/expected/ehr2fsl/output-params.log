@@ -1,0 +1,720 @@
+FML : 
+
+map "https://aphp.github.io/IG-fhir-dm/StructureMap/EHR2FSL" = "EHR2FSL"
+
+uses "https://aphp.github.io/IG-fhir-dm/StructureDefinition/ehr" alias EHR as source
+uses "http://hl7.org/fhir/StructureDefinition/Bundle" alias Bundle as target
+
+group EHR2FSL(source src : EHR, target bundle : Bundle) {
+  src -> bundle.id = uuid() "bundleid"; // Initialize Bundle
+  src -> bundle.type = 'collection' "bundletype";
+  src -> ("now()") as timestamp then {
+    src -> bundle.timestamp = timestamp "affectTimestamp";
+  } "setTimestamp";
+  src.patient as patient -> bundle.entry as patientEntry then {
+ // Transform Patient    patient -> patientEntry.resource = create('Patient') as dmPatient then {
+      patient then TransformPatient(patient, dmPatient) "transformpatient";
+      patient then setEntryRequestAndFullUrl(dmPatient, patientEntry) "setRequestAndFullUrl";
+      src.patientAdresse as patientAdresse where patientAdresse.patientId = %patient.patientId then setAddress(patientAdresse, dmPatient) "transformpatientAdresse";
+      src.donneesPmsi as pmsi where pmsi.patientId = %patient.patientId -> bundle.entry as encounterEntry then {
+ // Transform PMSI Encounters        pmsi -> encounterEntry.resource = create('Encounter') as dmEncounter then {
+          pmsi then TransformEncounter(pmsi, dmEncounter, dmPatient) "transformencounter";
+          pmsi then setEntryRequestAndFullUrl(dmEncounter, encounterEntry) "setRequestAndFullUrl";
+          src.diagnostics as diag where (diag.patientId = %patient.patientId) and (diag.pmsiId = %pmsi.pmsiId) -> bundle.entry as conditionEntry then {
+ // Transform Conditions (Diagnostics)            diag -> conditionEntry.resource = create('Condition') as dmCondition then {
+              diag then TransformCondition(diag, dmCondition, dmPatient, dmEncounter) "transformcondition";
+              diag then setEntryRequestAndFullUrl(dmCondition, conditionEntry) "setRequestAndFullUrl";
+            } "createcondition";
+          } "conditionentries"; // Transform Conditions (Diagnostics)
+          src.actes as acte where (acte.patientId = %patient.patientId) and (acte.pmsiId = %pmsi.pmsiId) -> bundle.entry as procedureEntry then {
+ // Transform Procedures (Actes)            acte -> procedureEntry.resource = create('Procedure') as dmProcedure then {
+              acte then TransformProcedure(acte, dmProcedure, dmPatient, dmEncounter) "transformprocedure";
+              acte then setEntryRequestAndFullUrl(dmProcedure, procedureEntry) "setRequestAndFullUrl";
+            } "createprocedure";
+          } "procedureentries"; // Transform Procedures (Actes)
+        } "createencounter";
+      } "encounterentries"; // Transform PMSI Encounters
+      src.biologie as lab where lab.patientId = %patient.patientId -> bundle.entry as labEntry then {
+ // Transform Laboratory Observations        lab -> labEntry.resource = create('Observation') as dmLab then {
+          lab then TransformLabObservation(lab, dmLab, dmPatient) "transformLabObs";
+          lab then setEntryRequestAndFullUrl(dmLab, labEntry) "setRequestAndFullUrl";
+        } "createlabobs";
+      } "labentries"; // Transform Laboratory Observations
+      src.prescription as pres where pres.patientId = %patient.patientId -> bundle.entry as medReqEntry then {
+ // Transform Medication Requests        pres -> medReqEntry.resource = create('MedicationRequest') as dmMedReq then {
+          src then TransformMedicationRequest(pres, dmMedReq, dmPatient) "createmedrequest";
+          pres then setEntryRequestAndFullUrl(dmMedReq, medReqEntry) "setRequestAndFullUrl";
+          src.posologie as poso where %poso.prescriptionId = %pres.prescriptionId then setPoso(poso, pres, dmMedReq) "transformPoso";
+          src.administration as admin where (admin.patientId = %patient.patientId) and (admin.prescriptionId = pres.prescriptionId) -> bundle.entry as adminEntry then {
+ // Transform Administration (W prescription)            admin -> adminEntry.resource = create('MedicationAdministration') as dmAdmin then {
+              admin then TransformMedicationAdministrationWOrder(admin, dmAdmin, dmPatient, dmMedReq) "createmedadmin";
+              admin then setEntryRequestAndFullUrl(dmAdmin, adminEntry) "setRequestAndFullUrl";
+            } "createmedadmin";
+          } "administrationentries"; // Transform Administration (W prescription)
+        } "createmedreq";
+      } "medicationentries"; // Transform Medication Requests
+      src.styleVie as lifestyle where lifestyle.patientId = %patient.patientId then {
+ // Transform Lifestyle Observations - separate observation for each lifestyle element        lifestyle.consommationTabac as tobacco where tobacco.exists() -> bundle.entry as tobaccoEntry then {
+ // Tobacco consumption observation          tobacco -> tobaccoEntry.resource = create('Observation') as tobaccoObs then {
+            lifestyle then TransformTobaccoObservation(lifestyle, tobaccoObs, dmPatient) "createtobaccoobs";
+            lifestyle then setEntryRequestAndFullUrl(tobaccoObs, tobaccoEntry) "setRequestAndFullUrl";
+          } "createtobaccoobs";
+        } "tobaccoentries"; // Tobacco consumption observation
+        lifestyle.consommationAlcool as alcohol where alcohol.exists() -> bundle.entry as alcoholEntry then {
+ // Alcohol consumption observation          alcohol -> alcoholEntry.resource = create('Observation') as alcoholObs then {
+            lifestyle then TransformAlcoholObservation(lifestyle, alcoholObs, dmPatient) "createalcoholobs";
+            lifestyle then setEntryRequestAndFullUrl(alcoholObs, alcoholEntry) "setRequestAndFullUrl";
+          } "createalcoholobs";
+        } "alcoholentries"; // Alcohol consumption observation
+        lifestyle.consommationAutresDrogues as drugs where drugs.exists() -> bundle.entry as drugEntry then {
+ // Drug consumption observation          drugs -> drugEntry.resource = create('Observation') as drugObs then {
+            lifestyle then TransformDrugObservation(lifestyle, drugObs, dmPatient) "createdrugobs";
+            lifestyle then setEntryRequestAndFullUrl(drugObs, drugEntry) "setRequestAndFullUrl";
+          } "createdrugobs";
+        } "drugentries"; // Drug consumption observation
+        lifestyle.activitePhysique as physical where physical.exists() -> bundle.entry as physicalEntry then {
+ // Physical activity observation          physical -> physicalEntry.resource = create('Observation') as physicalObs then {
+            lifestyle then TransformPhysicalActivityObservation(lifestyle, physicalObs, dmPatient) "createphysicalobs";
+            lifestyle then setEntryRequestAndFullUrl(physicalObs, physicalEntry) "setRequestAndFullUrl";
+          } "createphysicalobs";
+        } "physicalentries"; // Physical activity observation
+      } "lifestyleentries"; // Transform Lifestyle Observations - separate observation for each lifestyle element
+      src.dossierSoins as soin where soin.patientId = %patient.patientId -> bundle.entry as vitalEntry then {
+ // Transform Care Observations (s)        soin -> vitalEntry.resource = create('Observation') as dmObs then {
+          soin then TransformVitalSigns(soin, dmObs, dmPatient) "createmesureobs";
+          soin then setEntryRequestAndFullUrl(dmObs, vitalEntry) "setRequestAndFullUrl";
+        } "createmesureobs";
+      } "vitalentries"; // Transform Care Observations (s)
+      src.administration as admin where (admin.patientId = %patient.patientId) and admin.prescriptionId.empty() -> bundle.entry as adminEntry then {
+ // Transform Administration (WO prescription)        admin -> adminEntry.resource = create('MedicationAdministration') as dmAdmin then {
+          admin then TransformMedicationAdministrationWOOrder(admin, dmAdmin, dmPatient) "createmedadmin";
+          admin then setEntryRequestAndFullUrl(dmAdmin, adminEntry) "setRequestAndFullUrl";
+        } "createmedadmin";
+      } "administrationentries"; // Transform Administration (WO prescription)
+    } "createpatient";
+  } "patiententry"; // Transform Patient
+}
+
+group TransformPatient(source src, target tgt : Patient) {
+  src -> tgt.id = uuid() "setId";
+  src.patientId as pid -> tgt.identifier as identifier then {
+ // src.patientId as id -> tgt.id = id "patient-id"; Identifiers    pid -> identifier.use = 'usual' "iduse";
+    pid -> identifier.type = cc('http://terminology.hl7.org/CodeSystem/v2-0203', 'PI', 'Patient Identifier') "idtype";
+    pid -> identifier.system = 'https://hospital.eu/ehr/patient-id' "idsystem";
+    pid -> identifier.value = pid "idvalue";
+  } "patientidentifier"; // src.patientId as id -> tgt.id = id "patient-id"; Identifiers
+  src.ins as ins where ins.exists() -> tgt.identifier as insIdentifier then {
+ // NIR identifier <- C'est pas terrible côté expression de besoin : qu'est ce qu'ils veulent quand ils disent NIR ? ça peut être le NSS, mais du coup c'est pas un identifier (un NSS peut correspondre à plusieurs ayant droits), et ce serait plutôt une info qui irait côté claim. ça peut aussi être l'ins-nir, mais du coup qu'est ce qu'ils attendent dans l'ins ? Bref, à mon avis, faut discuter cette variable au niveau du GT. src.nir as nir where nir.exists() -> tgt.identifier as insIdentifier then {     nir -> insIdentifier.use = 'official' "ins-use";     nir -> insIdentifier.type = cc('http://hl7.fr/fhir/CodeSystem/fr-v2-0203', 'INS-NIR') "ins-type";     nir -> insIdentifier.system = 'urn:oid:1.2.250.1.213.1.4.8' "ins-system";     nir -> insIdentifier.value = nir "ins-value";   } "ins-identifier"; Alternative INS from ins field    ins -> insIdentifier.use = 'official' "insuse";
+    ins -> insIdentifier.type = cc('https://hl7.fr/ig/fhir/core/CodeSystem/fr-core-cs-v2-0203', 'INS-NIR', 'NIR définitif') "instype";
+    ins -> insIdentifier.system = 'urn:oid:1.2.250.1.213.1.4.8' "inssystem";
+    ins -> insIdentifier.value = ins "insvalue";
+  } "insidentifier"; // NIR identifier <- C'est pas terrible côté expression de besoin : qu'est ce qu'ils veulent quand ils disent NIR ? ça peut être le NSS, mais du coup c'est pas un identifier (un NSS peut correspondre à plusieurs ayant droits), et ce serait plutôt une info qui irait côté claim. ça peut aussi être l'ins-nir, mais du coup qu'est ce qu'ils attendent dans l'ins ? Bref, à mon avis, faut discuter cette variable au niveau du GT. src.nir as nir where nir.exists() -> tgt.identifier as insIdentifier then {     nir -> insIdentifier.use = 'official' "ins-use";     nir -> insIdentifier.type = cc('http://hl7.fr/fhir/CodeSystem/fr-v2-0203', 'INS-NIR') "ins-type";     nir -> insIdentifier.system = 'urn:oid:1.2.250.1.213.1.4.8' "ins-system";     nir -> insIdentifier.value = nir "ins-value";   } "ins-identifier"; Alternative INS from ins field
+  src where src.nom.exists() or src.prenom.exists() -> tgt.name as name then {
+ // Name    src.nom as lastName -> name.family = lastName "familyname";
+    src.prenom as firstName -> name.given = firstName "givenname";
+    src -> name.use = 'official' "nameuse";
+  } "patientname"; // Name
+  src.dateNaissance as birthDate -> tgt.birthDate = birthDate "birthdate"; // Demographics On aurait pu faire plus élégant avec un ConceptMap
+  src.sexe as gender where gender = 'h' -> tgt.gender = 'male' "gendermale";
+  src.sexe as gender where gender = 'f' -> tgt.gender = 'female' "genderfemale";
+  src.sexe as gender where gender.exists() and (gender != 'h') and (gender != 'f') -> tgt.gender = 'unknown' "genderunknown";
+  src.dateDeces as deathDate where deathDate.exists() -> tgt.deceased = cast(deathDate, 'dateTime') as deceasedDate then {
+ // Death information    src.sourceDeces as deathSource where deathSource.exists() -> deceasedDate.extension as DeathSourceExtension then {
+      deathSource -> DeathSourceExtension.url = 'https://aphp.github.io/IG-fhir-dm/StructureDefinition/DeathSource' "deathSourceUrl";
+      deathSource -> DeathSourceExtension.value = cast(deathSource, 'code') "deathSourceValue";
+    } "deathSource";
+  } "deathDate"; // Death information
+  src.rangGemellaire as twin where twin.exists() -> tgt.multipleBirth = twin "multiplebirth"; // Multiple birth
+}
+
+group setAddress(source src, target tgtPat : Patient) {
+  src where src.latitude.exists() or src.longitude.exists() or src.codeIris.exists() or src.libelleIris.exists() or src.codeGeographiqueResidence.exists() then {
+    src -> tgtPat.address as newAddress then {
+      src where src.latitude.exists() or src.longitude.exists() ->  newAddress.extension as geolocationExtension,  geolocationExtension.url = 'http://hl7.org/fhir/StructureDefinition/geolocation' then {
+        src.latitude as srcLat ->  geolocationExtension.extension as tgtLat,  tgtLat.url = 'latitude',  tgtLat.value = srcLat "setLat";
+        src.longitude as srcLong ->  geolocationExtension.extension as tgtLong,  tgtLong.url = 'longitude',  tgtLong.value = srcLong "setLong";
+      } "setCoordinates";
+      src where src.codeIris.exists() or src.libelleIris.exists() ->  newAddress.line = ("%src.libelleIris") as irisLine,  irisLine.extension = create('Extension') as irisExtension,  irisExtension.url = 'http://hl7.org/fhir/StructureDefinition/iso21090-ADXP-censusTract',  irisExtension.value = ("%src.codeIris") "setIris";
+      src.codeGeographiqueResidence as srcCodeGeographiqueResidence where src.codeGeographiqueResidence.exists() ->  newAddress.extension as residencePmsiExtension,  residencePmsiExtension.url = 'https://aphp.github.io/IG-fhir-dm/StructureDefinition/PmsiCodeGeo',  residencePmsiExtension.value = cast(srcCodeGeographiqueResidence, 'code') "SetResidencePmsi"; // src where src.codeIris.exists() or src.libelleIris.exists() -> newAddress.extension as irisExtension, irisExtension.url = 'http://hl7.org/fhir/StructureDefinition/iso21090-ADXP-censusTract', irisExtension.value = (iif(%src.codeIris.exists() and %src.libelleIris.exists(), %src.codeIris & ' - ' & %src.libelleIris, %src.codeIris & %src.libelleIris)) "setIris";
+      src.dateRecueil as dateRecueil ->  newAddress.period as newAddressPeriod,  newAddressPeriod.start = dateRecueil "setDateRecueil";
+    } "createAddress";
+  } "checkSource";
+}
+
+group TransformEncounter(source src, target tgtEnc : Encounter, source patient) {
+  src -> tgtEnc.id = uuid() "setId";
+  src -> tgtEnc.identifier as identifier then {
+ // src.pmsiId as id -> tgt.id = id "encounter-id"; Identifier    src -> identifier.type = cc('https://hl7.fr/ig/fhir/core/CodeSystem/fr-core-cs-identifier-type', 'VN', 'Visit Number') "idtype";
+    src -> identifier.system = 'https://hospital.eu/ehr/pmsi-id' "encounteridsystem";
+    src.pmsiId as srcEncoutnerId -> identifier.value = srcEncoutnerId "encounteridvalue";
+  } "encounteridentifier"; // src.pmsiId as id -> tgt.id = id "encounter-id"; Identifier
+  src -> tgtEnc.status = 'finished' "encounterstatus"; // Status - default to finished for historical data
+  src -> tgtEnc.class = c('http://terminology.hl7.org/CodeSystem/v3-ActCode', 'IMP', 'inpatient encounter') "encounterclass"; // Class - assume inpatient for PMSI data
+  src -> tgtEnc.subject = create('Reference') as ref then {
+ // Reference patient    patient.id as patientId ->  ref.reference = ("'Patient/' + %patientId"),  ref.type = 'Patient' "subjectreference";
+  } "encountersubject"; // Reference patient
+  src where src.dateDebutSejour.exists() or src.dateFinSejour.exists() -> tgtEnc.period as period then {
+ // Period    src.dateDebutSejour as startDate -> period.start = startDate "periodstart";
+    src.dateFinSejour as endDate -> period.end = endDate "periodend";
+  } "encounterperiod"; // Period
+  src where src.modeEntree.exists() or src.modeSortie.exists() -> tgtEnc.hospitalization as hosp then {
+ // Désactivé dans le modèle physique   // Duration   src.dureeSejour as duration -> tgtEnc.length as length then {     duration -> length.value = duration "length-value";     duration -> length.unit = 'd' "length-unit";     duration -> length.system = 'http://unitsofmeasure.org' "length-system";     duration -> length.code = 'd' "length-code";   } "encounter-length"; Hospitalization    src.modeEntree as admitSource -> hosp.admitSource as admitSrc then {
+      admitSource -> admitSrc.text = admitSource "admitsourcetext";
+    } "admitsource";
+    src.modeSortie as dischargeDisp -> hosp.dischargeDisposition as dischargeDsp then {
+      dischargeDisp -> dischargeDsp.text = dischargeDisp "dischargedisptext";
+    } "dischargedisposition";
+  } "encounterhospitalization"; // Désactivé dans le modèle physique   // Duration   src.dureeSejour as duration -> tgtEnc.length as length then {     duration -> length.value = duration "length-value";     duration -> length.unit = 'd' "length-unit";     duration -> length.system = 'http://unitsofmeasure.org' "length-system";     duration -> length.code = 'd' "length-code";   } "encounter-length"; Hospitalization
+  src where src.uniteFonctionnelle.exists() or src.service.exists() or src.etablissement.exists() -> tgtEnc.serviceProvider as provider then {
+ // Service Provider    src -> provider.display = ("iif(%src.uniteFonctionnelle.exists(), %src.uniteFonctionnelle, iif(%src.service.exists(), %src.service, %src.etablissement))") "providerdisplay";
+  } "provider"; // Service Provider
+}
+
+group TransformCondition(source src, target tgtCond : Condition, source patient, source encounter) {
+  src -> tgtCond.id = uuid() "setId";
+  src.diagnosticId as diagId -> tgtCond.identifier as identifier then {
+ // Identifier    diagId -> identifier.system = 'https://hospital.eu/ehr/diagnostic-id' "conditionidsystem";
+    diagId -> identifier.value = diagId "conditionidvalue";
+  } "conditionidentifier"; // Identifier
+  src -> tgtCond.category = cc('http://terminology.hl7.org/CodeSystem/condition-category', 'encounter-diagnosis', 'Encounter Diagnosis') "categoryencounterDiag"; // Category Représentation des codes diagnostics du PMSI dans condition , plusieurs options : - ce sont des infos de claim, pas de condition - utiliser la catégorie 'encounter-diagnosis' - utiliser les catégories du PMSI : DP, DR, DAS, DAD - mettre les deux précédent <- j'ai fait ça.
+  src.typeDiagnostic as diagType -> tgtCond.category as category then {
+    diagType -> category.text = diagType "categorytext";
+  } "conditioncategory";
+  src.codeDiagnostic as srcCode -> tgtCond.code as conditionCode then {
+ // Code (ICD-10)    src.libelleDiagnostic as label ->  conditionCode.coding as tgtCoding,  tgtCoding.system = 'http://hl7.org/fhir/sid/icd-10',  tgtCoding.code = srcCode "conditioncode"; // la fonction cc ne peuple pas le display...
+    src.libelleDiagnostic as text -> conditionCode.text = text "codetext";
+  } "varcode"; // Code (ICD-10)
+  src -> tgtCond.subject = create('Reference') as ref then {
+ // Subject    patient.id as patientId ->  ref.reference = ("'Patient/' + %patientId"),  ref.type = 'Patient' "subjectref";
+  } "conditionsubject"; // Subject
+  src -> tgtCond.encounter = create('Reference') as ref then {
+ // Encounter reference    encounter.id as encounterId ->  ref.reference = ("'Encounter/' + %encounterId"),  ref.type = 'Encounter' "encounterref";
+  } "conditionencounter"; // Encounter reference
+  src.dateRecueil as entryDate -> tgtCond.recordedDate = entryDate "conditionrecordeddate"; // Recorded date
+  src -> tgtCond.clinicalStatus = cc('http://terminology.hl7.org/CodeSystem/condition-clinical', 'active') "conditionclinicalstatus"; // Clinical status - assume active for recorded diagnoses
+  src -> tgtCond.verificationStatus = cc('http://terminology.hl7.org/CodeSystem/condition-ver-status', 'confirmed') "conditionverificationstatus"; // Verification status - assume confirmed for coded diagnoses
+}
+
+group TransformProcedure(source src, target tgtProc : Procedure, source patient, source encounter) {
+  src -> tgtProc.id = uuid() "setId";
+  src.acteId as acteId -> tgtProc.identifier as identifier then {
+ // Identifier    acteId -> identifier.system = 'https://hospital.eu/ehr/acte-id' "procedureidsystem";
+    acteId -> identifier.value = acteId "procedureidvalue";
+  } "procedureidentifier"; // Identifier
+  src -> tgtProc.status = 'completed' "procedurestatus"; // Status - assume completed for historical data
+  src.codeActe as code -> tgtProc.code as procedureCode then {
+ // Code (CCAM)    code ->  procedureCode.coding as coding,  coding.system = 'https://aphp.github.io/IG-fhir-dm/CodeSystem/Ccam',  coding.code = code "procedurecoding";
+    src.libelleActe as text -> procedureCode.text = text "codetext";
+  } "procedurecode"; // Code (CCAM)
+  src -> tgtProc.subject = create('Reference') as ref then {
+ // Subject    patient.id as patientId ->  ref.reference = ("'Patient/' + %patientId"),  ref.type = 'Patient' "subjectref";
+  } "proceduresubject"; // Subject
+  src -> tgtProc.encounter = create('Reference') as ref then {
+ // Encounter reference    encounter.id as encounterId ->  ref.reference = ("'Encounter/' + %encounterId"),  ref.type = 'Encounter' "encounterref";
+  } "procedureencounter"; // Encounter reference
+  src.dateActe as performedDate where %performedDate.exists() -> tgtProc.performed = performedDate "procedureperformed"; // Performed date/time
+  src.executant as performer -> tgtProc.performer as perf then {
+ // Performer    performer -> perf.actor as actor then {
+      performer -> actor.display = performer "performerdisplay";
+      performer -> actor.type = 'Practitioner' "performerType";
+    } "performeractor";
+    performer ->  perf.function as function,  function.text = 'Exécutant' "performerFunction";
+  } "procedureperformer"; // Performer
+}
+
+group TransformLabObservation(source src, target tgtObs : Observation, source patient) {
+  src -> tgtObs.id = uuid() "setId";
+  src.biologieId as bioId -> tgtObs.identifier as identifier then {
+ // Identifier    bioId -> identifier.system = 'https://hospital.eu/ehr/biologie-id' "labidsystem";
+    bioId -> identifier.value = bioId "labidvalue";
+  } "labidentifier"; // Identifier
+  src.statutValidation as validation where validation = 'VALIDE' -> tgtObs.status = 'final' "statusvalidated"; // Status - map validation status or default to final
+  src where src.statutValidation.exists().not() -> tgtObs.status = 'final' "statusdefault";
+  src -> tgtObs.category as category then {
+ // Category    src -> category.coding as coding then {
+      src -> coding.system = 'http://terminology.hl7.org/CodeSystem/observation-category' "categorysystem";
+      src -> coding.code = 'laboratory' "categorycode";
+      src -> coding.display = 'Laboratory' "categorydisplay";
+    } "categorycoding";
+  } "labcategory"; // Category
+  src.codeLoinc as loinc -> tgtObs.code as code then {
+ // Code (LOINC)    loinc -> code.coding as coding then {
+      loinc -> coding.system = 'http://loinc.org' "codesystem";
+      loinc -> coding.code = loinc "codevalue";
+    } "labcoding";
+    src.libelleTest as text -> code.text = text "codetext";
+  } "labcode"; // Code (LOINC)
+  src -> tgtObs.subject = create('Reference') as ref then {
+ // Subject    patient.id as patientId ->  ref.reference = ("'Patient/' + %patientId"),  ref.type = 'Patient' "subjectref";
+  } "labsubject"; // Subject
+  src.datePrelevement as collectionDate where %collectionDate.exists() -> tgtObs.effective = cast(collectionDate, 'dateTime') "labeffective"; // Effective date/time
+  src.valeur as numValue where numValue.exists() -> tgtObs.value = create('Quantity') as qty then {
+ // Value (numeric or text)    numValue -> qty.value = numValue "quantityvalue";
+    src.unite as unit -> qty.unit = unit "quantityunit";
+    src.unite as unit -> qty.code = unit "quantitycode";
+    src -> qty.system = 'http://unitsofmeasure.org' "quantitysystem";
+  } "labvaluequantity"; // Value (numeric or text)
+  src where src.borneInfNormale.exists() or src.borneSupNormale.exists() -> tgtObs.referenceRange as range then {
+ // On n'a pas de résultats textuels de prévu src.valeurTexte as textValue where textValue.exists() and src.valeur.exists().not() -> tgtObs.value = textValue "lab-value-string"; Reference range    src.borneInfNormale as low -> range.low as lowQty then {
+      low -> lowQty.value = low "reflowvalue";
+      src.unite as unit -> lowQty.unit = unit "reflowunit";
+      src.unite as unit -> lowQty.code = unit "reflowcode";
+      src -> lowQty.system = 'http://unitsofmeasure.org' "reflowsystem";
+    } "referencelow";
+    src.borneSupNormale as high -> range.high as highQty then {
+      high -> highQty.value = high "refhighvalue";
+      src.unite as unit -> highQty.unit = unit "refhighunit";
+      src.unite as unit -> highQty.code = unit "refhighcode";
+      src -> highQty.system = 'http://unitsofmeasure.org' "refhighsystem";
+    } "referencehigh";
+  } "labreferencerange"; // On n'a pas de résultats textuels de prévu src.valeurTexte as textValue where textValue.exists() and src.valeur.exists().not() -> tgtObs.value = textValue "lab-value-string"; Reference range
+  src.laboratoire as lab -> tgtObs.performer as performer then {
+ // Performer    lab -> performer.display = lab "performerdisplay";
+    lab -> performer.type = 'Organization' "performerType";
+  } "labperformer"; // Performer
+}
+
+group TransformMedicationRequest(source src, target tgtMedReq : MedicationRequest, source patient) {
+  src -> tgtMedReq.id = uuid() "setId";
+  src.prescriptionId as presId -> tgtMedReq.identifier as identifier then {
+ // Identifier    presId -> identifier.system = 'https://hospital.eu/ehr/prescription-id' "medrequestidsystem";
+    presId -> identifier.value = presId "medrequestidvalue";
+  } "medrequestidentifier"; // Identifier
+  src -> tgtMedReq.status = 'unknown' "medrequeststatus"; // Status - assume unknown for historical prescriptions
+  src -> tgtMedReq.intent = 'order' "medrequestintent"; // Intent
+  src -> tgtMedReq.subject = create('Reference') as ref then {
+ // Subject    patient.id as patientId ->  ref.reference = ("'Patient/' + %patientId"),  ref.type = 'Patient' "subjectref";
+  } "medrequestsubject"; // Subject
+  src.denomination as denomination -> tgtMedReq.medication = create('CodeableConcept') as medication then {
+ // Medication    denomination as text -> medication.text = text "medicationtext";
+    src.codeAtc as atc -> medication.coding as coding then {
+      atc -> coding.system = 'http://www.whocc.no/atc' "atcsystem";
+      atc -> coding.code = atc "atccode";
+    } "atccoding";
+  } "medicationdenomination"; // Medication
+  src.datePrescription as prescDate -> tgtMedReq.authoredOn = prescDate "medauthored"; // Authored date
+  src.prescripteur as prescriber -> tgtMedReq.requester as requesterRef then {
+ // Requester    prescriber -> requesterRef.display = prescriber "requesterdisplay";
+    prescriber -> requesterRef.type = 'Practitioner' "requesterType";
+  } "medrequester"; // Requester
+}
+
+group setPoso(source srcPoso, source srcPres, target tgtMedReq) {
+  srcPres -> tgtMedReq.dosageInstruction as dosageInstruction then {
+    srcPoso -> dosageInstruction.text = ("'Prendre' + iif(%srcPoso.quantite.exists(), ' ' + %srcPoso.quantite.toString(), '1') + iif(%srcPoso.uniteQuantite.exists(), ' ' + %srcPoso.uniteQuantite, ' comprimé') + iif(%srcPoso.nombrePrisesParJour.exists(), ' ' + %srcPoso.nombrePrisesParJour.toString() + ' fois par jour', ' selon prescription')") "dosagetext"; // Human-readable dosage text - construct from available fields
+    srcPres.voieAdministration as route -> dosageInstruction.route as routeCC then {
+ // Route of administration from prescription      route -> routeCC.coding as routeCoding then {
+        route -> routeCoding.code = route "routecode";
+        route -> routeCoding.system = 'https://smt.esante.gouv.fr/terminologie-standardterms' "routesystem";
+      } "routecoding";
+    } "dosageroute"; // Route of administration from prescription
+    srcPoso -> dosageInstruction.timing as timing then {
+ // Timing      srcPoso -> timing.repeat as timingRepeat then {
+        srcPres where srcPres.dateDebutPrescription.exists() or srcPres.dateFinPrescription.exists() -> timingRepeat.bounds = create('Period') as medReqPeriod then {
+ // Set prescription period as bounds if available          srcPres.dateDebutPrescription as startDate -> medReqPeriod.start = startDate "periodstart";
+          srcPres.dateFinPrescription as endDate -> medReqPeriod.end = endDate "periodend";
+        } "prescriptionperiod"; // Set prescription period as bounds if available
+        srcPoso.nombrePrisesParJour as frequency -> timingRepeat.frequency = frequency "timingfrequency"; // Frequency from posology
+        srcPoso.nombrePrisesParJour as frequency -> timingRepeat.period = '1' "timingperiod";
+        srcPoso.nombrePrisesParJour as frequency -> timingRepeat.periodUnit = 'd' "timingperiodunit";
+      } "timingrepeat";
+    } "dosagetiming"; // Timing
+    srcPoso.quantite as quantity -> dosageInstruction.doseAndRate as doseRate then {
+ // Dose and rate      quantity -> doseRate.dose = create('Quantity') as doseQuantity then {
+        quantity -> doseQuantity.value = quantity "dosevalue";
+        srcPoso.uniteQuantite as unit -> doseQuantity.unit = unit "doseunit";
+        srcPoso.uniteQuantite as unit -> doseQuantity.code = unit "dosecode";
+        srcPoso -> doseQuantity.system = 'http://unitsofmeasure.org' "dosesystem";
+      } "dosequantity";
+    } "doseandrate"; // Dose and rate
+  } "dosageinstruction";
+}
+
+group TransformVitalSigns(source src, target tgtObs : Observation, source patient) {
+  src -> tgtObs.id = uuid() "setId";
+  src.soinId as soinId -> tgtObs.identifier as identifier then {
+ // Identifier    soinId -> identifier.system = 'https://hospital.eu/ehr/soin-id' "soinidsystem";
+    soinId -> identifier.value = soinId "soinidvalue";
+  } "medrequestidentifier"; // Identifier
+  src -> tgtObs.status = 'final' "status"; // Status - assume final
+  src -> tgtObs.category as category then {
+ // Category - vital-signs    src -> category.coding as coding then {
+      src -> coding.system = 'http://terminology.hl7.org/CodeSystem/observation-category' "categorysystem";
+      src -> coding.code = 'vital-signs' "categorycode";
+    } "categorycoding";
+  } "category"; // Category - vital-signs
+  src -> tgtObs.code as code then {
+ // code (LOINC)    src -> code.coding as coding then {
+      src -> coding.system = 'http://loinc.org' "codesystem";
+      src.codeLoinc as codeLoinc -> coding.code = codeLoinc "codevalue";
+    } "coding";
+    src.libelleTest as label -> code.text = label "codetext";
+  } "code"; // code (LOINC)
+  src -> tgtObs.subject = create('Reference') as ref then {
+ // Subject    patient.id as patientId ->  ref.reference = ("'Patient/' + %patientId"),  ref.type = 'Patient' "subjectref";
+  } "obssubject"; // Subject
+  src.dateMesure as date where %date.exists() -> tgtObs.effective = cast(date, 'dateTime') "effective"; // Date de l'observation
+  src -> tgtObs.value = create('Quantity') as qty then {
+ // Valeur (quantitiative)    src.valeur as mesure -> qty.value = mesure "value";
+    src.unite as unit -> qty.unit = unit "unit";
+    src.unite as unit -> qty.code = unit "code";
+    src -> qty.system = 'http://unitsofmeasure.org' "system";
+  } "quantity"; // Valeur (quantitiative)
+}
+
+group TransformTobaccoObservation(source src, target tgtObs : Observation, source patient) {
+  src -> tgtObs.id = uuid() "setId";
+  src.styleVieId as lsId -> tgtObs.identifier as identifier then {
+ // Identifier    lsId -> identifier.system = 'https://hospital.eu/ehr/lifestyle-id' "lifestyleidsystem";
+    lsId -> identifier.value = ("%lsId & '-tobacco'") "lifestyleidvalue";
+  } "lifestyleidentifier"; // Identifier
+  src -> tgtObs.status = 'final' "lifestylestatus"; // Status
+  src -> tgtObs.category as category then {
+ // Category - social-history    src -> category.coding as coding then {
+      src -> coding.system = 'http://terminology.hl7.org/CodeSystem/observation-category' "categorysystem";
+      src -> coding.code = 'social-history' "categorycode";
+      src -> coding.display = 'Social History' "categorydisplay";
+    } "categorycoding";
+  } "lifestylecategory"; // Category - social-history
+  src -> tgtObs.code as code then {
+ // Code - tobacco use status    src -> code.coding as coding then {
+      src -> coding.system = 'http://loinc.org' "codesystem";
+      src -> coding.code = '72166-2' "codevalue";
+      src -> coding.display = 'Tobacco smoking status' "codedisplay";
+    } "tobaccocoding";
+  } "tobaccocode"; // Code - tobacco use status
+  src -> tgtObs.subject = create('Reference') as ref then {
+ // Subject    patient.id as patientId ->  ref.reference = ("'Patient/' + %patientId"),  ref.type = 'Patient' "subjectref";
+  } "lifestylesubject"; // Subject
+  src.dateRecueil as collectDate where %collectDate.exists() -> tgtObs.effective = cast(collectDate, 'dateTime') "lifestyleeffective"; // Effective date
+  src.consommationTabac as tobacco -> tgtObs.value = create('CodeableConcept') as valueCC then {
+ // Value    tobacco -> valueCC.text = tobacco "tobaccovaluetext";
+  } "tobaccovalue"; // Value
+}
+
+group TransformAlcoholObservation(source src, target tgtObs : Observation, source patient) {
+  src -> tgtObs.id = uuid() "setId";
+  src.styleVieId as lsId -> tgtObs.identifier as identifier then {
+ // Identifier    lsId -> identifier.system = 'https://hospital.eu/ehr/lifestyle-id' "lifestyleidsystem";
+    lsId -> identifier.value = ("%lsId & '-alcohol'") "lifestyleidvalue";
+  } "lifestyleidentifier"; // Identifier
+  src -> tgtObs.status = 'final' "lifestylestatus"; // Status
+  src -> tgtObs.category as category then {
+ // Category - social-history    src -> category.coding as coding then {
+      src -> coding.system = 'http://terminology.hl7.org/CodeSystem/observation-category' "categorysystem";
+      src -> coding.code = 'social-history' "categorycode";
+      src -> coding.display = 'Social History' "categorydisplay";
+    } "categorycoding";
+  } "lifestylecategory"; // Category - social-history
+  src -> tgtObs.code as code then {
+ // Code - alcohol use    src -> code.coding as coding then {
+      src -> coding.system = 'http://loinc.org' "codesystem";
+      src -> coding.code = '11331-6' "codevalue";
+      src -> coding.display = 'History of alcohol use' "codedisplay";
+    } "alcoholcoding";
+  } "alcoholcode"; // Code - alcohol use
+  src -> tgtObs.subject = create('Reference') as ref then {
+ // Subject    patient.id as patientId ->  ref.reference = ("'Patient/' + %patientId"),  ref.type = 'Patient' "subjectref";
+  } "lifestylesubject"; // Subject
+  src.dateRecueil as collectDate where %collectDate.exists() -> tgtObs.effective = cast(collectDate, 'dateTime') "lifestyleeffective"; // Effective date
+  src.consommationAlcool as alcohol -> tgtObs.value = create('CodeableConcept') as valueCC then {
+ // Value    alcohol -> valueCC.text = alcohol "alcoholvaluetext";
+  } "alcoholvalue"; // Value
+}
+
+group TransformDrugObservation(source src, target tgtObs : Observation, source patient) {
+  src -> tgtObs.id = uuid() "setId";
+  src.styleVieId as lsId -> tgtObs.identifier as identifier then {
+ // Identifier    lsId -> identifier.system = 'https://hospital.eu/ehr/lifestyle-id' "lifestyleidsystem";
+    lsId -> identifier.value = ("%lsId & '-drugs'") "lifestyleidvalue";
+  } "lifestyleidentifier"; // Identifier
+  src -> tgtObs.status = 'final' "lifestylestatus"; // Status
+  src -> tgtObs.category as category then {
+ // Category - social-history    src -> category.coding as coding then {
+      src -> coding.system = 'http://terminology.hl7.org/CodeSystem/observation-category' "categorysystem";
+      src -> coding.code = 'social-history' "categorycode";
+      src -> coding.display = 'Social History' "categorydisplay";
+    } "categorycoding";
+  } "lifestylecategory"; // Category - social-history
+  src -> tgtObs.code as code then {
+ // Code - drug use    src -> code.coding as coding then {
+      src -> coding.system = 'http://loinc.org' "codesystem";
+      src -> coding.code = '11342-3' "codevalue";
+      src -> coding.display = 'History of drug use' "codedisplay";
+    } "drugcoding";
+  } "drugcode"; // Code - drug use
+  src -> tgtObs.subject = create('Reference') as ref then {
+ // Subject    patient.id as patientId ->  ref.reference = ("'Patient/' + %patientId"),  ref.type = 'Patient' "subjectref";
+  } "lifestylesubject"; // Subject
+  src.dateRecueil as collectDate where %collectDate.exists() -> tgtObs.effective = cast(collectDate, 'dateTime') "lifestyleeffective"; // Effective date
+  src.consommationAutresDrogues as drugs -> tgtObs.value = create('CodeableConcept') as valueCC then {
+ // Value    drugs -> valueCC.text = drugs "drugvaluetext";
+  } "drugvalue"; // Value
+}
+
+group TransformPhysicalActivityObservation(source src, target tgtObs : Observation, source patient) {
+  src -> tgtObs.id = uuid() "setId";
+  src.styleVieId as lsId -> tgtObs.identifier as identifier then {
+ // Identifier    lsId -> identifier.system = 'https://hospital.eu/ehr/lifestyle-id' "lifestyleidsystem";
+    lsId -> identifier.value = ("%lsId & '-physical'") "lifestyleidvalue";
+  } "lifestyleidentifier"; // Identifier
+  src -> tgtObs.status = 'final' "lifestylestatus"; // Status
+  src -> tgtObs.category as category then {
+ // Category - social-history    src -> category.coding as coding then {
+      src -> coding.system = 'http://terminology.hl7.org/CodeSystem/observation-category' "categorysystem";
+      src -> coding.code = 'social-history' "categorycode";
+      src -> coding.display = 'Social History' "categorydisplay";
+    } "categorycoding";
+  } "lifestylecategory"; // Category - social-history
+  src -> tgtObs.code as code then {
+ // Code - physical activity    src -> code.coding as coding then {
+      src -> coding.system = 'http://loinc.org' "codesystem";
+      src -> coding.code = '67504-6' "codevalue";
+      src -> coding.display = 'Exercise activity' "codedisplay";
+    } "physicalcoding";
+  } "physicalcode"; // Code - physical activity
+  src -> tgtObs.subject = create('Reference') as ref then {
+ // Subject    patient.id as patientId ->  ref.reference = ("'Patient/' + %patientId"),  ref.type = 'Patient' "subjectref";
+  } "lifestylesubject"; // Subject
+  src.dateRecueil as collectDate where %collectDate.exists() -> tgtObs.effective = cast(collectDate, 'dateTime') "lifestyleeffective"; // Effective date
+  src.activitePhysique as physical -> tgtObs.value = create('CodeableConcept') as valueCC then {
+ // Value    physical -> valueCC.text = physical "physicalvaluetext";
+  } "physicalvalue"; // Value
+}
+
+group TransformMedicationAdministrationWOOrder(source src, target tgtMedAdmin : MedicationAdministration, source patient) {
+  src -> tgtMedAdmin.id = uuid() "setId";
+  src.administrationId as adminId -> tgtMedAdmin.identifier as identifier then {
+ // Identifier    adminId -> identifier.system = 'https://hospital.eu/ehr/administration-id' "adminidsystem";
+    adminId -> identifier.value = adminId "adminidvalue";
+  } "adminidentifier"; // Identifier
+  src -> tgtMedAdmin.status = 'completed' "adminstatus"; // Status - assume completed
+  src -> tgtMedAdmin.subject = create('Reference') as ref then {
+ // Subject    patient.id as patientId ->  ref.reference = ("'Patient/' + %patientId"),  ref.type = 'Patient' "subjectref";
+  } "adminsubject"; // Subject
+  src.denomination as denomination -> tgtMedAdmin.medication = create('CodeableConcept') as medication then {
+ // Medication    denomination -> medication.text = denomination "medicationtext";
+    src.codeAtc as atc -> medication.coding as coding then {
+      atc -> coding.system = 'http://www.whocc.no/atc' "atcsystem";
+      atc -> coding.code = atc "atccode";
+    } "atccoding";
+  } "adminmedication"; // Medication
+  src where src.dateHeureDebut.exists() or src.dateHeureFin.exists() -> tgtMedAdmin.effective = create('Period') as period then {
+ // Effective period    src.dateHeureDebut as startDate -> period.start = startDate "periodstart";
+    src.dateHeureFin as endDate -> period.end = endDate "periodend";
+  } "admineffective"; // Effective period
+  src where src.quantite.exists() or src.voieAdministration.exists() -> tgtMedAdmin.dosage as dosage then {
+ // Dosage    src.quantite as quantity -> dosage.dose = create('Quantity') as dose then {
+      quantity -> dose.value = quantity "dosevalue";
+      src.uniteQuantite as unit -> dose.unit = unit "doseunit";
+    } "admindose";
+    src.voieAdministration as route -> dosage.route as routeCC then {
+      route -> routeCC.coding as routeCoding then {
+        route -> routeCoding.code = route "routecode";
+        route -> routeCoding.system = 'https://smt.esante.gouv.fr/terminologie-standardterms' "routesystem";
+      } "routecoding";
+    } "dosageroute";
+  } "admindosage"; // Dosage
+}
+
+group TransformMedicationAdministrationWOrder(source src, target tgtMedAdmin : MedicationAdministration, source patient, source order) extends TransformMedicationAdministrationWOOrder {
+  src -> tgtMedAdmin.request = create('Reference') as ref then {
+ // Context (encounter) reference    order.id as orderId ->  ref.reference = ("'MedicationRequest/' + %orderId"),  ref.type = 'MedicationRequest' "encounterref";
+  } "admincontext"; // Context (encounter) reference
+}
+
+group setEntryRequestAndFullUrl(source newRes, target tgtEntry) {
+  newRes.id as newResId then {
+    newResId -> tgtEntry.fullUrl = ("'urn:ehr:' + %newRes.type().name + '/' + %newResId") "setFullUrl";
+  } "setResourceType";
+}
+
+
+
+DATA : 
+
+{
+  "resourceType": "ehr",
+  "id": "test-ehr-dupont-jean",
+  "patient": {
+    "patientId": "patient-005",
+    "nom": "Dupont",
+    "prenom": "Jean",
+    "ins": "1670234567890",
+    "dateNaissance": "1967-02-14",
+    "dateDeces": "2025-08-29",
+    "sourceDeces": "certificat",
+    "sexe": "h",
+    "rangGemellaire": 2,
+    "createdAt": "2025-08-30T14:00:00Z",
+    "updatedAt": "2025-08-30T14:00:00Z"
+  },
+  "patientAdresse": [
+    {
+      "patientAdresseId": "loc-005",
+      "patientId": "patient-005",
+      "latitude": 50.6292,
+      "longitude": 3.0573,
+      "codeIris": "595550102",
+      "libelleIris": "Vieux-Lille",
+      "codeGeographiqueResidence": "59555",
+      "libelleGeographiqueResidence": "LILLE",
+      "dateRecueil": "2025-08-29",
+      "createdAt": "2025-08-30T14:00:00Z",
+      "updatedAt": "2025-08-30T14:00:00Z"
+    }
+  ],
+  "donneesPmsi": [
+    {
+      "pmsiId": "pmsi-004",
+      "patientId": "patient-005",
+      "dateDebutSejour": "2025-08-20",
+      "dateFinSejour": "2025-08-29",
+      "dureeSejour": 9,
+      "modeEntree": "8 - Domicile",
+      "modeSortie": "9 - Décès",
+      "etablissement": "CHU Lille",
+      "service": "Oncologie",
+      "uniteFonctionnelle": "Soins palliatifs",
+      "createdAt": "2025-08-30T14:00:00Z",
+      "updatedAt": "2025-08-30T14:00:00Z"
+    }
+  ],
+  "diagnostics": [
+    {
+      "diagnosticId": "diag-007",
+      "patientId": "patient-005",
+      "pmsiId": "pmsi-004",
+      "codeDiagnostic": "C78.0",
+      "typeDiagnostic": "DP",
+      "libelleDiagnostic": "Métastase maligne du poumon",
+      "dateRecueil": "2025-08-20",
+      "createdAt": "2025-08-30T14:00:00Z",
+      "updatedAt": "2025-08-30T14:00:00Z"
+    },
+    {
+      "diagnosticId": "diag-008",
+      "patientId": "patient-005",
+      "pmsiId": "pmsi-004",
+      "codeDiagnostic": "C25.3",
+      "typeDiagnostic": "DAS",
+      "libelleDiagnostic": "Tumeur maligne du canal pancréatique",
+      "dateRecueil": "2025-08-20",
+      "createdAt": "2025-08-30T14:00:00Z",
+      "updatedAt": "2025-08-30T14:00:00Z"
+    },
+    {
+      "diagnosticId": "diag-009",
+      "patientId": "patient-005",
+      "pmsiId": "pmsi-004",
+      "codeDiagnostic": "R06.0",
+      "typeDiagnostic": "DAD",
+      "libelleDiagnostic": "Dyspnée",
+      "dateRecueil": "2025-08-25",
+      "createdAt": "2025-08-30T14:00:00Z",
+      "updatedAt": "2025-08-30T14:00:00Z"
+    }
+  ],
+  "actes": [
+    {
+      "acteId": "acte-005",
+      "patientId": "patient-005",
+      "pmsiId": "pmsi-004",
+      "codeActe": "ZBQK002...01.",
+      "libelleActe": "Soins palliatifs en phase terminale",
+      "dateActe": "2025-08-28T10:00:00.000Z",
+      "executant": "Équipe soins palliatifs",
+      "dateRecueil": "2025-08-28",
+      "createdAt": "2025-08-30T14:00:00Z",
+      "updatedAt": "2025-08-30T14:00:00Z"
+    }
+  ],
+  "biologie": [
+    {
+      "biologieId": "bio-007",
+      "patientId": "patient-005",
+      "codeLoinc": "19123-9",
+      "libelleTest": "CA 19-9",
+      "typeExamen": "Marqueurs tumoraux",
+      "valeur": 2500.0,
+      "unite": "U/mL",
+      "datePrelevement": "2025-08-21T07:00:00.000Z",
+      "borneInfNormale": 0.0,
+      "borneSupNormale": 37.0,
+      "statutValidation": "VALIDE",
+      "laboratoire": "CHU Lille",
+      "createdAt": "2025-08-30T14:00:00Z",
+      "updatedAt": "2025-08-30T14:00:00Z"
+    }
+  ],
+  "prescription": [
+    {
+      "prescriptionId": "exp-006",
+      "patientId": "patient-005",
+      "denomination": "Morphine",
+      "codeAtc": "N02AA01",
+      "voieAdministration": "20066000",
+      "prescripteur": "Dr. Palliatif",
+      "datePrescription": "2025-08-25",
+      "dateDebutPrescription": "2025-08-25",
+      "dateFinPrescription": "2025-08-29",
+      "createdAt": "2025-08-30T14:00:00Z",
+      "updatedAt": "2025-08-30T14:00:00Z"
+    }
+  ],
+  "posologie": [
+    {
+      "posologieId": "pos-006",
+      "prescriptionId": "exp-006",
+      "nombrePrisesParJour": 6,
+      "quantite": 10,
+      "uniteQuantite": "mg",
+      "createdAt": "2025-08-30T14:00:00Z",
+      "updatedAt": "2025-08-30T14:00:00Z"
+    }
+  ],
+  "dossierSoins": [
+    {
+      "soinId": "soins-005",
+      "patientId": "patient-005",
+      "codeLoinc": "72133-2",
+      "libelleTest": "Échelle de douleur",
+      "valeur": 8.0,
+      "unite": "score",
+      "dateMesure": "2025-08-28T14:00:00.000Z",
+      "uniteSoins": "Soins palliatifs",
+      "professionnel": "Mme Infirmière",
+      "createdAt": "2025-08-30T14:00:00Z",
+      "updatedAt": "2025-08-30T14:00:00Z"
+    }
+  ],
+  "styleVie": [
+    {
+      "styleVieId": "style-003",
+      "patientId": "patient-005",
+      "consommationTabac": "Fumeur depuis 40 ans",
+      "consommationAlcool": "Modéré",
+      "consommationAutresDrogues": "Non",
+      "activitePhysique": "Alité",
+      "dateRecueil": "2025-08-20T15:00:00.000Z",
+      "createdAt": "2025-08-30T14:00:00Z",
+      "updatedAt": "2025-08-30T14:00:00Z"
+    }
+  ],
+  "administration": [
+    {
+      "administrationId": "admin-004",
+      "patientId": "patient-005",
+      "prescriptionId": "exp-006",
+      "denomination": "Morphine",
+      "codeAtc": "N02AA01",
+      "quantite": 10,
+      "uniteQuantite": "mg",
+      "voieAdministration": "20066000",
+      "dateHeureDebut": "2025-08-28T14:00:00.000Z",
+      "dateHeureFin": "2025-08-28T14:15:00.000Z",
+      "createdAt": "2025-08-30T14:00:00Z",
+      "updatedAt": "2025-08-30T14:00:00Z"
+    }
+  ]
+}

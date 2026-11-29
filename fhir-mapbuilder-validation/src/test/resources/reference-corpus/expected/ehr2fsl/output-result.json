@@ -1,0 +1,620 @@
+{
+  "entry" : [ {
+    "fullUrl" : "urn:ehr:Patient/<uuid-2>",
+    "resource" : {
+      "_deceasedDateTime" : {
+        "extension" : [ {
+          "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/DeathSource",
+          "valueCode" : "certificat"
+        } ]
+      },
+      "address" : [ {
+        "_line" : [ {
+          "extension" : [ {
+            "url" : "http://hl7.org/fhir/StructureDefinition/iso21090-ADXP-censusTract",
+            "valueString" : "595550102"
+          } ]
+        } ],
+        "extension" : [ {
+          "extension" : [ {
+            "url" : "latitude",
+            "valueDecimal" : 50.6292
+          }, {
+            "url" : "longitude",
+            "valueDecimal" : 3.0573
+          } ],
+          "url" : "http://hl7.org/fhir/StructureDefinition/geolocation"
+        }, {
+          "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/PmsiCodeGeo",
+          "valueCode" : "59555"
+        } ],
+        "line" : [ "Vieux-Lille" ],
+        "period" : {
+          "start" : "2025-08-29"
+        }
+      } ],
+      "birthDate" : "1967-02-14",
+      "deceasedDateTime" : "2025-08-29",
+      "gender" : "male",
+      "id" : "<uuid-2>",
+      "identifier" : [ {
+        "system" : "https://hospital.eu/ehr/patient-id",
+        "type" : {
+          "coding" : [ {
+            "code" : "PI",
+            "display" : "Patient internal identifier",
+            "system" : "http://terminology.hl7.org/CodeSystem/v2-0203"
+          } ]
+        },
+        "use" : "usual",
+        "value" : "patient-005"
+      }, {
+        "system" : "urn:oid:1.2.250.1.213.1.4.8",
+        "type" : {
+          "coding" : [ {
+            "code" : "INS-NIR",
+            "display" : "NIR définitif",
+            "system" : "https://hl7.fr/ig/fhir/core/CodeSystem/fr-core-cs-v2-0203"
+          } ]
+        },
+        "use" : "official",
+        "value" : "1670234567890"
+      } ],
+      "multipleBirthInteger" : 2,
+      "name" : [ {
+        "family" : "Dupont",
+        "given" : [ "Jean" ],
+        "use" : "official"
+      } ],
+      "resourceType" : "Patient"
+    }
+  }, {
+    "fullUrl" : "urn:ehr:Encounter/<uuid-3>",
+    "resource" : {
+      "class" : {
+        "code" : "IMP",
+        "display" : "inpatient encounter",
+        "system" : "http://terminology.hl7.org/CodeSystem/v3-ActCode"
+      },
+      "hospitalization" : {
+        "admitSource" : {
+          "text" : "8 - Domicile"
+        },
+        "dischargeDisposition" : {
+          "text" : "9 - Décès"
+        }
+      },
+      "id" : "<uuid-3>",
+      "identifier" : [ {
+        "system" : "https://hospital.eu/ehr/pmsi-id",
+        "type" : {
+          "coding" : [ {
+            "code" : "VN",
+            "display" : "Visit Number",
+            "system" : "https://hl7.fr/ig/fhir/core/CodeSystem/fr-core-cs-identifier-type"
+          } ]
+        },
+        "value" : "pmsi-004"
+      } ],
+      "period" : {
+        "end" : "2025-08-29",
+        "start" : "2025-08-20"
+      },
+      "resourceType" : "Encounter",
+      "serviceProvider" : {
+        "display" : "Soins palliatifs"
+      },
+      "status" : "finished",
+      "subject" : {
+        "reference" : "Patient/<uuid-2>",
+        "type" : "Patient"
+      }
+    }
+  }, {
+    "fullUrl" : "urn:ehr:Condition/<uuid-4>",
+    "resource" : {
+      "category" : [ {
+        "coding" : [ {
+          "code" : "encounter-diagnosis",
+          "display" : "Encounter Diagnosis",
+          "system" : "http://terminology.hl7.org/CodeSystem/condition-category"
+        } ]
+      }, {
+        "text" : "DP"
+      } ],
+      "clinicalStatus" : {
+        "coding" : [ {
+          "code" : "active",
+          "display" : "Active",
+          "system" : "http://terminology.hl7.org/CodeSystem/condition-clinical"
+        } ]
+      },
+      "code" : {
+        "coding" : [ {
+          "code" : "C78.0",
+          "system" : "http://hl7.org/fhir/sid/icd-10"
+        } ],
+        "text" : "Métastase maligne du poumon"
+      },
+      "encounter" : {
+        "reference" : "Encounter/<uuid-3>",
+        "type" : "Encounter"
+      },
+      "id" : "<uuid-4>",
+      "identifier" : [ {
+        "system" : "https://hospital.eu/ehr/diagnostic-id",
+        "value" : "diag-007"
+      } ],
+      "recordedDate" : "2025-08-20",
+      "resourceType" : "Condition",
+      "subject" : {
+        "reference" : "Patient/<uuid-2>",
+        "type" : "Patient"
+      },
+      "verificationStatus" : {
+        "coding" : [ {
+          "code" : "confirmed",
+          "display" : "Confirmed",
+          "system" : "http://terminology.hl7.org/CodeSystem/condition-ver-status"
+        } ]
+      }
+    }
+  }, {
+    "fullUrl" : "urn:ehr:Condition/<uuid-5>",
+    "resource" : {
+      "category" : [ {
+        "coding" : [ {
+          "code" : "encounter-diagnosis",
+          "display" : "Encounter Diagnosis",
+          "system" : "http://terminology.hl7.org/CodeSystem/condition-category"
+        } ]
+      }, {
+        "text" : "DAS"
+      } ],
+      "clinicalStatus" : {
+        "coding" : [ {
+          "code" : "active",
+          "display" : "Active",
+          "system" : "http://terminology.hl7.org/CodeSystem/condition-clinical"
+        } ]
+      },
+      "code" : {
+        "coding" : [ {
+          "code" : "C25.3",
+          "system" : "http://hl7.org/fhir/sid/icd-10"
+        } ],
+        "text" : "Tumeur maligne du canal pancréatique"
+      },
+      "encounter" : {
+        "reference" : "Encounter/<uuid-3>",
+        "type" : "Encounter"
+      },
+      "id" : "<uuid-5>",
+      "identifier" : [ {
+        "system" : "https://hospital.eu/ehr/diagnostic-id",
+        "value" : "diag-008"
+      } ],
+      "recordedDate" : "2025-08-20",
+      "resourceType" : "Condition",
+      "subject" : {
+        "reference" : "Patient/<uuid-2>",
+        "type" : "Patient"
+      },
+      "verificationStatus" : {
+        "coding" : [ {
+          "code" : "confirmed",
+          "display" : "Confirmed",
+          "system" : "http://terminology.hl7.org/CodeSystem/condition-ver-status"
+        } ]
+      }
+    }
+  }, {
+    "fullUrl" : "urn:ehr:Condition/<uuid-6>",
+    "resource" : {
+      "category" : [ {
+        "coding" : [ {
+          "code" : "encounter-diagnosis",
+          "display" : "Encounter Diagnosis",
+          "system" : "http://terminology.hl7.org/CodeSystem/condition-category"
+        } ]
+      }, {
+        "text" : "DAD"
+      } ],
+      "clinicalStatus" : {
+        "coding" : [ {
+          "code" : "active",
+          "display" : "Active",
+          "system" : "http://terminology.hl7.org/CodeSystem/condition-clinical"
+        } ]
+      },
+      "code" : {
+        "coding" : [ {
+          "code" : "R06.0",
+          "system" : "http://hl7.org/fhir/sid/icd-10"
+        } ],
+        "text" : "Dyspnée"
+      },
+      "encounter" : {
+        "reference" : "Encounter/<uuid-3>",
+        "type" : "Encounter"
+      },
+      "id" : "<uuid-6>",
+      "identifier" : [ {
+        "system" : "https://hospital.eu/ehr/diagnostic-id",
+        "value" : "diag-009"
+      } ],
+      "recordedDate" : "2025-08-25",
+      "resourceType" : "Condition",
+      "subject" : {
+        "reference" : "Patient/<uuid-2>",
+        "type" : "Patient"
+      },
+      "verificationStatus" : {
+        "coding" : [ {
+          "code" : "confirmed",
+          "display" : "Confirmed",
+          "system" : "http://terminology.hl7.org/CodeSystem/condition-ver-status"
+        } ]
+      }
+    }
+  }, {
+    "fullUrl" : "urn:ehr:Procedure/<uuid-7>",
+    "resource" : {
+      "code" : {
+        "coding" : [ {
+          "code" : "ZBQK002...01.",
+          "system" : "https://aphp.github.io/IG-fhir-dm/CodeSystem/Ccam"
+        } ],
+        "text" : "Soins palliatifs en phase terminale"
+      },
+      "encounter" : {
+        "reference" : "Encounter/<uuid-3>",
+        "type" : "Encounter"
+      },
+      "id" : "<uuid-7>",
+      "identifier" : [ {
+        "system" : "https://hospital.eu/ehr/acte-id",
+        "value" : "acte-005"
+      } ],
+      "performedDateTime" : "2025-08-28T10:00:00.000Z",
+      "performer" : [ {
+        "actor" : {
+          "display" : "Équipe soins palliatifs",
+          "type" : "Practitioner"
+        },
+        "function" : {
+          "text" : "Exécutant"
+        }
+      } ],
+      "resourceType" : "Procedure",
+      "status" : "completed",
+      "subject" : {
+        "reference" : "Patient/<uuid-2>",
+        "type" : "Patient"
+      }
+    }
+  }, {
+    "fullUrl" : "urn:ehr:Observation/<uuid-8>",
+    "resource" : {
+      "category" : [ {
+        "coding" : [ {
+          "code" : "laboratory",
+          "display" : "Laboratory",
+          "system" : "http://terminology.hl7.org/CodeSystem/observation-category"
+        } ]
+      } ],
+      "code" : {
+        "coding" : [ {
+          "code" : "19123-9",
+          "system" : "http://loinc.org"
+        } ],
+        "text" : "CA 19-9"
+      },
+      "effectiveDateTime" : "2025-08-21T07:00:00.000Z",
+      "id" : "<uuid-8>",
+      "identifier" : [ {
+        "system" : "https://hospital.eu/ehr/biologie-id",
+        "value" : "bio-007"
+      } ],
+      "performer" : [ {
+        "display" : "CHU Lille",
+        "type" : "Organization"
+      } ],
+      "referenceRange" : [ {
+        "high" : {
+          "code" : "U/mL",
+          "system" : "http://unitsofmeasure.org",
+          "unit" : "U/mL",
+          "value" : 37
+        },
+        "low" : {
+          "code" : "U/mL",
+          "system" : "http://unitsofmeasure.org",
+          "unit" : "U/mL",
+          "value" : 0
+        }
+      } ],
+      "resourceType" : "Observation",
+      "status" : "final",
+      "subject" : {
+        "reference" : "Patient/<uuid-2>",
+        "type" : "Patient"
+      },
+      "valueQuantity" : {
+        "code" : "U/mL",
+        "system" : "http://unitsofmeasure.org",
+        "unit" : "U/mL",
+        "value" : 2.5E+3
+      }
+    }
+  }, {
+    "fullUrl" : "urn:ehr:MedicationRequest/<uuid-9>",
+    "resource" : {
+      "authoredOn" : "2025-08-25",
+      "dosageInstruction" : [ {
+        "doseAndRate" : [ {
+          "doseQuantity" : {
+            "code" : "mg",
+            "system" : "http://unitsofmeasure.org",
+            "unit" : "mg",
+            "value" : 10
+          }
+        } ],
+        "route" : {
+          "coding" : [ {
+            "code" : "20066000",
+            "system" : "https://smt.esante.gouv.fr/terminologie-standardterms"
+          } ]
+        },
+        "text" : "Prendre 10 mg 6 fois par jour",
+        "timing" : {
+          "repeat" : {
+            "boundsPeriod" : {
+              "end" : "2025-08-29",
+              "start" : "2025-08-25"
+            },
+            "frequency" : 6,
+            "period" : 1,
+            "periodUnit" : "d"
+          }
+        }
+      } ],
+      "id" : "<uuid-9>",
+      "identifier" : [ {
+        "system" : "https://hospital.eu/ehr/prescription-id",
+        "value" : "exp-006"
+      } ],
+      "intent" : "order",
+      "medicationCodeableConcept" : {
+        "coding" : [ {
+          "code" : "N02AA01",
+          "system" : "http://www.whocc.no/atc"
+        } ],
+        "text" : "Morphine"
+      },
+      "requester" : {
+        "display" : "Dr. Palliatif",
+        "type" : "Practitioner"
+      },
+      "resourceType" : "MedicationRequest",
+      "status" : "unknown",
+      "subject" : {
+        "reference" : "Patient/<uuid-2>",
+        "type" : "Patient"
+      }
+    }
+  }, {
+    "fullUrl" : "urn:ehr:MedicationAdministration/<uuid-10>",
+    "resource" : {
+      "dosage" : {
+        "dose" : {
+          "unit" : "mg",
+          "value" : 10
+        },
+        "route" : {
+          "coding" : [ {
+            "code" : "20066000",
+            "system" : "https://smt.esante.gouv.fr/terminologie-standardterms"
+          } ]
+        }
+      },
+      "effectivePeriod" : {
+        "end" : "2025-08-28T14:15:00.000Z",
+        "start" : "2025-08-28T14:00:00.000Z"
+      },
+      "id" : "<uuid-10>",
+      "identifier" : [ {
+        "system" : "https://hospital.eu/ehr/administration-id",
+        "value" : "admin-004"
+      } ],
+      "medicationCodeableConcept" : {
+        "coding" : [ {
+          "code" : "N02AA01",
+          "system" : "http://www.whocc.no/atc"
+        } ],
+        "text" : "Morphine"
+      },
+      "request" : {
+        "reference" : "MedicationRequest/<uuid-9>",
+        "type" : "MedicationRequest"
+      },
+      "resourceType" : "MedicationAdministration",
+      "status" : "completed",
+      "subject" : {
+        "reference" : "Patient/<uuid-2>",
+        "type" : "Patient"
+      }
+    }
+  }, {
+    "fullUrl" : "urn:ehr:Observation/<uuid-11>",
+    "resource" : {
+      "category" : [ {
+        "coding" : [ {
+          "code" : "social-history",
+          "display" : "Social History",
+          "system" : "http://terminology.hl7.org/CodeSystem/observation-category"
+        } ]
+      } ],
+      "code" : {
+        "coding" : [ {
+          "code" : "72166-2",
+          "display" : "Tobacco smoking status",
+          "system" : "http://loinc.org"
+        } ]
+      },
+      "effectiveDateTime" : "2025-08-20T15:00:00.000Z",
+      "id" : "<uuid-11>",
+      "identifier" : [ {
+        "system" : "https://hospital.eu/ehr/lifestyle-id",
+        "value" : "style-003-tobacco"
+      } ],
+      "resourceType" : "Observation",
+      "status" : "final",
+      "subject" : {
+        "reference" : "Patient/<uuid-2>",
+        "type" : "Patient"
+      },
+      "valueCodeableConcept" : {
+        "text" : "Fumeur depuis 40 ans"
+      }
+    }
+  }, {
+    "fullUrl" : "urn:ehr:Observation/<uuid-12>",
+    "resource" : {
+      "category" : [ {
+        "coding" : [ {
+          "code" : "social-history",
+          "display" : "Social History",
+          "system" : "http://terminology.hl7.org/CodeSystem/observation-category"
+        } ]
+      } ],
+      "code" : {
+        "coding" : [ {
+          "code" : "11331-6",
+          "display" : "History of alcohol use",
+          "system" : "http://loinc.org"
+        } ]
+      },
+      "effectiveDateTime" : "2025-08-20T15:00:00.000Z",
+      "id" : "<uuid-12>",
+      "identifier" : [ {
+        "system" : "https://hospital.eu/ehr/lifestyle-id",
+        "value" : "style-003-alcohol"
+      } ],
+      "resourceType" : "Observation",
+      "status" : "final",
+      "subject" : {
+        "reference" : "Patient/<uuid-2>",
+        "type" : "Patient"
+      },
+      "valueCodeableConcept" : {
+        "text" : "Modéré"
+      }
+    }
+  }, {
+    "fullUrl" : "urn:ehr:Observation/<uuid-13>",
+    "resource" : {
+      "category" : [ {
+        "coding" : [ {
+          "code" : "social-history",
+          "display" : "Social History",
+          "system" : "http://terminology.hl7.org/CodeSystem/observation-category"
+        } ]
+      } ],
+      "code" : {
+        "coding" : [ {
+          "code" : "11342-3",
+          "display" : "History of drug use",
+          "system" : "http://loinc.org"
+        } ]
+      },
+      "effectiveDateTime" : "2025-08-20T15:00:00.000Z",
+      "id" : "<uuid-13>",
+      "identifier" : [ {
+        "system" : "https://hospital.eu/ehr/lifestyle-id",
+        "value" : "style-003-drugs"
+      } ],
+      "resourceType" : "Observation",
+      "status" : "final",
+      "subject" : {
+        "reference" : "Patient/<uuid-2>",
+        "type" : "Patient"
+      },
+      "valueCodeableConcept" : {
+        "text" : "Non"
+      }
+    }
+  }, {
+    "fullUrl" : "urn:ehr:Observation/<uuid-14>",
+    "resource" : {
+      "category" : [ {
+        "coding" : [ {
+          "code" : "social-history",
+          "display" : "Social History",
+          "system" : "http://terminology.hl7.org/CodeSystem/observation-category"
+        } ]
+      } ],
+      "code" : {
+        "coding" : [ {
+          "code" : "67504-6",
+          "display" : "Exercise activity",
+          "system" : "http://loinc.org"
+        } ]
+      },
+      "effectiveDateTime" : "2025-08-20T15:00:00.000Z",
+      "id" : "<uuid-14>",
+      "identifier" : [ {
+        "system" : "https://hospital.eu/ehr/lifestyle-id",
+        "value" : "style-003-physical"
+      } ],
+      "resourceType" : "Observation",
+      "status" : "final",
+      "subject" : {
+        "reference" : "Patient/<uuid-2>",
+        "type" : "Patient"
+      },
+      "valueCodeableConcept" : {
+        "text" : "Alité"
+      }
+    }
+  }, {
+    "fullUrl" : "urn:ehr:Observation/<uuid-15>",
+    "resource" : {
+      "category" : [ {
+        "coding" : [ {
+          "code" : "vital-signs",
+          "system" : "http://terminology.hl7.org/CodeSystem/observation-category"
+        } ]
+      } ],
+      "code" : {
+        "coding" : [ {
+          "code" : "72133-2",
+          "system" : "http://loinc.org"
+        } ],
+        "text" : "Échelle de douleur"
+      },
+      "effectiveDateTime" : "2025-08-28T14:00:00.000Z",
+      "id" : "<uuid-15>",
+      "identifier" : [ {
+        "system" : "https://hospital.eu/ehr/soin-id",
+        "value" : "soins-005"
+      } ],
+      "resourceType" : "Observation",
+      "status" : "final",
+      "subject" : {
+        "reference" : "Patient/<uuid-2>",
+        "type" : "Patient"
+      },
+      "valueQuantity" : {
+        "code" : "score",
+        "system" : "http://unitsofmeasure.org",
+        "unit" : "score",
+        "value" : 8
+      }
+    }
+  } ],
+  "id" : "<uuid-1>",
+  "resourceType" : "Bundle",
+  "timestamp" : "<timestamp>",
+  "type" : "collection"
+}

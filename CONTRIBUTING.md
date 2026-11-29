@@ -33,6 +33,21 @@ The extension test suite is self-contained: it does **not** need a running
 `fhir-mapbuilder-validation` JAR. The packaged JAR is only exercised by the
 `build` smoke check in CI, not by `npm test`.
 
+`mvn verify` also runs the **reference corpus** (`ReferenceCorpusTest`): the
+AP-HP IG maps, run through the HTTP API and compared with outputs captured on
+a known engine version. Any difference fails the build. Its first run
+downloads the IGs' public dependencies from packages.fhir.org into
+`~/.fhir/reference-corpus-packages`. When a difference is understood and
+accepted, regenerate the expected outputs on purpose and have their diff
+reviewed in the pull request:
+
+```sh
+cd fhir-mapbuilder-validation
+mvn test -Dtest=ReferenceCorpusTest -Dreference-corpus.update=true
+```
+
+See `fhir-mapbuilder-validation/src/test/resources/reference-corpus/README.md`.
+
 ## Formatting and hooks
 
 Formatting is checked in CI, so fix it before you push:

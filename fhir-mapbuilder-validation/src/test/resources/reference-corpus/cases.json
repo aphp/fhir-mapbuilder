@@ -1,0 +1,25 @@
+{
+  "packages": {
+    "dm": "packages/aphp.fhir.fr.dm.tgz",
+    "edsh": "packages/aphp.fhir.fr.edsh.tgz"
+  },
+  "cases": [
+    { "id": "ehr2fsl", "package": "dm", "map": "maps/StructureMap-EHR2FSL.fml", "data": "inputs/test-ehr-Dupont-Jean.json" },
+    { "id": "core-business2physical", "package": "dm", "map": "maps/StructureMap-CoreBusiness2Physical.fml", "data": "inputs/QuestionnaireResponse-cas-1-usage-core.json" },
+    { "id": "core-fhir2omop", "package": "dm", "map": "maps/StructureMap-CoreFHIR2OMOP.fml", "data": "inputs/Bundle-cas1-pat-01.json" },
+    { "id": "core-fhir2omop-death", "package": "dm", "map": "maps/StructureMap-CoreFHIR2OMOPDeath.fml", "data": "inputs/Patient-cas1-pat-01.json" },
+    { "id": "core-fhir2omop-location", "package": "dm", "map": "maps/StructureMap-CoreFHIR2OMOPLocation.fml", "data": "inputs/Address-cas1-pat-01.json" },
+    { "id": "core-fhir2omop-measurement", "package": "dm", "map": "maps/StructureMap-CoreFHIR2OMOPMeasurement.fml", "data": "inputs/Observation-cas1-bio-hb-01.json" },
+    { "id": "core-fhir2omop-person", "package": "dm", "map": "maps/StructureMap-CoreFHIR2OMOPPerson.fml", "data": "inputs/Patient-cas1-pat-01.json" },
+    { "id": "core-fhirpatient2omop", "package": "dm", "map": "maps/StructureMap-CoreFHIRPatient2OMOP.fml", "data": "inputs/Patient-cas1-pat-01.json" },
+    { "id": "core-physical2fhir", "package": "dm", "map": "maps/StructureMap-CorePhysical2FHIR.fml", "data": "inputs/CoreDataSet-test.json" },
+    { "id": "core-simpleobservation2omop-measurement", "package": "dm", "map": "maps/StructureMap-CoreSimpleObservation2OMOPMeasurement.fml", "data": "inputs/Observation-cas1-bio-hb-01.json" },
+    { "id": "q2fsl", "package": "edsh", "map": "maps/StructureMap-Q2FSL.fml", "data": "inputs/QuestionnaireResponse-cas-1-usage-core.json" },
+    { "id": "literal-source-param-repro-fails", "package": "edsh", "map": "maps/literal-source-param-repro-fails.fml", "data": "inputs/literal-source-param-example-patient.json", "knownBug": "https://github.com/aphp/IG-FHIR-EDSH-SOCLE-COMMUN/tree/c109e4d2fa0bea31351c27171af39478da12fa56/docs/matchbox-issues/literal-source-param" },
+    { "id": "literal-source-param-repro-fixed", "package": "edsh", "map": "maps/literal-source-param-repro-fixed.fml", "data": "inputs/literal-source-param-example-patient.json" },
+    { "id": "broken-syntax", "package": "dm", "map": "maps/CoreFHIR2OMOPPerson-broken-syntax.fml", "data": "inputs/Patient-cas1-pat-01.json" },
+    { "id": "broken-validation", "package": "dm", "map": "maps/CoreFHIR2OMOPPerson-broken-validation.fml", "data": "inputs/Patient-cas1-pat-01.json" },
+    { "id": "broken-transformation", "package": "dm", "map": "maps/StructureMap-CoreFHIR2OMOPPerson.fml", "data": "inputs/not-json.json" },
+    { "id": "broken-data-absent", "package": "dm", "map": "maps/StructureMap-CoreFHIR2OMOPPerson.fml", "data": "inputs/absent.json" }
+  ]
+}

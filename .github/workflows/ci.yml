@@ -180,6 +180,17 @@ jobs:
           key: maven-${{ runner.os }}-${{ hashFiles('fhir-mapbuilder-validation/pom.xml') }}
           restore-keys: maven-${{ runner.os }}-
 
+      - name: Cache the FHIR packages of the reference corpus
+        # Les dépendances publiques des IG du reference corpus (#246) viennent de
+        # packages.fhir.org. La clé suit les paquets IG copiés : leurs manifestes
+        # fixent les versions des dépendances. Repli sur le préfixe, comme pour
+        # Maven. Voir ADR 0002 (amendement du 2026-11-29) et reference-corpus/README.md.
+        uses: actions/cache@v6
+        with:
+          path: ~/.fhir/reference-corpus-packages
+          key: fhir-packages-${{ runner.os }}-${{ hashFiles('fhir-mapbuilder-validation/src/test/resources/reference-corpus/packages/*.tgz') }}
+          restore-keys: fhir-packages-${{ runner.os }}-
+
       - name: mvn verify
         # jacoco:report (phase test) écrit target/site/jacoco/jacoco.xml
         run: mvn -B verify
@@ -219,6 +230,17 @@ jobs:
           path: ~/.m2/repository
           key: maven-${{ runner.os }}-${{ hashFiles('fhir-mapbuilder-validation/pom.xml') }}
           restore-keys: maven-${{ runner.os }}-
+
+      - name: Cache the FHIR packages of the reference corpus
+        # Les dépendances publiques des IG du reference corpus (#246) viennent de
+        # packages.fhir.org. La clé suit les paquets IG copiés : leurs manifestes
+        # fixent les versions des dépendances. Repli sur le préfixe, comme pour
+        # Maven. Voir ADR 0002 (amendement du 2026-11-29) et reference-corpus/README.md.
+        uses: actions/cache@v6
+        with:
+          path: ~/.fhir/reference-corpus-packages
+          key: fhir-packages-${{ runner.os }}-${{ hashFiles('fhir-mapbuilder-validation/src/test/resources/reference-corpus/packages/*.tgz') }}
+          restore-keys: fhir-packages-${{ runner.os }}-
 
       - name: mvn test
         run: mvn -B test

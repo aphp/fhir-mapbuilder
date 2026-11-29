@@ -1,0 +1,11 @@
+{
+  "body" : {
+    "detail" : "Error parsing JSON source: Unexpected content at start of JSON: String at Line 1 (path=[this])",
+    "instance" : "/api/matchbox/validate",
+    "status" : 422,
+    "title" : "Transformation error",
+    "type" : "urn:fhir-mapbuilder:problem:transformation"
+  },
+  "contentType" : "application/problem+json",
+  "status" : 422
+}

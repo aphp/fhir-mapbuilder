@@ -1,0 +1,18 @@
+{
+  "entry" : [ {
+    "person" : {
+      "birth_datetime" : "1965-09-21",
+      "day_of_birth" : 21,
+      "gender_concept_id" : {
+        "reference" : "Concept/8532"
+      },
+      "gender_source_value" : "female",
+      "month_of_birth" : 9,
+      "person_source_value" : "cas1-pat-01",
+      "year_of_birth" : 1965
+    }
+  } ],
+  "logicalId" : "<uuid-1>",
+  "resourceType" : "logical-bundle",
+  "type" : "transaction"
+}
