@@ -5,33 +5,33 @@
 import * as assert from "assert";
 import * as sinon from "sinon";
 import { MapBuilderWatcher } from "../../MapBuilderWatcher";
-import type { MapBuilderValidationApi } from "../../MapBuilderValidationApi";
+import type { ValidationServer } from "../../ValidationServer";
 import * as utils from "../../utils";
 import { setWorkspaceFolders, Uri, window } from "./vscode.mock";
 import { noopChannel, standardTeardown } from "./_helpers";
 
-function makeApi(): MapBuilderValidationApi {
+function makeServer(): ValidationServer {
     return {
-        callParseStructureMap: sinon.stub().resolves(true),
-        callResetAndLoadEngine: sinon.stub().resolves("loaded"),
-    } as unknown as MapBuilderValidationApi;
+        parseStructureMap: sinon.stub().resolves({ ok: true, data: undefined }),
+        resetAndLoadEngine: sinon.stub().resolves({ ok: true, data: "loaded" }),
+    } as unknown as ValidationServer;
 }
 
 suite("MapBuilderWatcher", () => {
-    let api: MapBuilderValidationApi;
+    let server: ValidationServer;
     let collect: sinon.SinonStub;
 
     setup(() => {
         setWorkspaceFolders(["/ws"]);
         // constructor kicks off parseAllFmlFiles(); keep it from touching disk.
         collect = sinon.stub(utils, "collectFilesWithExtension");
-        api = makeApi();
+        server = makeServer();
     });
 
     teardown(standardTeardown);
 
     function makeWatcher(): MapBuilderWatcher {
-        return new MapBuilderWatcher(noopChannel, api);
+        return new MapBuilderWatcher(noopChannel, server);
     }
 
     test("constructor wires both watchers", () => {
@@ -59,13 +59,16 @@ suite("MapBuilderWatcher", () => {
         test("prefers the document path and reports parse failures", async () => {
             const w = makeWatcher();
             collect.callsFake((_p, files) => (files as string[]).push("/doc.fml"));
-            (api.callParseStructureMap as sinon.SinonStub).resolves(false);
+            (server.parseStructureMap as sinon.SinonStub).resolves({ ok: false, message: "HTTP 500: bad group" });
             const err = sinon.stub(window, "showErrorMessage");
 
             const count = await w.parseFmlFilesFromPath("/ignored", { uri: { fsPath: "/doc.fml" } } as never, "change");
 
             assert.strictEqual(count, 0);
-            assert.strictEqual(err.calledOnce, true);
+            assert.strictEqual(
+                err.calledOnceWith("Error parsing StructureMap in file /doc.fml: HTTP 500: bad group"),
+                true,
+            );
             assert.strictEqual(collect.lastCall.args[0], "/doc.fml");
         });
     });
@@ -81,13 +84,13 @@ suite("MapBuilderWatcher", () => {
         });
 
         test("shows an error when the package fails to load", async () => {
-            (api.callResetAndLoadEngine as sinon.SinonStub).resolves(null);
+            (server.resetAndLoadEngine as sinon.SinonStub).resolves({ ok: false, message: "HTTP 500" });
             const err = sinon.stub(window, "showErrorMessage");
             const w = makeWatcher();
 
             await w.loadPackageAndParseFmlFiles();
 
-            assert.strictEqual(err.calledOnce, true);
+            assert.strictEqual(err.calledOnceWith("Failed to load package: HTTP 500"), true);
         });
     });
 

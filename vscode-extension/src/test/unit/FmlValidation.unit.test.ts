@@ -6,24 +6,24 @@ import * as assert from "assert";
 import * as sinon from "sinon";
 import fs from "fs";
 import { FmlValidation } from "../../FmlValidation";
-import type { MapBuilderValidationApi } from "../../MapBuilderValidationApi";
-import { setWorkspaceFolders, Uri, window } from "./vscode.mock";
+import type { ValidationServer } from "../../ValidationServer";
+import { setConfig, setWorkspaceFolders, Uri, window } from "./vscode.mock";
 import { noopChannel, priv, standardTeardown } from "./_helpers";
 
-function makeApi(): MapBuilderValidationApi {
+function makeServer(): ValidationServer {
     return {
-        callValidateStructureMap: sinon.stub().resolves(true),
-        callResetAndLoadEngine: sinon.stub().resolves("loaded"),
-    } as unknown as MapBuilderValidationApi;
+        validateStructureMap: sinon.stub().resolves({ ok: true, data: undefined }),
+        resetAndLoadEngine: sinon.stub().resolves({ ok: true, data: "loaded" }),
+    } as unknown as ValidationServer;
 }
 
 suite("FmlValidation", () => {
-    let api: MapBuilderValidationApi;
+    let server: ValidationServer;
     let val: FmlValidation;
 
     setup(() => {
-        api = makeApi();
-        val = new FmlValidation(noopChannel, api);
+        server = makeServer();
+        val = new FmlValidation(noopChannel, server);
     });
 
     teardown(standardTeardown);
@@ -31,32 +31,49 @@ suite("FmlValidation", () => {
     suite("loadPackage", () => {
         test("shows an info message with the returned package message", async () => {
             const info = sinon.stub(window, "showInformationMessage");
-            (api.callResetAndLoadEngine as sinon.SinonStub).resolves("New package loaded");
+            (server.resetAndLoadEngine as sinon.SinonStub).resolves({ ok: true, data: "New package loaded" });
             await val.loadPackage();
             assert.strictEqual(info.calledOnceWith("New package loaded"), true);
         });
 
-        test("shows an error message when nothing was loaded", async () => {
+        test("shows an error message followed by its cause when nothing was loaded", async () => {
             const err = sinon.stub(window, "showErrorMessage");
-            (api.callResetAndLoadEngine as sinon.SinonStub).resolves(null);
+            (server.resetAndLoadEngine as sinon.SinonStub).resolves({ ok: false, message: "HTTP 500" });
             await val.loadPackage();
-            assert.strictEqual(err.calledOnce, true);
+            assert.strictEqual(err.calledOnceWith("Failed to load package: HTTP 500"), true);
         });
     });
 
     suite("performValidation (via validateWithDefaultFiles)", () => {
-        test("reports success when the api validates", async () => {
-            const info = sinon.stub(window, "showInformationMessage");
-            (api.callValidateStructureMap as sinon.SinonStub).resolves(true);
+        test("validates the file of the active editor with the configured data file", async () => {
+            window.activeTextEditor = { document: { uri: { fsPath: "/ws/map.fml" } } };
+            setConfig("dataFile", "/ws/in.json");
             await val.validateWithDefaultFiles();
-            assert.strictEqual(info.calledOnce, true);
+            assert.deepStrictEqual((server.validateStructureMap as sinon.SinonStub).firstCall.args, [
+                "/ws/map.fml",
+                "/ws/in.json",
+            ]);
         });
 
-        test("reports an error when the api rejects the map", async () => {
-            const err = sinon.stub(window, "showErrorMessage");
-            (api.callValidateStructureMap as sinon.SinonStub).resolves(false);
+        test("reports success when the server validates", async () => {
+            const info = sinon.stub(window, "showInformationMessage");
             await val.validateWithDefaultFiles();
-            assert.strictEqual(err.calledOnce, true);
+            assert.strictEqual(info.calledOnceWith("Validation completed successfully."), true);
+        });
+
+        test("reports an error followed by its cause when the validation fails", async () => {
+            const err = sinon.stub(window, "showErrorMessage");
+            (server.validateStructureMap as sinon.SinonStub).resolves({
+                ok: false,
+                message: "the validation server did not start within the expected time.",
+            });
+            await val.validateWithDefaultFiles();
+            assert.strictEqual(
+                err.calledOnceWith(
+                    "Validation error occurred: the validation server did not start within the expected time.",
+                ),
+                true,
+            );
         });
     });
 

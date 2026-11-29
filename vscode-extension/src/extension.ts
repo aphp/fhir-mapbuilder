@@ -1,71 +1,100 @@
 import * as vscode from "vscode";
 import { OutputChannel } from "vscode";
+import os from "os";
+import path from "path";
 import { loadOrCreateApiToken } from "./ApiToken";
 import { FmlCompletionProvider } from "./FmlCompletionProvider";
 import { FhirDefinition } from "./FhirDefinition";
 import { FmlValidation } from "./FmlValidation";
-import { MapBuilderJavaProcess } from "./MapBuilderJavaProcess";
-import { MapBuilderValidationApi } from "./MapBuilderValidationApi";
 import { MapBuilderWatcher } from "./MapBuilderWatcher";
 import { notifyTokenMismatch } from "./TokenMismatch";
-import { ApiConstants } from "./constants/ApiConstants";
+import { ValidationServer, ValidationServerConfig } from "./ValidationServer";
+import { axiosHttpClient, childProcessLauncher, outputChannelLogger } from "./ValidationServerAdapters";
 import { UiConstants } from "./constants/UiConstants";
 
 const FML_MODE = { language: "fml", scheme: "file" };
-let watcher: MapBuilderWatcher;
-let validationApi: MapBuilderValidationApi | undefined;
+const DEFAULT_PORT = 9031;
+const DEFAULT_JAR_NAME = "fhir-mapbuilder-validation";
+const SHOW_LOG = "Show log";
 
+let watcher: MapBuilderWatcher | undefined;
+// The single instance built at activation: it holds the token the running server expects
+let server: ValidationServer | undefined;
+
+// No global try/catch: an unexpected failure reaches VS Code's extension activation log
 export async function activate(context: vscode.ExtensionContext): Promise<{
     completionProviderInstance: FmlCompletionProvider | null;
 }> {
-    try {
-        const principalChannel = UiConstants.principalChannel;
-        const detailsChannel = UiConstants.detailsChannel;
+    const principalChannel = UiConstants.principalChannel;
+    const detailsChannel = UiConstants.detailsChannel;
 
-        const [, completionProviderInstance] = addAutoComplete(principalChannel, context);
+    // Autocompletion first: it must work whatever happens to the validation server
+    const [, completionProviderInstance] = addAutoComplete(principalChannel, context);
+    addFMLTemplate(context);
 
-        addFMLTemplate(context);
+    const apiToken = await loadOrCreateApiToken(context.secrets);
+    const config = buildServerConfig(apiToken);
+    // The mismatch toast already says what to do: no startup toast on top of it
+    let tokenMismatchNotified = false;
+    const validationServer = new ValidationServer(
+        config,
+        axiosHttpClient,
+        childProcessLauncher,
+        outputChannelLogger(detailsChannel),
+        () => {
+            tokenMismatchNotified = true;
+            void notifyTokenMismatch(detailsChannel, config.port);
+        },
+    );
+    server = validationServer;
 
-        const apiToken = await loadOrCreateApiToken(context.secrets);
-        const api = await getMapBuilderValidationApi(detailsChannel, apiToken);
-        validationApi = api;
-        addValidationCommand(principalChannel, api, context);
-        addValidationWithDefaultFilesCommand(principalChannel, api, context);
-        addValidationAfterLoadingPackageCommand(principalChannel, api, context);
-        addWatcher(detailsChannel, api);
+    addValidationCommand(principalChannel, validationServer, context);
+    addValidationWithDefaultFilesCommand(principalChannel, validationServer, context);
+    addValidationAfterLoadingPackageCommand(principalChannel, validationServer, context);
+    watcher = new MapBuilderWatcher(detailsChannel, validationServer);
 
-        return { completionProviderInstance };
-    } catch {
-        return { completionProviderInstance: null };
-    }
-}
-
-export function deactivate() {
-    watcher?.dispose();
-    // Only the API built at activation holds the token the running server expects
-    validationApi?.callShutDownProcess();
-}
-
-async function getMapBuilderValidationApi(
-    validationOutputChannel: OutputChannel,
-    apiToken: string,
-): Promise<MapBuilderValidationApi> {
-    const mapBuilderJavaProcess = new MapBuilderJavaProcess(validationOutputChannel, apiToken);
-    const api = new MapBuilderValidationApi(validationOutputChannel, apiToken, () => {
-        void notifyTokenMismatch(validationOutputChannel, ApiConstants.apiServerPort);
+    // Start at launch, without holding up the activation
+    void validationServer.ensureRunning().then(async (result) => {
+        if (result.ok) {
+            if (result.data.started) {
+                void vscode.window.showInformationMessage("Validation server started");
+            }
+        } else if (!tokenMismatchNotified) {
+            const choice = await vscode.window.showErrorMessage(
+                `FHIR MapBuilder: the validation server could not start: ${result.message}`,
+                SHOW_LOG,
+            );
+            if (choice === SHOW_LOG) {
+                detailsChannel.show();
+            }
+        }
     });
-    const isAppRunning = await api.isAppRunning();
-    if (isAppRunning) {
-        // Whoever holds the port may have been started with another token: find out now, not on the first request
-        await api.probeToken();
-    } else {
-        mapBuilderJavaProcess.start();
-    }
-    return api;
+
+    return { completionProviderInstance };
 }
 
-function addWatcher(principalChannel: OutputChannel, api: MapBuilderValidationApi) {
-    watcher = new MapBuilderWatcher(principalChannel, api);
+// VS Code waits for the returned promise, so the server is stopped before the window goes
+export function deactivate(): Promise<unknown> | undefined {
+    watcher?.dispose();
+    return server?.shutdown();
+}
+
+// Read once: a change to a FhirMapBuilder.* setting applies after a window reload
+function buildServerConfig(apiToken: string): ValidationServerConfig {
+    const settings = vscode.workspace.getConfiguration(UiConstants.configName);
+    const jarName = settings.get<string>("jarName") || DEFAULT_JAR_NAME;
+    const extensionPath = vscode.extensions.getExtension(UiConstants.extensionPublisher)?.extensionPath ?? "";
+    const workspaceFolder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    return {
+        port: Number(settings.get("port")) || DEFAULT_PORT,
+        jarPath: path.join(extensionPath, "target", `${jarName}.jar`),
+        javaPath: settings.get<string>("javaExecutablePath") || undefined,
+        javaVmArgs: (settings.get<string>("javaVmArgs") ?? "").split(/\s+/).filter((arg) => arg.length > 0),
+        includeWorkingPackage: settings.get<boolean>("IncludeWorkingPackage") ?? true,
+        packagePath: workspaceFolder ? path.join(workspaceFolder, "output", "package.tgz") : undefined,
+        outputFolderParent: path.join(workspaceFolder ?? os.homedir(), "fml-generated"),
+        apiToken,
+    };
 }
 
 function addAutoComplete(
@@ -98,12 +127,12 @@ function addFMLTemplate(context: vscode.ExtensionContext) {
 
 function addValidationCommand(
     outputChannel: OutputChannel,
-    mapBuilderValidationApi: MapBuilderValidationApi,
+    validationServer: ValidationServer,
     context: vscode.ExtensionContext,
 ) {
     context.subscriptions.push(
         vscode.commands.registerCommand("fhirMapBuilder.Validation", async () => {
-            const fmlValidation = new FmlValidation(outputChannel, mapBuilderValidationApi);
+            const fmlValidation = new FmlValidation(outputChannel, validationServer);
             await fmlValidation.validateWithPossibilityToChooseFiles();
         }),
     );
@@ -111,12 +140,12 @@ function addValidationCommand(
 
 function addValidationWithDefaultFilesCommand(
     outputChannel: OutputChannel,
-    mapBuilderValidationApi: MapBuilderValidationApi,
+    validationServer: ValidationServer,
     context: vscode.ExtensionContext,
 ) {
     context.subscriptions.push(
         vscode.commands.registerCommand("fhirMapBuilder.ValidationWithDefaultFiles", async () => {
-            const fmlValidation = new FmlValidation(outputChannel, mapBuilderValidationApi);
+            const fmlValidation = new FmlValidation(outputChannel, validationServer);
             await fmlValidation.validateWithDefaultFiles();
         }),
     );
@@ -124,12 +153,12 @@ function addValidationWithDefaultFilesCommand(
 
 function addValidationAfterLoadingPackageCommand(
     outputChannel: OutputChannel,
-    mapBuilderValidationApi: MapBuilderValidationApi,
+    validationServer: ValidationServer,
     context: vscode.ExtensionContext,
 ) {
     context.subscriptions.push(
         vscode.commands.registerCommand("fhirMapBuilder.ValidationAfterLoadingPackage", async () => {
-            const fmlValidation = new FmlValidation(outputChannel, mapBuilderValidationApi);
+            const fmlValidation = new FmlValidation(outputChannel, validationServer);
             const isPackagePath = await fmlValidation.checkPackagePath();
             if (isPackagePath) {
                 await fmlValidation.loadPackage();
