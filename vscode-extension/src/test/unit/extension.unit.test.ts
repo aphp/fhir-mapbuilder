@@ -1,7 +1,7 @@
 /**
- * Unit suite for the API token wiring in `src/extension.ts` (issue #198) —
- * out-of-host, `vscode` stubbed by `_setup.ts`. Activation is observed at its
- * seams: what the spawned server receives and what `/shutdown` is called with.
+ * Unit suite for `src/extension.ts` (issue #198, spec #280) — out-of-host, `vscode` stubbed by `_setup.ts`.
+ * Activation is observed at its seams: `axios.get` and `child_process.spawn` are stubbed, so the real
+ * `ValidationServer` adapters run, and what the user sees is read off the `window` and registration stubs.
  */
 import * as assert from "assert";
 import * as sinon from "sinon";
@@ -9,12 +9,12 @@ import axios from "axios";
 import { EventEmitter } from "events";
 import type * as ChildProcessNS from "node:child_process";
 import type { ExtensionContext } from "vscode";
-import { MapBuilderJavaProcess } from "../../MapBuilderJavaProcess";
 import { activate, deactivate } from "../../extension";
-import { window } from "./vscode.mock";
+import { UiConstants } from "../../constants/UiConstants";
+import { commands, languages, setConfig, window } from "./vscode.mock";
 import { standardTeardown } from "./_helpers";
 
-// Raw require, as in MapBuilderJavaProcess.unit.test.ts: sinon cannot stub the `import * as` copy.
+// Raw require, as in the other suites: sinon cannot stub the `import * as` copy.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const childProcess: typeof ChildProcessNS = require("node:child_process");
 
@@ -44,111 +44,246 @@ function fakeProcess(): ChildProcessNS.ChildProcess {
     return cp;
 }
 
-suite("extension API token wiring", () => {
+/** Let the start that activation leaves running in the background settle. */
+async function settle(): Promise<void> {
+    for (let i = 0; i < 50; i++) {
+        await new Promise((resolve) => setImmediate(resolve));
+    }
+}
+
+suite("extension activation", () => {
     let get: sinon.SinonStub;
     let spawn: sinon.SinonStub;
+    let spawnSync: sinon.SinonStub;
+    let showInfo: sinon.SinonStub;
+    let showError: sinon.SinonStub;
+    let running: boolean;
+    let rejectsToken: boolean;
 
     setup(() => {
-        get = sinon.stub(axios, "get");
-        spawn = sinon.stub(childProcess, "spawn").returns(fakeProcess());
-        sinon
-            .stub(MapBuilderJavaProcess.prototype as unknown as Record<string, unknown>, "buildShellCommand")
-            .returns({ command: "java", args: ["-jar", "x.jar"] });
+        running = false;
+        rejectsToken = false;
+        // The fake server: /health answers while running, protected endpoints answer 401 when it rejects the token
+        get = sinon.stub(axios, "get").callsFake(async (url: string) => {
+            const { pathname } = new URL(url);
+            if (pathname === "/health") {
+                if (!running) {
+                    throw new Error("connect ECONNREFUSED");
+                }
+                return { status: 200, data: "UP" };
+            }
+            return { status: rejectsToken ? 401 : 200, data: "" };
+        });
+        spawn = sinon.stub(childProcess, "spawn").callsFake((() => {
+            running = true;
+            return fakeProcess();
+        }) as never);
+        spawnSync = sinon.stub(childProcess, "spawnSync").returns({ stderr: 'openjdk version "21.0.2"' } as never);
+        showInfo = sinon.stub(window, "showInformationMessage").resolves(undefined);
+        showError = sinon.stub(window, "showErrorMessage").resolves(undefined);
     });
 
-    teardown(standardTeardown);
+    teardown(async () => {
+        running = false; // keep deactivate() from calling /shutdown on the next suite's stubs
+        await deactivate();
+        standardTeardown();
+    });
 
-    function serverIs(running: boolean) {
-        get.callsFake((url: string) =>
-            /health/.test(url) && !running ? Promise.reject(new Error("down")) : Promise.resolve({ status: 200 }),
-        );
+    function spawnEnv(): NodeJS.ProcessEnv | undefined {
+        return (spawn.firstCall.args[2] as ChildProcessNS.SpawnOptions).env;
     }
 
-    function shutdownCall() {
-        return get.getCalls().find((c) => /shutdown/.test(c.args[0] as string));
+    function callsTo(pathname: string) {
+        return get.getCalls().filter((c) => new URL(c.args[0] as string).pathname === pathname);
     }
 
-    test("first activation creates a token, stores it, and starts the server with it", async () => {
-        serverIs(false);
-        const { context, stored } = contextWithSecrets();
+    suite("API token", () => {
+        test("first activation creates a token, stores it, and starts the server with it in the environment", async () => {
+            const { context, stored } = contextWithSecrets();
 
-        await activate(context);
+            await activate(context);
+            await settle();
 
-        const token = stored.get(SECRET_KEY);
-        assert.match(token ?? "", /^[0-9a-f]{64}$/);
-        assert.strictEqual(spawn.calledOnce, true);
-        assert.strictEqual((spawn.firstCall.args[2] as ChildProcessNS.SpawnOptions).env?.MAPBUILDER_API_TOKEN, token);
-    });
-
-    test("a later window reuses the stored token instead of creating another", async () => {
-        serverIs(false);
-        const { context, stored } = contextWithSecrets("shared-token");
-
-        await activate(context);
-
-        assert.strictEqual(stored.get(SECRET_KEY), "shared-token");
-        assert.strictEqual(
-            (spawn.firstCall.args[2] as ChildProcessNS.SpawnOptions).env?.MAPBUILDER_API_TOKEN,
-            "shared-token",
-        );
-    });
-
-    test("does not start a second server when one already answers, and still authenticates the shutdown", async () => {
-        serverIs(true);
-        const { context } = contextWithSecrets("shared-token");
-
-        await activate(context);
-        deactivate();
-
-        assert.strictEqual(spawn.called, false);
-        assert.deepStrictEqual(shutdownCall()?.args[1], { headers: { "X-MapBuilder-Token": "shared-token" } });
-    });
-
-    suite("a running server started with another token (#203)", () => {
-        let showError: sinon.SinonStub;
-
-        setup(() => {
-            showError = sinon.stub(window, "showErrorMessage").resolves(undefined);
+            const token = stored.get(SECRET_KEY);
+            assert.match(token ?? "", /^[0-9a-f]{64}$/);
+            assert.strictEqual(spawn.calledOnce, true);
+            assert.strictEqual(spawnEnv()?.MAPBUILDER_API_TOKEN, token);
+            assert.strictEqual(spawnEnv()?.PATH ?? spawnEnv()?.Path, process.env.PATH ?? process.env.Path);
+            assert.ok(!(spawn.firstCall.args[1] as string[]).some((arg) => arg.includes(token ?? "?")));
         });
 
-        function serverRejectsToken() {
-            get.callsFake((url: string) => {
-                const rejected = /matchbox\/parse/.test(url);
-                return Promise.resolve({ status: rejected ? 401 : 200 });
-            });
-        }
+        test("a later window reuses the stored token instead of creating another", async () => {
+            const { context, stored } = contextWithSecrets("shared-token");
 
-        test("tells the user once and does not start a second server", async () => {
-            serverRejectsToken();
+            await activate(context);
+            await settle();
+
+            assert.strictEqual(stored.get(SECRET_KEY), "shared-token");
+            assert.strictEqual(spawnEnv()?.MAPBUILDER_API_TOKEN, "shared-token");
+        });
+    });
+
+    suite("startup", () => {
+        test("says the server started when this window launched it", async () => {
+            await activate(contextWithSecrets("t").context);
+            await settle();
+
+            assert.strictEqual(showInfo.calledWith("Validation server started"), true);
+        });
+
+        test("stays silent and launches nothing when a server already answers", async () => {
+            running = true;
+
+            await activate(contextWithSecrets("t").context);
+            await settle();
+
+            assert.strictEqual(spawn.called, false);
+            assert.strictEqual(showInfo.calledWith("Validation server started"), false);
+            assert.strictEqual(showError.called, false);
+        });
+
+        test("registers the commands and shows the cause with a Show log button when Java is invalid", async () => {
+            spawnSync.returns({ stderr: 'openjdk version "17.0.9"' });
+            const registered: string[] = [];
+            sinon.stub(commands, "registerCommand").callsFake((id: unknown) => {
+                registered.push(id as string);
+                return { dispose: () => {} };
+            });
+            const show = sinon.stub(UiConstants.detailsChannel, "show");
+            showError.resolves("Show log");
+
+            await activate(contextWithSecrets("t").context);
+            await settle();
+
+            assert.deepStrictEqual(registered.sort(), [
+                "fhirMapBuilder.InsertTemplate",
+                "fhirMapBuilder.Validation",
+                "fhirMapBuilder.ValidationAfterLoadingPackage",
+                "fhirMapBuilder.ValidationWithDefaultFiles",
+            ]);
+            assert.strictEqual(spawn.called, false);
+            assert.strictEqual(showError.callCount, 1);
+            assert.match(showError.firstCall.args[0] as string, /Invalid Java version. Expected >= 21, got 17/);
+            assert.strictEqual(showError.firstCall.args[1], "Show log");
+            assert.strictEqual(show.calledOnce, true);
+        });
+
+        test("registers autocompletion before anything else, and an unexpected failure reaches VS Code", async () => {
+            const order: string[] = [];
+            sinon.stub(languages, "registerCompletionItemProvider").callsFake(() => {
+                order.push("completion");
+                return { dispose: () => {} };
+            });
+            sinon.stub(commands, "registerCommand").callsFake(() => {
+                order.push("command");
+                return { dispose: () => {} };
+            });
+            const context = contextWithSecrets().context;
+            context.secrets.get = () => Promise.reject(new Error("keychain locked"));
+
+            await assert.rejects(activate(context), /keychain locked/);
+            assert.strictEqual(order[0], "completion");
+        });
+
+        test("uses the port setting both to launch the server and to call it", async () => {
+            setConfig("port", 9555);
+
+            await activate(contextWithSecrets("t").context);
+            await settle();
+
+            assert.ok((spawn.firstCall.args[1] as string[]).includes("-Dserver.port=9555"));
+            assert.ok(get.getCalls().every((c) => (c.args[0] as string).startsWith("http://localhost:9555/")));
+        });
+    });
+
+    suite("deactivate", () => {
+        test("stops a running server with an authenticated /shutdown, and waits for its answer", async () => {
+            running = true;
+            await activate(contextWithSecrets("shared-token").context);
+            await settle();
+            let answered = false;
+            get.withArgs(sinon.match(/\/shutdown$/)).callsFake(async () => {
+                await new Promise((resolve) => setImmediate(resolve));
+                answered = true;
+                return { status: 200, data: "Application is shutting down..." };
+            });
+
+            await deactivate();
+
+            assert.strictEqual(answered, true);
+            const [shutdown] = callsTo("/shutdown");
+            assert.deepStrictEqual(shutdown.args[1].headers, { "X-MapBuilder-Token": "shared-token" });
+        });
+
+        test("launches nothing when no server is running", async () => {
+            spawnSync.returns({ error: new Error("spawn java ENOENT") }); // the startup fails: nothing runs
+            await activate(contextWithSecrets("t").context);
+            await settle();
+            spawn.resetHistory();
+
+            await deactivate();
+
+            assert.strictEqual(spawn.called, false);
+            assert.strictEqual(callsTo("/shutdown").length, 0);
+        });
+    });
+
+    suite("a mismatched server (#203)", () => {
+        setup(() => {
+            running = true;
+            rejectsToken = true;
+        });
+
+        test("tells the user once, from activation on, and does not start a second server", async () => {
             const { context } = contextWithSecrets("shared-token");
 
             await activate(context);
+            await settle();
+            await commandHandler("fhirMapBuilder.ValidationWithDefaultFiles")();
 
-            assert.strictEqual(showError.callCount, 1);
-            assert.match(showError.firstCall.args[0] as string, /different API token/);
+            const mismatch = showError.getCalls().filter((c) => /different API token/.test(c.args[0] as string));
+            assert.strictEqual(mismatch.length, 1);
+            assert.strictEqual(
+                showError.getCalls().filter((c) => c.args[1] === "Show log").length,
+                1,
+                "no startup toast on top of the mismatch one",
+            );
+            assert.match(showError.lastCall.args[0] as string, /^Validation error occurred: skipped: /);
             assert.strictEqual(spawn.called, false);
         });
 
         test("stays silent when the running server accepts the token", async () => {
-            serverIs(true);
-            const { context } = contextWithSecrets("shared-token");
+            rejectsToken = false;
 
-            await activate(context);
+            await activate(contextWithSecrets("shared-token").context);
+            await settle();
 
             assert.strictEqual(showError.called, false);
         });
 
         test("does not probe a server the extension starts itself", async () => {
-            serverIs(false);
-            const { context } = contextWithSecrets("shared-token");
+            running = false;
 
-            await activate(context);
+            await activate(contextWithSecrets("shared-token").context);
+            await settle();
 
             assert.strictEqual(showError.called, false);
-            assert.strictEqual(
-                get.getCalls().some((c) => /matchbox\/parse/.test(c.args[0] as string)),
-                false,
-            );
+            assert.strictEqual(callsTo("/api/matchbox/parse").length, 0);
         });
+
+        let handlers: Map<string, () => Promise<void>>;
+        setup(() => {
+            handlers = new Map();
+            sinon.stub(commands, "registerCommand").callsFake((id: unknown, handler: unknown) => {
+                handlers.set(id as string, handler as () => Promise<void>);
+                return { dispose: () => {} };
+            });
+        });
+
+        function commandHandler(id: string): () => Promise<void> {
+            const handler = handlers.get(id);
+            assert.ok(handler, `${id} is registered`);
+            return handler;
+        }
     });
 });

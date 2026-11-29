@@ -8,8 +8,8 @@ import vscode, {
     WorkspaceConfiguration,
 } from "vscode";
 import fs from "fs";
-import { MapBuilderValidationApi } from "./MapBuilderValidationApi";
-import { executeWithProgress, logData } from "./utils";
+import { ValidationServer } from "./ValidationServer";
+import { executeWithProgress, getDataFile, logData } from "./utils";
 import { UiConstants } from "./constants/UiConstants";
 import path from "path";
 
@@ -17,21 +17,21 @@ export class FmlValidation {
     logger: OutputChannel;
     terminal!: Terminal;
     config: WorkspaceConfiguration;
-    api: MapBuilderValidationApi;
+    server: ValidationServer;
 
-    constructor(outputChannel: OutputChannel, mapBuilderValidationApi: MapBuilderValidationApi) {
+    constructor(outputChannel: OutputChannel, server: ValidationServer) {
         this.logger = outputChannel;
         this.config = workspace.getConfiguration(UiConstants.configName);
-        this.api = mapBuilderValidationApi;
+        this.server = server;
     }
 
     public async loadPackage() {
         await executeWithProgress("Loading new package in progress...", async () => {
-            const message = await this.api.callResetAndLoadEngine();
-            if (message) {
-                vscode.window.showInformationMessage(message);
+            const result = await this.server.resetAndLoadEngine();
+            if (result.ok) {
+                vscode.window.showInformationMessage(result.data);
             } else {
-                vscode.window.showErrorMessage("Failed to load package.");
+                vscode.window.showErrorMessage(`Failed to load package: ${result.message}`);
             }
         });
     }
@@ -74,12 +74,13 @@ export class FmlValidation {
 
     private async performValidation(): Promise<void> {
         await executeWithProgress("Validation in progress...", async () => {
-            const result = await this.api.callValidateStructureMap();
+            const sourceFilePath = window.activeTextEditor?.document.uri.fsPath ?? "";
+            const result = await this.server.validateStructureMap(sourceFilePath, getDataFile());
             logData("End validation", this.logger);
-            if (result) {
+            if (result.ok) {
                 window.showInformationMessage("Validation completed successfully.");
             } else {
-                window.showErrorMessage("Validation error occurred.");
+                window.showErrorMessage(`Validation error occurred: ${result.message}`);
             }
         });
     }

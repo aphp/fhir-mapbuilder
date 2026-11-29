@@ -1,0 +1,559 @@
+/**
+ * Unit suite for `src/ValidationServer.ts` (spec #280) — the module is driven only through its public interface,
+ * with fake `HttpClient`, `ProcessLauncher` and `Logger`: no `vscode`, `axios` or `child_process` behind it.
+ */
+import * as assert from "assert";
+import * as sinon from "sinon";
+import fs from "fs";
+import type * as ChildProcessNS from "node:child_process";
+import {
+    HttpClient,
+    HttpResponse,
+    LaunchedProcess,
+    Logger,
+    ProcessLauncher,
+    ValidationServer,
+    ValidationServerConfig,
+} from "../../ValidationServer";
+import { standardTeardown } from "./_helpers";
+
+// Raw require, as in the other suites: sinon cannot stub the `import * as` copy.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const childProcess: typeof ChildProcessNS = require("node:child_process");
+
+const TOKEN = "the-token";
+
+function config(overrides: Partial<ValidationServerConfig> = {}): ValidationServerConfig {
+    return {
+        port: 9031,
+        jarPath: "/ext/target/fhir-mapbuilder-validation.jar",
+        javaPath: undefined,
+        javaVmArgs: [],
+        includeWorkingPackage: true,
+        packagePath: "/ws/output/package.tgz",
+        outputFolderParent: "/ws/fml-generated",
+        apiToken: TOKEN,
+        ...overrides,
+    };
+}
+
+type Route = (url: string, headers?: Record<string, string>) => HttpResponse | Promise<HttpResponse>;
+
+/** An HTTP fake: a running flag drives /health, `routes` answer the other endpoints by path. */
+class FakeHttp implements HttpClient {
+    running = false;
+    calls: { url: string; headers?: Record<string, string> }[] = [];
+    routes: Record<string, Route> = {};
+
+    async get(url: string, headers?: Record<string, string>): Promise<HttpResponse> {
+        this.calls.push({ url, headers });
+        const { pathname } = new URL(url);
+        if (pathname === "/health") {
+            if (!this.running) {
+                throw new Error("connect ECONNREFUSED");
+            }
+            return { status: 200, data: "UP" };
+        }
+        const route = this.routes[pathname];
+        return route ? route(url, headers) : { status: 200, data: "" };
+    }
+
+    callsTo(pathname: string) {
+        return this.calls.filter((c) => new URL(c.url).pathname === pathname);
+    }
+}
+
+class FakeProcess implements LaunchedProcess {
+    exit?: (code: number | null) => void;
+    error?: (err: Error) => void;
+    stdout?: (chunk: string) => void;
+    stderr?: (chunk: string) => void;
+    onStdout(cb: (chunk: string) => void) {
+        this.stdout = cb;
+    }
+    onStderr(cb: (chunk: string) => void) {
+        this.stderr = cb;
+    }
+    onExit(cb: (code: number | null) => void) {
+        this.exit = cb;
+    }
+    onError(cb: (err: Error) => void) {
+        this.error = cb;
+    }
+}
+
+/** A launcher fake that records each spawn; by default the spawned server comes up at once. */
+class FakeLauncher implements ProcessLauncher {
+    spawns: { command: string; args: string[]; env: Record<string, string> }[] = [];
+    processes: FakeProcess[] = [];
+    constructor(
+        private readonly http: FakeHttp,
+        public comesUp = true,
+    ) {}
+
+    spawn(command: string, args: string[], env: Record<string, string>): LaunchedProcess {
+        this.spawns.push({ command, args, env });
+        const proc = new FakeProcess();
+        this.processes.push(proc);
+        if (this.comesUp) {
+            this.http.running = true;
+        }
+        return proc;
+    }
+}
+
+class FakeLogger implements Logger {
+    lines: string[] = [];
+    log(line: string) {
+        this.lines.push(line);
+    }
+}
+
+suite("ValidationServer", () => {
+    let http: FakeHttp;
+    let launcher: FakeLauncher;
+    let logger: FakeLogger;
+    let onTokenMismatch: sinon.SinonSpy;
+    let spawnSync: sinon.SinonStub;
+
+    setup(() => {
+        // The Java path check stays on child_process.spawnSync (spec #280): make `java -version` answer 21 by default
+        spawnSync = sinon.stub(childProcess, "spawnSync").returns({ stderr: 'openjdk version "21.0.2"' } as never);
+        http = new FakeHttp();
+        launcher = new FakeLauncher(http);
+        logger = new FakeLogger();
+        onTokenMismatch = sinon.spy();
+    });
+
+    teardown(standardTeardown);
+
+    function server(overrides: Partial<ValidationServerConfig> = {}): ValidationServer {
+        return new ValidationServer(config(overrides), http, launcher, logger, onTokenMismatch);
+    }
+
+    suite("ensureRunning", () => {
+        test("reuses a server that already answers /health", async () => {
+            http.running = true;
+
+            const result = await server().ensureRunning();
+
+            assert.deepStrictEqual(result, { ok: true, data: { started: false } });
+            assert.strictEqual(launcher.spawns.length, 0);
+        });
+
+        test("launches the jar on the configured port when nothing answers, then reports it started", async () => {
+            const result = await server({ port: 9555, javaVmArgs: ["-Xmx4g"] }).ensureRunning();
+
+            assert.deepStrictEqual(result, { ok: true, data: { started: true } });
+            assert.deepStrictEqual(launcher.spawns, [
+                {
+                    command: "java",
+                    args: [
+                        "-Dserver.port=9555",
+                        "-Dfile.encoding=UTF-8",
+                        "-Xmx4g",
+                        "-jar",
+                        "/ext/target/fhir-mapbuilder-validation.jar",
+                        "-ig",
+                        "/ws/output/package.tgz",
+                    ],
+                    env: { MAPBUILDER_API_TOKEN: TOKEN },
+                },
+            ]);
+            assert.ok(http.calls.every((c) => c.url.startsWith("http://localhost:9555/")));
+        });
+
+        test("leaves the working package out when it is excluded or there is none", async () => {
+            await server({ includeWorkingPackage: false }).ensureRunning();
+            http.running = false;
+            await server({ packagePath: undefined }).ensureRunning();
+
+            assert.ok(launcher.spawns.every((s) => !s.args.includes("-ig")));
+        });
+
+        test("two calls during one start share a single launch", async () => {
+            const s = server();
+
+            const [first, second] = await Promise.all([s.ensureRunning(), s.ensureRunning()]);
+
+            assert.strictEqual(launcher.spawns.length, 1);
+            assert.deepStrictEqual(first, { ok: true, data: { started: true } });
+            assert.deepStrictEqual(second, first);
+        });
+
+        test("launches again once a crashed server stops answering", async () => {
+            const s = server();
+            await s.ensureRunning();
+            http.running = false; // the server crashed
+
+            const result = await s.ensureRunning();
+
+            assert.deepStrictEqual(result, { ok: true, data: { started: true } });
+            assert.strictEqual(launcher.spawns.length, 2);
+        });
+
+        suite("an invalid Java is reported, not launched", () => {
+            async function failureOf(javaPath: string | undefined): Promise<string> {
+                const result = await server({ javaPath }).ensureRunning();
+                assert.strictEqual(launcher.spawns.length, 0, "nothing is spawned");
+                return result.ok ? "<ok>" : result.message;
+            }
+
+            test("the java on the PATH cannot be run", async () => {
+                spawnSync.returns({ error: new Error("spawn java ENOENT") });
+                assert.strictEqual(await failureOf(undefined), "Java could not be run (java): spawn java ENOENT");
+            });
+
+            test("the java is older than 21", async () => {
+                spawnSync.returns({ stderr: 'openjdk version "17.0.9"' });
+                assert.strictEqual(await failureOf(undefined), "Invalid Java version. Expected >= 21, got 17");
+            });
+
+            test("the java prints no version", async () => {
+                spawnSync.returns({ stderr: "no version here" });
+                assert.strictEqual(await failureOf(undefined), "Invalid Java version. Expected >= 21, got unknown");
+            });
+
+            test("the configured path does not exist", async () => {
+                sinon.stub(fs, "existsSync").returns(false);
+                assert.strictEqual(await failureOf("/no/java"), "Java executable not found: /no/java");
+            });
+
+            test("the configured path is not executable", async () => {
+                sinon.stub(fs, "existsSync").returns(true);
+                sinon.stub(fs, "accessSync").throws(new Error("EACCES"));
+                assert.strictEqual(
+                    await failureOf("/opt/jdk/bin/java"),
+                    "Java executable is not executable: /opt/jdk/bin/java",
+                );
+            });
+
+            test("the configured path is not a java program", async () => {
+                sinon.stub(fs, "existsSync").returns(true);
+                sinon.stub(fs, "accessSync").returns(undefined);
+                assert.strictEqual(await failureOf("/usr/bin/node"), "Not a java program: /usr/bin/node");
+            });
+
+            test("a valid configured path is launched quoted, for the shell", async () => {
+                sinon.stub(fs, "existsSync").returns(true);
+                sinon.stub(fs, "accessSync").returns(undefined);
+
+                await server({ javaPath: "/opt/my jdk/bin/java" }).ensureRunning();
+
+                assert.strictEqual(launcher.spawns[0].command, '"/opt/my jdk/bin/java"');
+            });
+        });
+
+        suite("waiting for /health", () => {
+            let clock: sinon.SinonFakeTimers;
+
+            setup(() => {
+                clock = sinon.useFakeTimers();
+                launcher.comesUp = false;
+            });
+
+            test("waits between attempts until /health answers", async () => {
+                const pending = server().ensureRunning();
+                await clock.tickAsync(20000 * 3);
+                http.running = true;
+                await clock.tickAsync(20000);
+
+                assert.deepStrictEqual(await pending, { ok: true, data: { started: true } });
+            });
+
+            test("gives up after 20 attempts 20 s apart", async () => {
+                const pending = server().ensureRunning();
+                await clock.tickAsync(20000 * 19);
+                assert.strictEqual(http.callsTo("/health").length, 1 + 20, "still polling at the 20th attempt");
+                await clock.tickAsync(20000);
+
+                const result = await pending;
+                assert.strictEqual(result.ok, false);
+                assert.match(!result.ok ? result.message : "", /did not start within the expected time/);
+            });
+
+            test("stops waiting as soon as the process exits, with its exit code", async () => {
+                const pending = server().ensureRunning();
+                await clock.tickAsync(0);
+                launcher.processes[0].exit?.(1);
+                await clock.tickAsync(0); // not the next 20 s attempt: right away
+
+                const result = await pending;
+                assert.deepStrictEqual(result, {
+                    ok: false,
+                    message: "the validation server exited with code 1 before it was ready. See the log for details.",
+                });
+            });
+
+            test("stops waiting when the process cannot be spawned", async () => {
+                const pending = server().ensureRunning();
+                await clock.tickAsync(0);
+                launcher.processes[0].error?.(new Error("spawn EACCES"));
+                await clock.tickAsync(0); // not the next 20 s attempt: right away
+
+                assert.deepStrictEqual(await pending, {
+                    ok: false,
+                    message: "the validation server could not be started: spawn EACCES",
+                });
+            });
+        });
+    });
+
+    suite("API token", () => {
+        const rejectToken: Route = () => ({ status: 401, data: "" });
+
+        test("is sent on every call but /health", async () => {
+            const s = server();
+            await s.validateStructureMap("/ws/a.fml");
+            await s.parseStructureMap("/ws/a.fml");
+            await s.shutdown();
+
+            for (const call of http.calls) {
+                const expected = new URL(call.url).pathname === "/health" ? undefined : { "X-MapBuilder-Token": TOKEN };
+                assert.deepStrictEqual(call.headers, expected, call.url);
+            }
+        });
+
+        test("is probed on a server that was already running, with a parameterless protected call", async () => {
+            http.running = true;
+
+            const result = await server().ensureRunning();
+
+            assert.deepStrictEqual(result, { ok: true, data: { started: false } });
+            const probes = http.callsTo("/api/matchbox/parse");
+            assert.strictEqual(probes.length, 1);
+            assert.strictEqual(new URL(probes[0].url).search, "");
+            assert.deepStrictEqual(probes[0].headers, { "X-MapBuilder-Token": TOKEN });
+        });
+
+        test("is not probed on a server this window started", async () => {
+            await server().ensureRunning();
+
+            assert.strictEqual(http.callsTo("/api/matchbox/parse").length, 0);
+        });
+
+        test("is probed once, not before every call", async () => {
+            http.running = true;
+            const s = server();
+            await s.ensureRunning();
+            await s.validateStructureMap("/ws/a.fml");
+
+            assert.strictEqual(http.callsTo("/api/matchbox/parse").length, 1);
+        });
+
+        test("a probe that cannot reach the server is inconclusive", async () => {
+            http.running = true;
+            http.routes["/api/matchbox/parse"] = () => {
+                throw new Error("timeout of 5000ms exceeded");
+            };
+
+            assert.deepStrictEqual(await server().ensureRunning(), { ok: true, data: { started: false } });
+            assert.strictEqual(onTokenMismatch.called, false);
+        });
+
+        test("a 401 to the probe reports a mismatched server", async () => {
+            http.running = true;
+            http.routes["/api/matchbox/parse"] = rejectToken;
+
+            const result = await server({ port: 9555 }).ensureRunning();
+
+            assert.deepStrictEqual(result, {
+                ok: false,
+                message: "the validation server on port 9555 rejected the API token.",
+            });
+            assert.strictEqual(onTokenMismatch.callCount, 1);
+        });
+
+        test("a 401 to a regular call reports a mismatched server", async () => {
+            const s = server();
+            await s.ensureRunning(); // started here: no probe
+            http.routes["/api/matchbox/validate"] = rejectToken;
+
+            const result = await s.validateStructureMap("/ws/a.fml");
+
+            assert.strictEqual(result.ok, false);
+            assert.strictEqual(onTokenMismatch.callCount, 1);
+        });
+
+        test("once mismatched, reports it a single time and sends no further request", async () => {
+            http.running = true;
+            http.routes["/api/matchbox/parse"] = rejectToken;
+            const s = server();
+            await s.ensureRunning();
+            const sent = http.calls.length;
+
+            const results = [
+                await s.ensureRunning(),
+                await s.validateStructureMap("/ws/a.fml"),
+                await s.parseStructureMap("/ws/a.fml"),
+                await s.resetAndLoadEngine(),
+                await s.shutdown(),
+            ];
+
+            assert.strictEqual(onTokenMismatch.callCount, 1);
+            assert.strictEqual(http.calls.length, sent);
+            for (const result of results) {
+                assert.deepStrictEqual(result, {
+                    ok: false,
+                    message: "skipped: the validation server on port 9031 rejected the API token.",
+                });
+            }
+        });
+    });
+
+    suite("parseStructureMap", () => {
+        test("starts the server first, then calls /parse with the file", async () => {
+            const result = await server().parseStructureMap("/ws/a b.fml");
+
+            assert.deepStrictEqual(result, { ok: true, data: undefined });
+            assert.strictEqual(launcher.spawns.length, 1);
+            const [call] = http.callsTo("/api/matchbox/parse");
+            assert.match(call.url, /\?source=%2Fws%2Fa%20b\.fml$/);
+            assert.deepStrictEqual(call.headers, { "X-MapBuilder-Token": TOKEN });
+        });
+
+        test("reports the parse error the server returns", async () => {
+            http.running = true;
+            http.routes["/api/matchbox/parse"] = () => ({ status: 500, data: "Unexpected error: bad group" });
+
+            assert.deepStrictEqual(await server().parseStructureMap("/ws/a.fml"), {
+                ok: false,
+                message: "HTTP 500: Unexpected error: bad group",
+            });
+        });
+    });
+
+    suite("resetAndLoadEngine", () => {
+        test("loads the working package and returns the success message", async () => {
+            http.running = true;
+            http.routes["/api/matchbox/resetAndLoadEngine"] = () => ({ status: 200, data: true });
+
+            const result = await server().resetAndLoadEngine();
+
+            assert.deepStrictEqual(result, {
+                ok: true,
+                data: "New package loading completed successfully. Package path: /ws/output/package.tgz",
+            });
+            const [call] = http.callsTo("/api/matchbox/resetAndLoadEngine");
+            assert.strictEqual(new URL(call.url).searchParams.get("path"), "/ws/output/package.tgz");
+            assert.deepStrictEqual(call.headers, { "X-MapBuilder-Token": TOKEN });
+        });
+
+        test("fails when the server did not load the package", async () => {
+            http.running = true;
+            http.routes["/api/matchbox/resetAndLoadEngine"] = () => ({ status: 200, data: false });
+
+            const result = await server().resetAndLoadEngine();
+
+            assert.deepStrictEqual(result, {
+                ok: false,
+                message: "the validation server could not load /ws/output/package.tgz",
+            });
+        });
+
+        test("starts the server first", async () => {
+            http.routes["/api/matchbox/resetAndLoadEngine"] = () => ({ status: 200, data: true });
+
+            assert.strictEqual((await server().resetAndLoadEngine()).ok, true);
+            assert.strictEqual(launcher.spawns.length, 1);
+        });
+
+        test("fails without calling the server when there is no package to load", async () => {
+            http.running = true;
+
+            const result = await server({ packagePath: undefined }).resetAndLoadEngine();
+
+            assert.deepStrictEqual(result, { ok: false, message: "no workspace folder, so no package to load" });
+            assert.strictEqual(http.callsTo("/api/matchbox/resetAndLoadEngine").length, 0);
+        });
+    });
+
+    suite("shutdown", () => {
+        test("launches nothing and succeeds when no server answers", async () => {
+            const result = await server().shutdown();
+
+            assert.deepStrictEqual(result, { ok: true, data: undefined });
+            assert.strictEqual(launcher.spawns.length, 0);
+            assert.strictEqual(http.callsTo("/shutdown").length, 0);
+        });
+
+        test("calls /shutdown with the token and waits for the answer", async () => {
+            http.running = true;
+            let answered = false;
+            http.routes["/shutdown"] = async () => {
+                await Promise.resolve();
+                answered = true;
+                return { status: 200, data: "Application is shutting down..." };
+            };
+
+            const result = await server().shutdown();
+
+            assert.strictEqual(answered, true);
+            assert.deepStrictEqual(result, { ok: true, data: undefined });
+            assert.deepStrictEqual(http.callsTo("/shutdown")[0].headers, { "X-MapBuilder-Token": TOKEN });
+        });
+    });
+
+    suite("validateStructureMap", () => {
+        test("starts the server first, then calls /validate with the source, data and output folder", async () => {
+            const result = await server({ port: 9555 }).validateStructureMap("/ws/my map.fml", "/ws/in.json");
+
+            assert.deepStrictEqual(result, { ok: true, data: undefined });
+            assert.strictEqual(launcher.spawns.length, 1);
+            const [call] = http.callsTo("/api/matchbox/validate");
+            const url = new URL(call.url);
+            assert.strictEqual(url.origin, "http://localhost:9555");
+            assert.strictEqual(url.searchParams.get("source"), "/ws/my map.fml");
+            assert.strictEqual(url.searchParams.get("data"), "/ws/in.json");
+            assert.strictEqual(url.searchParams.get("output"), "/ws/fml-generated");
+            assert.deepStrictEqual(call.headers, { "X-MapBuilder-Token": TOKEN });
+        });
+
+        test("leaves the data parameter out when there is no data file", async () => {
+            http.running = true;
+
+            await server().validateStructureMap("/ws/map.fml", "");
+
+            const url = new URL(http.callsTo("/api/matchbox/validate")[0].url);
+            assert.strictEqual(url.searchParams.has("data"), false);
+        });
+
+        test("turns an HTTP error into a failure carrying the server's message", async () => {
+            http.running = true;
+            http.routes["/api/matchbox/validate"] = () => ({ status: 500, data: "Error during validation: boom" });
+
+            const result = await server().validateStructureMap("/ws/map.fml");
+
+            assert.deepStrictEqual(result, { ok: false, message: "HTTP 500: Error during validation: boom" });
+        });
+
+        test("keeps the cause of a JSON error body", async () => {
+            http.running = true;
+            http.routes["/api/matchbox/validate"] = () => ({ status: 400, data: { error: "Bad Request" } });
+
+            const result = await server().validateStructureMap("/ws/map.fml");
+
+            assert.deepStrictEqual(result, { ok: false, message: 'HTTP 400: {"error":"Bad Request"}' });
+        });
+
+        test("turns a network exception into a failure", async () => {
+            http.running = true;
+            http.routes["/api/matchbox/validate"] = () => {
+                throw new Error("socket hang up");
+            };
+
+            const result = await server().validateStructureMap("/ws/map.fml");
+
+            assert.deepStrictEqual(result, { ok: false, message: "socket hang up" });
+        });
+
+        test("does not call /validate when the server cannot be started", async () => {
+            spawnSync.returns({ stderr: 'openjdk version "17"' });
+
+            const result = await server().validateStructureMap("/ws/map.fml");
+
+            assert.strictEqual(result.ok, false);
+            assert.strictEqual(http.callsTo("/api/matchbox/validate").length, 0);
+        });
+    });
+});

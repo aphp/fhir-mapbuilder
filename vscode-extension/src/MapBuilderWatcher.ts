@@ -1,19 +1,19 @@
 import vscode, { FileSystemWatcher, OutputChannel, TextDocument, Uri, workspace, WorkspaceConfiguration } from "vscode";
-import { MapBuilderValidationApi } from "./MapBuilderValidationApi";
+import { ValidationServer } from "./ValidationServer";
 import { collectFilesWithExtension, executeWithProgress, logData } from "./utils";
 import { UiConstants } from "./constants/UiConstants";
 
 export class MapBuilderWatcher {
     logger: OutputChannel;
     config: WorkspaceConfiguration;
-    api: MapBuilderValidationApi;
+    server: ValidationServer;
     fmlWatcher!: FileSystemWatcher;
     packageWatcher!: FileSystemWatcher;
 
-    constructor(outputChannel: OutputChannel, mapBuilderValidationApi: MapBuilderValidationApi) {
+    constructor(outputChannel: OutputChannel, server: ValidationServer) {
         this.logger = outputChannel;
         this.config = workspace.getConfiguration(UiConstants.configName);
-        this.api = mapBuilderValidationApi;
+        this.server = server;
         this.fmlWatcher = workspace.createFileSystemWatcher(UiConstants.fmlFilesPathToWatch);
         this.fmlWatcher.onDidCreate((uri) => this.parseFmlFilesFromPath(uri, undefined, "add"), this);
         this.fmlWatcher.onDidChange((uri) => this.parseFmlFilesFromPath(uri, undefined, "change"), this);
@@ -25,12 +25,12 @@ export class MapBuilderWatcher {
 
     public async loadPackageAndParseFmlFiles() {
         await executeWithProgress("Loading new package in progress...", async () => {
-            const message = await this.api.callResetAndLoadEngine();
-            if (message) {
-                logData(message, this.logger);
+            const result = await this.server.resetAndLoadEngine();
+            if (result.ok) {
+                logData(result.data, this.logger);
                 this.parseAllFmlFiles().then((nbFiles) => logData(`${nbFiles} files are parsed!`, this.logger));
             } else {
-                vscode.window.showErrorMessage("Failed to load package.");
+                vscode.window.showErrorMessage(`Failed to load package: ${result.message}`);
             }
         });
     }
@@ -52,9 +52,9 @@ export class MapBuilderWatcher {
         let parsedFileCount = 0;
 
         for (const filePath of fmlFilePaths) {
-            const parseResult = await this.api.callParseStructureMap(filePath);
+            const parseResult = await this.server.parseStructureMap(filePath);
 
-            if (parseResult) {
+            if (parseResult.ok) {
                 parsedFileCount++;
 
                 const logMessage =
@@ -64,7 +64,7 @@ export class MapBuilderWatcher {
 
                 logData(logMessage, this.logger);
             } else {
-                const errorMessage = `Error parsing StructureMap in file ${filePath}.`;
+                const errorMessage = `Error parsing StructureMap in file ${filePath}: ${parseResult.message}`;
                 vscode.window.showErrorMessage(errorMessage);
             }
         }

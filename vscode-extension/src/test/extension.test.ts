@@ -2,9 +2,8 @@ import * as assert from "assert";
 import * as vscode from "vscode";
 import { window } from "vscode";
 import * as sinon from "sinon";
-import { SinonStub } from "sinon";
 import { FmlValidation } from "../FmlValidation";
-import { MapBuilderValidationApi } from "../MapBuilderValidationApi";
+import { ValidationServer } from "../ValidationServer";
 import { MapBuilderWatcher } from "../MapBuilderWatcher";
 import { UiConstants } from "../constants/UiConstants";
 import path from "path";
@@ -43,14 +42,17 @@ suite("Extension Commands Test Suite", () => {
     let showErrorMessageStub: sinon.SinonStub;
     let fmlValidationInstance: FmlValidation;
     let mapBuilderWatcherInstance: MapBuilderWatcher;
-    let mockApi: MapBuilderValidationApi;
+    let mockApi: sinon.SinonStubbedInstance<ValidationServer>;
 
     setup(() => {
         showErrorMessageStub = sinon.stub(vscode.window, "showErrorMessage").resolves(undefined);
         showInformationMessageStub = sinon.stub(window, "showInformationMessage");
 
-        // Mock the API
-        mockApi = sinon.createStubInstance(MapBuilderValidationApi);
+        // Mock the validation server: every call fails unless a test says otherwise
+        mockApi = sinon.createStubInstance(ValidationServer);
+        mockApi.validateStructureMap.resolves({ ok: false, message: "stubbed failure" });
+        mockApi.parseStructureMap.resolves({ ok: false, message: "stubbed failure" });
+        mockApi.resetAndLoadEngine.resolves({ ok: false, message: "stubbed failure" });
 
         fmlValidationInstance = new FmlValidation(vscode.window.createOutputChannel("test"), mockApi);
 
@@ -94,7 +96,7 @@ suite("Extension Commands Test Suite", () => {
         await fmlValidationInstance.validateWithDefaultFiles();
 
         // Check that the error message was shown
-        const expectedErrorMessage = "Validation error occurred.";
+        const expectedErrorMessage = "Validation error occurred: stubbed failure";
         assert.ok(
             showErrorMessageStub.calledWith(expectedErrorMessage),
             `Expected message "${expectedErrorMessage}" should be shown when validation fails.`,
@@ -112,14 +114,14 @@ suite("Extension Commands Test Suite", () => {
         // Call the validateWithDefaultFiles method which internally calls isPackagePath
         await fmlValidationInstance.validateWithDefaultFiles();
         // Check that no error message was shown
-        const expectedErrorMessage = "Validation error occurred.";
+        const expectedErrorMessage = "Validation error occurred: stubbed failure";
         assert.ok(
             showErrorMessageStub.calledWith(expectedErrorMessage),
             `Expected message "${expectedErrorMessage}" should not be shown when validation is successful.`,
         );
     });
     test("validateWithDefaultFiles should show a success message when validation is successful", async () => {
-        (mockApi.callValidateStructureMap as SinonStub).resolves(true);
+        mockApi.validateStructureMap.resolves({ ok: true, data: undefined });
 
         await fmlValidationInstance.validateWithDefaultFiles();
 
@@ -131,16 +133,19 @@ suite("Extension Commands Test Suite", () => {
 
     test("validateWithPossibilityToChooseFiles should show an error message when validation fails", async () => {
         await fmlValidationInstance.validateWithPossibilityToChooseFiles();
-        (mockApi.callValidateStructureMap as SinonStub).resolves(false);
+        mockApi.validateStructureMap.resolves({ ok: false, message: "stubbed failure" });
 
         await fmlValidationInstance.validateWithPossibilityToChooseFiles();
 
-        assert.ok(showErrorMessageStub.calledWith("Validation error occurred."), "Expected error message to be shown");
+        assert.ok(
+            showErrorMessageStub.calledWith("Validation error occurred: stubbed failure"),
+            "Expected error message to be shown",
+        );
     });
 
     test("validateWithPossibilityToChooseFiles should show an information success message when validation succeed", async () => {
         await fmlValidationInstance.validateWithPossibilityToChooseFiles();
-        (mockApi.callValidateStructureMap as SinonStub).resolves(true);
+        mockApi.validateStructureMap.resolves({ ok: true, data: undefined });
 
         await fmlValidationInstance.validateWithPossibilityToChooseFiles();
 
@@ -153,7 +158,7 @@ suite("Extension Commands Test Suite", () => {
     test("should parse .fml file on change event", async () => {
         const fakePath = path.resolve(__dirname, "../../src/test/fixtures/test.fml");
 
-        const parseStub = (mockApi.callParseStructureMap as sinon.SinonStub).resolves(true);
+        const parseStub = mockApi.parseStructureMap.resolves({ ok: true, data: undefined });
 
         const nbFiles = await mapBuilderWatcherInstance.parseFmlFilesFromPath(fakePath);
 
@@ -171,7 +176,7 @@ suite("Extension Commands Test Suite", () => {
         const engineMessage = "Engine loaded successfully.";
         const parsedCount = 2;
 
-        (mockApi.callResetAndLoadEngine as SinonStub).resolves(engineMessage);
+        mockApi.resetAndLoadEngine.resolves({ ok: true, data: engineMessage });
         const parseStub = sinon.stub(mapBuilderWatcherInstance, "parseAllFmlFiles").resolves(parsedCount);
 
         const loggerStub = sinon.stub(mapBuilderWatcherInstance["logger"], "appendLine");
