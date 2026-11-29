@@ -167,8 +167,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
-          cache-dependency-path: fhir-mapbuilder-validation/pom.xml
+
+      - name: Cache the Maven repository
+        # Pas `cache: maven` de setup-java : sa clé n'a pas de restore-keys, et
+        # chaque changement du pom.xml repartait d'un ~/.m2 vide (429 de Central,
+        # #279). Le préfixe restaure le cache précédent : seul le delta est
+        # téléchargé. ADR 0002 §Amendments (2026-11-29).
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ hashFiles('fhir-mapbuilder-validation/pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-
 
       - name: Install Node dependencies
         run: npm ci
