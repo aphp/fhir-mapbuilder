@@ -412,6 +412,61 @@ suite("ValidationServer", () => {
             assert.deepStrictEqual(call.headers, { "X-MapBuilder-Token": TOKEN });
         });
 
+        test("reads an FML syntax problem: its position and text, for the diagnostic and the toast", async () => {
+            http.running = true;
+            http.routes["/api/matchbox/parse"] = () => ({
+                status: 422,
+                data: {
+                    type: "urn:fhir-mapbuilder:problem:fml-syntax",
+                    title: "FML syntax error",
+                    status: 422,
+                    detail: 'Found "tgt" expecting ";"',
+                    line: 7,
+                    column: 18,
+                },
+            });
+
+            assert.deepStrictEqual(await server().parseStructureMap("/ws/a.fml"), {
+                ok: false,
+                message: 'line 7, column 18: Found "tgt" expecting ";"',
+                problem: { type: "fml-syntax", detail: 'Found "tgt" expecting ";"', line: 7, column: 18 },
+            });
+        });
+
+        test("does not take a problem type it does not know for one it does", async () => {
+            http.running = true;
+            http.routes["/api/matchbox/parse"] = () => ({
+                status: 500,
+                data: { type: "urn:fhir-mapbuilder:problem:from-the-future", status: 500, detail: "new" },
+            });
+
+            const result = await server().parseStructureMap("/ws/a.fml");
+
+            assert.strictEqual(result.ok, false);
+            assert.strictEqual(!result.ok && result.problem, undefined);
+        });
+
+        test("reads a problem without a position", async () => {
+            http.running = true;
+            http.routes["/api/matchbox/parse"] = () => ({
+                status: 500,
+                data: {
+                    type: "urn:fhir-mapbuilder:problem:file-unreadable",
+                    status: 500,
+                    detail: "The FML file could not be read. See the validation server logs.",
+                },
+            });
+
+            assert.deepStrictEqual(await server().parseStructureMap("/ws/a.fml"), {
+                ok: false,
+                message: "The FML file could not be read. See the validation server logs.",
+                problem: {
+                    type: "file-unreadable",
+                    detail: "The FML file could not be read. See the validation server logs.",
+                },
+            });
+        });
+
         test("reports the parse error the server returns", async () => {
             http.running = true;
             http.routes["/api/matchbox/parse"] = () => ({ status: 500, data: "Unexpected error: bad group" });

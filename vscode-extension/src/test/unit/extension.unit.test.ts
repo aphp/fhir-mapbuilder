@@ -14,7 +14,15 @@ import type * as ChildProcessNS from "node:child_process";
 import type { ExtensionContext } from "vscode";
 import { activate, deactivate } from "../../extension";
 import { UiConstants } from "../../constants/UiConstants";
-import { commands, languages, setConfig, setWorkspaceFolders, window } from "./vscode.mock";
+import {
+    commands,
+    DiagnosticCollectionLike,
+    languages,
+    setConfig,
+    setWorkspaceFolders,
+    Uri,
+    window,
+} from "./vscode.mock";
 import { standardTeardown } from "./_helpers";
 
 // Raw require, as in the other suites: sinon cannot stub the `import * as` copy.
@@ -143,6 +151,45 @@ suite("extension activation", () => {
             assert.strictEqual(spawn.called, false);
             assert.strictEqual(showInfo.calledWith("Validation server started"), false);
             assert.strictEqual(showError.called, false);
+        });
+
+        test("shows the FML syntax error the server reports on a workspace map as a diagnostic (#284)", async () => {
+            const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "fml-284-"));
+            try {
+                const map = path.join(workspace, "broken.fml");
+                fs.writeFileSync(map, ['map "x" = "x"', '  src.id as s tgt.id = s "id";'].join("\n"));
+                setWorkspaceFolders([workspace]);
+                running = true;
+                get.withArgs(sinon.match(/\/api\/matchbox\/parse\?source=/)).resolves({
+                    status: 422,
+                    data: {
+                        type: "urn:fhir-mapbuilder:problem:fml-syntax",
+                        status: 422,
+                        detail: 'Found "tgt" expecting ";"',
+                        line: 2,
+                        column: 18,
+                    },
+                });
+                const created: DiagnosticCollectionLike[] = [];
+                const create = languages.createDiagnosticCollection;
+                sinon.stub(languages, "createDiagnosticCollection").callsFake((name: string) => {
+                    const collection = create(name);
+                    created.push(collection);
+                    return collection;
+                });
+                const { context } = contextWithSecrets("t");
+
+                await activate(context);
+                await settle();
+
+                assert.strictEqual(created.length, 1, "one collection for the whole window");
+                assert.ok(context.subscriptions.includes(created[0] as never), "disposed with the extension");
+                const [diagnostic] = created[0].get(Uri.file(map)) ?? [];
+                assert.strictEqual(diagnostic?.message, 'Found "tgt" expecting ";"');
+                assert.deepStrictEqual([diagnostic.range.startLine, diagnostic.range.startCharacter], [1, 14]);
+            } finally {
+                fs.rmSync(workspace, { recursive: true, force: true });
+            }
         });
 
         test("an invalid Java in a workspace of several maps shows one toast and checks Java once (#283)", async () => {

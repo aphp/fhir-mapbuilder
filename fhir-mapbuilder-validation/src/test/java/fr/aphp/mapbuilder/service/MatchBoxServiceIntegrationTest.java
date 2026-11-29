@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ch.ahdis.matchbox.engine.MatchboxEngine;
 import com.jayway.jsonpath.JsonPath;
-import fr.aphp.mapbuilder.model.CompilationError;
+import fr.aphp.mapbuilder.model.FileUnreadableError;
 import fr.aphp.mapbuilder.model.ParsingError;
 import fr.aphp.mapbuilder.model.TransformationError;
 import java.io.IOException;
@@ -103,42 +103,62 @@ class MatchBoxServiceIntegrationTest {
     }
 
     @Test
-    void parse_wrapsIoFailureInParsingError_withoutEchoingTheExceptionText() {
+    void parse_reportsAnUnreadableSource_withoutEchoingTheExceptionText() {
         // ADR 0004: only domain errors reach the response; an I/O failure gets a generic message, its detail the log
         assertThatThrownBy(() -> service.parse(outDir.resolve("nope.map").toString()))
-                .isInstanceOf(ParsingError.class)
-                .hasMessage("Error during parsing process: the FML file could not be read. "
-                        + "See the validation server logs.")
+                .isInstanceOf(FileUnreadableError.class)
+                .hasMessage("The FML file could not be read. See the validation server logs.")
                 .hasCauseInstanceOf(java.nio.file.NoSuchFileException.class);
     }
 
     @Test
     void parse_reportsTheFmlSyntaxErrorWithItsPosition() {
         assertThatThrownBy(() -> service.parse(brokenFml))
-                .isInstanceOf(ParsingError.class)
+                .isInstanceOfSatisfying(ParsingError.class, error -> {
+                    // #284: the position and the parser's own text travel apart, for a problem+json response
+                    assertThat(error.getDetail()).isEqualTo("Found \"tgt\" expecting \";\"");
+                    assertThat(error.getLine()).isEqualTo(7);
+                    assertThat(error.getColumn()).isEqualTo(18);
+                })
                 .hasMessage("Error during parsing process: Error @7, 18: Found \"tgt\" expecting \";\"");
     }
 
     @Test
-    void compile_reportsTheFmlSyntaxErrorAndKeepsTheParserExceptionForTheLog() {
+    void compile_reportsTheFmlSyntaxErrorWithItsPosition_andKeepsTheParserExceptionForTheLog() {
         assertThatThrownBy(() -> service.compile(brokenFml))
-                .isInstanceOf(CompilationError.class)
-                .hasMessage("Error during compilation process: Error during parsing process: "
-                        + "Error @7, 18: Found \"tgt\" expecting \";\"")
+                .isInstanceOfSatisfying(ParsingError.class, error -> {
+                    assertThat(error.getDetail()).isEqualTo("Found \"tgt\" expecting \";\"");
+                    assertThat(error.getLine()).isEqualTo(7);
+                    assertThat(error.getColumn()).isEqualTo(18);
+                })
                 .hasRootCauseMessage("Error @7, 18: Found \"tgt\" expecting \";\"");
     }
 
     @Test
-    void compile_wrapsFailureInCompilationError() {
+    void compile_reportsAnUnreadableSource() {
         assertThatThrownBy(() -> service.compile(outDir.resolve("nope.map").toString()))
-                .isInstanceOf(CompilationError.class);
+                .isInstanceOf(FileUnreadableError.class);
     }
 
     @Test
-    void transform_wrapsMissingDataInTransformationError() throws Exception {
+    void transform_reportsTheEngineFailure_withItsMessageAndCause() throws Exception {
+        StructureMap sm = service.compile(fml);
+        String badData = copyResource("integration/input-not-json.json", "input-not-json.json");
+
+        assertThatThrownBy(() -> service.transform(sm, badData, outDir.toString()))
+                .isInstanceOf(TransformationError.class)
+                .hasMessage(
+                        "Error parsing JSON source: One or more parenthesis were not closed: [{] at Line 2 (path=[/id])")
+                .hasCauseInstanceOf(IOException.class);
+    }
+
+    @Test
+    void transform_reportsAnUnreadableDataFile_withoutEchoingTheExceptionText() throws Exception {
         StructureMap sm = service.compile(fml);
         assertThatThrownBy(
                         () -> service.transform(sm, outDir.resolve("nope.json").toString(), outDir.toString()))
-                .isInstanceOf(TransformationError.class);
+                .isInstanceOf(FileUnreadableError.class)
+                .hasMessage("The data file could not be read. See the validation server logs.")
+                .hasCauseInstanceOf(java.nio.file.NoSuchFileException.class);
     }
 }

@@ -2,8 +2,29 @@ import { spawnSync } from "node:child_process";
 import { accessSync, constants, existsSync } from "fs";
 import { API_TOKEN_ENV_VAR, API_TOKEN_HEADER } from "./ApiToken";
 
-/** The outcome of a call: the data on success, or a message that says why it failed. */
-export type Result<T, E = string> = { ok: true; data: T } | { ok: false; message: E };
+/**
+ * A failure the validation server described as `application/problem+json` (ADR 0008). `type` is the short name
+ * (`fml-syntax`, `transformation`, `file-unreadable`, `internal`). `line` and `column` are 1-based and mark the end of
+ * the offending token; only an FML syntax error has them.
+ */
+export type ServerProblemType = "fml-syntax" | "transformation" | "file-unreadable" | "internal";
+
+const PROBLEM_TYPES: ReadonlySet<string> = new Set<ServerProblemType>([
+    "fml-syntax",
+    "transformation",
+    "file-unreadable",
+    "internal",
+]);
+
+export interface ServerProblem {
+    type: ServerProblemType;
+    detail: string;
+    line?: number;
+    column?: number;
+}
+
+/** The outcome of a call: the data on success, or a message that says why it failed, and the server's problem. */
+export type Result<T> = { ok: true; data: T } | { ok: false; message: string; problem?: ServerProblem };
 
 // The dependencies are narrow interfaces, not library types: fakes stay trivial and the adapters stay thin (ADR 0007)
 
@@ -178,8 +199,11 @@ export class ValidationServer {
             return this.tokenRejectedFailure();
         }
         if (status < 200 || status >= 300) {
-            const body = describeBody(data);
-            return fail(`HTTP ${status}${body}`);
+            const problem = readProblem(data);
+            if (problem) {
+                return { ok: false, message: describeProblem(problem), problem };
+            }
+            return fail(`HTTP ${status}${describeBody(data)}`);
         }
         return ok(data);
     }
@@ -342,6 +366,38 @@ async function sleepUnless(ms: number, wake: Promise<unknown>): Promise<void> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     await Promise.race([new Promise((resolve) => (timer = setTimeout(resolve, ms))), wake]);
     clearTimeout(timer);
+}
+
+const PROBLEM_TYPE_PREFIX = "urn:fhir-mapbuilder:problem:";
+
+function readProblem(data: unknown): ServerProblem | undefined {
+    if (typeof data !== "object" || data === null) {
+        return undefined;
+    }
+    const body = data as Record<string, unknown>;
+    if (
+        typeof body.type !== "string" ||
+        !body.type.startsWith(PROBLEM_TYPE_PREFIX) ||
+        typeof body.detail !== "string"
+    ) {
+        return undefined;
+    }
+    const type = body.type.slice(PROBLEM_TYPE_PREFIX.length);
+    if (!PROBLEM_TYPES.has(type)) {
+        return undefined; // a newer server's type: read the body as text rather than guess
+    }
+    const problem: ServerProblem = { type: type as ServerProblemType, detail: body.detail };
+    if (typeof body.line === "number" && typeof body.column === "number") {
+        problem.line = body.line;
+        problem.column = body.column;
+    }
+    return problem;
+}
+
+function describeProblem(problem: ServerProblem): string {
+    return problem.line === undefined
+        ? problem.detail
+        : `line ${problem.line}, column ${problem.column}: ${problem.detail}`;
 }
 
 function describeBody(data: unknown): string {

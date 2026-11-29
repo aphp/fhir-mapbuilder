@@ -55,6 +55,50 @@ export class Uri {
     }
 }
 
+export enum DiagnosticSeverity {
+    Error = 0,
+    Warning = 1,
+    Information = 2,
+    Hint = 3,
+}
+
+export class Range {
+    constructor(
+        public readonly startLine: number,
+        public readonly startCharacter: number,
+        public readonly endLine: number,
+        public readonly endCharacter: number,
+    ) {}
+}
+
+export class Diagnostic {
+    source?: string;
+    constructor(
+        public readonly range: Range,
+        public readonly message: string,
+        public readonly severity: DiagnosticSeverity = DiagnosticSeverity.Error,
+    ) {}
+}
+
+/** A diagnostic collection keyed by fsPath, readable back by the tests. */
+export class DiagnosticCollectionLike {
+    readonly entries = new Map<string, Diagnostic[]>();
+    disposed = false;
+    constructor(public readonly name: string) {}
+    set(uri: Uri, diagnostics: Diagnostic[]): void {
+        this.entries.set(uri.fsPath, diagnostics);
+    }
+    delete(uri: Uri): void {
+        this.entries.delete(uri.fsPath);
+    }
+    get(uri: Uri): Diagnostic[] | undefined {
+        return this.entries.get(uri.fsPath);
+    }
+    dispose(): void {
+        this.disposed = true;
+    }
+}
+
 // --- Shaped helpers ----------------------------------------------------------
 
 export interface OutputChannelLike {
@@ -234,6 +278,10 @@ export const languages = {
     setTextDocumentLanguage(..._args: unknown[]): Promise<void> {
         return Promise.resolve();
     },
+
+    createDiagnosticCollection(name: string): DiagnosticCollectionLike {
+        return new DiagnosticCollectionLike(name);
+    },
 };
 
 export const commands = {
@@ -303,4 +351,7 @@ export default {
     ProgressLocation,
     ConfigurationTarget,
     CompletionItem,
+    Diagnostic,
+    DiagnosticSeverity,
+    Range,
 };

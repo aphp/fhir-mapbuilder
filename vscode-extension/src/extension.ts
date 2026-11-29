@@ -5,6 +5,7 @@ import path from "path";
 import { loadOrCreateApiToken } from "./ApiToken";
 import { FmlCompletionProvider } from "./FmlCompletionProvider";
 import { FhirDefinition } from "./FhirDefinition";
+import { FmlDiagnostics } from "./FmlDiagnostics";
 import { FmlValidation } from "./FmlValidation";
 import { MapBuilderWatcher } from "./MapBuilderWatcher";
 import { notifyTokenMismatch } from "./TokenMismatch";
@@ -48,10 +49,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<{
     );
     server = validationServer;
 
-    addValidationCommand(principalChannel, validationServer, context);
-    addValidationWithDefaultFilesCommand(principalChannel, validationServer, context);
-    addValidationAfterLoadingPackageCommand(principalChannel, validationServer, context);
-    watcher = new MapBuilderWatcher(detailsChannel, validationServer);
+    // One collection for the window: the watcher and every validation command show syntax errors in it (ADR 0008)
+    const diagnosticCollection = vscode.languages.createDiagnosticCollection(FML_MODE.language);
+    context.subscriptions.push(diagnosticCollection);
+    const diagnostics = new FmlDiagnostics(diagnosticCollection);
+    const newValidation = () => new FmlValidation(principalChannel, validationServer, diagnostics);
+
+    addValidationCommand(newValidation, context);
+    addValidationWithDefaultFilesCommand(newValidation, context);
+    addValidationAfterLoadingPackageCommand(newValidation, context);
+    watcher = new MapBuilderWatcher(detailsChannel, validationServer, diagnostics);
 
     // Start at launch, without holding up the activation
     void validationServer.ensureRunning().then(async (result) => {
@@ -125,40 +132,28 @@ function addFMLTemplate(context: vscode.ExtensionContext) {
     );
 }
 
-function addValidationCommand(
-    outputChannel: OutputChannel,
-    validationServer: ValidationServer,
-    context: vscode.ExtensionContext,
-) {
+function addValidationCommand(newValidation: () => FmlValidation, context: vscode.ExtensionContext) {
     context.subscriptions.push(
         vscode.commands.registerCommand("fhirMapBuilder.Validation", async () => {
-            const fmlValidation = new FmlValidation(outputChannel, validationServer);
+            const fmlValidation = newValidation();
             await fmlValidation.validateWithPossibilityToChooseFiles();
         }),
     );
 }
 
-function addValidationWithDefaultFilesCommand(
-    outputChannel: OutputChannel,
-    validationServer: ValidationServer,
-    context: vscode.ExtensionContext,
-) {
+function addValidationWithDefaultFilesCommand(newValidation: () => FmlValidation, context: vscode.ExtensionContext) {
     context.subscriptions.push(
         vscode.commands.registerCommand("fhirMapBuilder.ValidationWithDefaultFiles", async () => {
-            const fmlValidation = new FmlValidation(outputChannel, validationServer);
+            const fmlValidation = newValidation();
             await fmlValidation.validateWithDefaultFiles();
         }),
     );
 }
 
-function addValidationAfterLoadingPackageCommand(
-    outputChannel: OutputChannel,
-    validationServer: ValidationServer,
-    context: vscode.ExtensionContext,
-) {
+function addValidationAfterLoadingPackageCommand(newValidation: () => FmlValidation, context: vscode.ExtensionContext) {
     context.subscriptions.push(
         vscode.commands.registerCommand("fhirMapBuilder.ValidationAfterLoadingPackage", async () => {
-            const fmlValidation = new FmlValidation(outputChannel, validationServer);
+            const fmlValidation = newValidation();
             const isPackagePath = await fmlValidation.checkPackagePath();
             if (isPackagePath) {
                 await fmlValidation.loadPackage();

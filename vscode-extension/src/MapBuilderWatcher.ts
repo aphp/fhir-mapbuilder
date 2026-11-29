@@ -1,4 +1,5 @@
 import vscode, { FileSystemWatcher, OutputChannel, TextDocument, Uri, workspace, WorkspaceConfiguration } from "vscode";
+import { FmlDiagnostics } from "./FmlDiagnostics";
 import { ValidationServer } from "./ValidationServer";
 import { collectFilesWithExtension, executeWithProgress, logData } from "./utils";
 import { UiConstants } from "./constants/UiConstants";
@@ -10,7 +11,11 @@ export class MapBuilderWatcher {
     fmlWatcher!: FileSystemWatcher;
     packageWatcher!: FileSystemWatcher;
 
-    constructor(outputChannel: OutputChannel, server: ValidationServer) {
+    constructor(
+        outputChannel: OutputChannel,
+        server: ValidationServer,
+        private readonly diagnostics: FmlDiagnostics,
+    ) {
         this.logger = outputChannel;
         this.config = workspace.getConfiguration(UiConstants.configName);
         this.server = server;
@@ -53,6 +58,7 @@ export class MapBuilderWatcher {
 
         for (const filePath of fmlFilePaths) {
             const parseResult = await this.server.parseStructureMap(filePath);
+            this.diagnostics.update(filePath, parseResult);
 
             if (parseResult.ok) {
                 parsedFileCount++;
