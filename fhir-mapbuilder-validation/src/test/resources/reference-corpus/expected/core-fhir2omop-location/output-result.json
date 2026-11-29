@@ -1,0 +1,1 @@
+Error during transformation process: org.hl7.fhir.exceptions.FHIRFormatError: Unable to find resourceType property at line 1 col 2

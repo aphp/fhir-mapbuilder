@@ -50,7 +50,7 @@ Six attributes, ranked by how badly a silent failure would mislead a mapping aut
 
 | # | Attribute | Definition | Signal | Status |
 |---|---|---|---|---|
-| 1 | Result fidelity | What the extension shows (validation, errors, transformation) is what Matchbox produced, without loss or distortion | Regression tests on reference FML cases; escaped "wrong result" bugs | measured |
+| 1 | Result fidelity | What the extension shows (validation, errors, transformation) is what Matchbox produced, without loss or distortion | The reference corpus (`ReferenceCorpusTest`, since 2026-11-29, #246: the AP-HP IG maps run through the HTTP API on Linux and Windows, compared with captured outputs); escaped "wrong result" bugs | measured |
 | 2 | Local surface security | What the local validation server exposes, and to whom | Open code scanning alerts (CodeQL + OSV); published advisories | measured |
 | 3 | Java process lifecycle | Missing Java, busy port, crash and restart are handled | Release `smoke` job; lifecycle issues | measured |
 | 4 | OS parity | Same behaviour on Windows, macOS and Linux | Smoke test on `windows-latest` and `macos-latest` | partly measured: the `os-smoke` job (2026-09-20) was removed on 2026-11-16; since 2026-11-25 the `test-java-windows` job runs the Java suite on Windows, see below |

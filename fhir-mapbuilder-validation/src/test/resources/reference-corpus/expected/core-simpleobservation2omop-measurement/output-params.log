@@ -1,0 +1,96 @@
+FML : 
+
+map "https://aphp.github.io/IG-fhir-dm/StructureMap/CoreSimpleObservation2OMOPMeasurement" = "CoreSimpleObservation2OMOPMeasurement"
+
+uses "http://hl7.org/fhir/StructureDefinition/Observation" alias LabObs as source
+uses "https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-measurement" alias MeasurementTable as target
+
+group SimpleObservation(source src : LabObs, target tgt : MeasurementTable) {
+  src.subject as srcSubject -> tgt.person_id = srcSubject "setSubject";
+  src.code as srcCode -> tgt.measurement_concept_id = create('Reference') as tgtReference then {
+    srcCode.coding as srcCoding ->  translate(srcCoding, 'https://aphp.github.io/IG-fhir-dm/ConceptMap/LabAnalyses', 'code') as measurementCode,  tgtReference.reference = append('Concept/', measurementCode) "setMeasurementConcept";
+  } "createMeasurementConcept";
+  src.effective : dateTime as srcDateTime then {
+    srcDateTime -> tgt.measurement_datetime = srcDateTime "setDateTime";
+    srcDateTime -> tgt.measurement_date = ("%srcDateTime.toString().substring(0, 10)") "setDateNotTime";
+  } "SetDate";
+  src.value : Quantity as srcValueQuantity then {
+    srcValueQuantity.value as srcResultValue -> tgt.value_as_number = srcResultValue "setResultValue";
+    srcValueQuantity -> tgt.operator_concept_id = create('Reference') as tgtReference then {
+      srcValueQuantity.comparator as srcValueComparator ->  translate(srcValueComparator, 'https://aphp.github.io/IG-fhir-dm/ConceptMap/LabComparator', 'code') as comparatorCode,  tgtReference.reference = append('Concept/', comparatorCode) "setComparatorConcept";
+    } "createComparatorConcept";
+    srcValueQuantity -> tgt.unit_concept_id = create('Reference') as tgtReference then {
+      srcValueQuantity.code as srcValueCode ->  translate(srcValueCode, 'https://aphp.github.io/IG-fhir-dm/ConceptMap/LabUnit', 'code') as unitCode,  tgtReference.reference = append('Concept/', unitCode) "createUnitConcept";
+    } "setUnitConcept";
+    srcValueQuantity.code as srcValueCode -> tgt.unit_source_value = srcValueCode "setUnitSourceValue";
+  } "SetValue";
+  src.referenceRange as srcRange then {
+    srcRange.low as srcRangeLow then {
+      srcRangeLow.value as srcRangeLowValue -> tgt.range_low = srcRangeLowValue "setRangeLow1";
+    } "setRangeLow0";
+    srcRange.high as srcRangeHigh then {
+      srcRangeHigh.value as srcRangeHighValue -> tgt.range_high = srcRangeHighValue "setRangeHigh1";
+    } "setRangeHigh0";
+  } "setRange";
+  src.performer as srcPerformer -> tgt.provider_id = srcPerformer "setPerformer";
+}
+
+
+
+DATA : 
+
+{
+  "resourceType": "Observation",
+  "id": "cas1-bio-hb-01",
+  "meta": {
+    "profile": [
+      "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-observation-laboratory-hemoglobine"
+    ]
+  },
+  "status": "final",
+  "category": [
+    {
+      "coding": [
+        {
+          "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+          "code": "laboratory"
+        }
+      ]
+    }
+  ],
+  "code": {
+    "coding": [
+      {
+        "system": "http://loinc.org",
+        "code": "718-7",
+        "display": "Hémoglobine [Masse/Volume] Sang ; Numérique"
+      }
+    ]
+  },
+  "subject": {
+    "reference": "Patient/cas1-pat-01"
+  },
+  "effectiveDateTime": "2024-01-10T07:00:00.000Z",
+  "valueQuantity": {
+    "value": 14.2,
+    "unit": "g/dL",
+    "system": "http://unitsofmeasure.org",
+    "code": "g/dL"
+  },
+  "referenceRange": [
+    {
+      "low": {
+        "system": "http://unitsofmeasure.org",
+        "code": "g/dL",
+        "value": 12,
+        "unit": "g/dL"
+      },
+      "high": {
+        "system": "http://unitsofmeasure.org",
+        "code": "g/dL",
+        "value": 16,
+        "unit": "g/dL"
+      }
+    }
+  ]
+}

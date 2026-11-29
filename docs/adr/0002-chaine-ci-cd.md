@@ -435,3 +435,23 @@ same time. The release PR is the worst case: its `workflow_dispatch` run and its
   To start from scratch, delete the `maven-*` caches with `gh cache delete`. The
   `maven-` key does not match the `setup-java-…` caches, so the first run after
   this change starts cold once, on Linux and on Windows; the retries cover it.
+
+### 2026-11-29 — the Java test jobs cache the FHIR packages of the reference corpus
+
+The reference corpus (#246) runs in `mvn verify` (`test-java`) and `mvn test`
+(`test-java-windows`). Since ADR 0009, the validation server resolves the
+dependencies of the IG packages it loads. The corpus gives it a cache of its own,
+`~/.fhir/reference-corpus-packages`, and the IGs' public dependencies
+(`hl7.fhir.fr.core`, `hl7.fhir.uv.sdc`…) come from **packages.fhir.org** the first
+time. The CI now depends on that registry, as it depends on Maven Central.
+
+- **Cache.** Both jobs restore that folder with `actions/cache`. The key is
+  `fhir-packages-<runner.os>-<hash of reference-corpus/packages/*.tgz>`: the
+  manifests of the copied IG packages fix the versions of the dependencies. The
+  restore key is the `fhir-packages-<runner.os>-` prefix, as for Maven: a new copy
+  of an IG package only downloads what changed.
+- **Size.** About 75 MiB of extracted packages, most of it `ans.fr.nos`.
+- **When the registry is down.** A dependency that cannot be fetched is reported in
+  `missing` by `/resetAndLoadEngine` and the load goes on (ADR 0009). The corpus
+  then fails on that difference, which shows the cause. Rerunning the job is
+  enough once the registry answers; with a warm cache, the registry is not called.

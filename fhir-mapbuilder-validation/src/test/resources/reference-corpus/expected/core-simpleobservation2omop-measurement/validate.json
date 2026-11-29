@@ -1,0 +1,11 @@
+{
+  "body" : {
+    "detail" : "Exception executing transform translate(srcCoding, 'https://aphp.github.io/IG-fhir-dm/ConceptMap/LabAnalyses', 'code') as measurementCode on Rule \"CoreSimpleObservation2OMOPMeasurement|SimpleObservation|setMeasurementConcept\": Unable to find ConceptMap 'https://aphp.github.io/IG-fhir-dm/ConceptMap/LabAnalyses'",
+    "instance" : "/api/matchbox/validate",
+    "status" : 422,
+    "title" : "Transformation error",
+    "type" : "urn:fhir-mapbuilder:problem:transformation"
+  },
+  "contentType" : "application/problem+json",
+  "status" : 422
+}

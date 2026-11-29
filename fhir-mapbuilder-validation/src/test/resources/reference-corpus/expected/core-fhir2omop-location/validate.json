@@ -1,0 +1,11 @@
+{
+  "body" : {
+    "detail" : "Unable to find resourceType property at line 1 col 2",
+    "instance" : "/api/matchbox/validate",
+    "status" : 422,
+    "title" : "Transformation error",
+    "type" : "urn:fhir-mapbuilder:problem:transformation"
+  },
+  "contentType" : "application/problem+json",
+  "status" : 422
+}

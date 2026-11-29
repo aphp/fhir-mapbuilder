@@ -1,0 +1,18 @@
+[ {
+  "col" : 2040,
+  "count" : 0,
+  "criticalSignpost" : false,
+  "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
+  "ignorableError" : false,
+  "level" : "INFORMATION",
+  "line" : 1,
+  "location" : "StructureMap.group[0].rule[0].source[0]",
+  "matched" : false,
+  "message" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
+  "messageId" : "SM_RULE_SOURCE_UNASSIGNED",
+  "ruleDate" : "Mar 1, 2023, 12:00:00 AM",
+  "signpost" : false,
+  "slicingHint" : false,
+  "source" : "InstanceValidator",
+  "type" : "INVALID"
+} ]

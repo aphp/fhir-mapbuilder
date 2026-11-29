@@ -11,5 +11,13 @@ Third-party components used in this project:
 
   Licensed under MIT License
 
+Test data:
+- The reference corpus (`fhir-mapbuilder-validation/src/test/resources/reference-corpus/`) contains StructureMaps,
+  example resources and IG packages copied from AP-HP's
+  [IG-fhir-dm](https://github.com/aphp/IG-fhir-dm) and
+  [IG-FHIR-EDSH-SOCLE-COMMUN](https://github.com/aphp/IG-FHIR-EDSH-SOCLE-COMMUN).
+
+  Licensed under the HL7 FHIR license (http://hl7.org/fhir/license.html). See its `PROVENANCE.md` for each file.
+
 FHIR® is the registered trademark of HL7 and is used with the permission of HL7.
 Use of the FHIR trademark does not constitute endorsement of the contents of this repository by HL7

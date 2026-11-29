@@ -1,0 +1,17 @@
+FML : 
+
+map "http://example.org/StructureMap/LiteralSourceParamReproFails" = "LiteralSourceParamReproFails"
+
+uses "http://hl7.org/fhir/StructureDefinition/Patient" alias SrcPatient as source
+uses "http://hl7.org/fhir/StructureDefinition/Patient" alias TgtPatient as target
+
+group Caller(source src : SrcPatient, target tgt : TgtPatient) {
+  src -> tgt then Callee(src, null, tgt) "callcallee";
+}
+
+group Callee(source src : SrcPatient, source configValue : string, target tgt : TgtPatient) {
+  src.id as srcId -> tgt.id = srcId "copyid";
+}
+
+
+

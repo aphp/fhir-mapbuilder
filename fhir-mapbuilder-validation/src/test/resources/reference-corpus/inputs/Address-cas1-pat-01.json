@@ -1,0 +1,31 @@
+{
+  "extension": [
+    {
+      "url": "https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN/StructureDefinition/edsh-pmsi-code-geo",
+      "valueCode": "75001"
+    },
+    {
+      "extension": [
+        {
+          "url": "latitude",
+          "valueDecimal": 48.8566
+        },
+        {
+          "url": "longitude",
+          "valueDecimal": 2.3522
+        }
+      ],
+      "url": "http://hl7.org/fhir/StructureDefinition/geolocation"
+    }
+  ],
+  "_line": [
+    {
+      "extension": [
+        {
+          "url": "http://hl7.org/fhir/StructureDefinition/iso21090-ADXP-censusTract",
+          "valueString": "751010105"
+        }
+      ]
+    }
+  ]
+}
