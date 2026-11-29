@@ -35,6 +35,7 @@ class MatchBoxServiceIntegrationTest {
     static Path outDir;
 
     private String fml;
+    private String brokenFml;
     private String inputJson;
 
     @BeforeAll
@@ -42,6 +43,8 @@ class MatchBoxServiceIntegrationTest {
         MatchboxEngine engine = new MatchboxEngine.MatchboxEngineBuilder().getEngineR4();
         service = new MatchBoxService(engine);
         fml = copyResource("integration/tiny.map", "tiny.map");
+        // tiny.map with the "->" of the rule on line 7 removed
+        brokenFml = copyResource("integration/broken-syntax.map", "broken-syntax.map");
         inputJson = copyResource("integration/input.json", "input.json");
         service.setPaths(outDir.toString());
     }
@@ -100,9 +103,29 @@ class MatchBoxServiceIntegrationTest {
     }
 
     @Test
-    void parse_wrapsIoFailureInParsingError() {
+    void parse_wrapsIoFailureInParsingError_withoutEchoingTheExceptionText() {
+        // ADR 0004: only domain errors reach the response; an I/O failure gets a generic message, its detail the log
         assertThatThrownBy(() -> service.parse(outDir.resolve("nope.map").toString()))
-                .isInstanceOf(ParsingError.class);
+                .isInstanceOf(ParsingError.class)
+                .hasMessage("Error during parsing process: the FML file could not be read. "
+                        + "See the validation server logs.")
+                .hasCauseInstanceOf(java.nio.file.NoSuchFileException.class);
+    }
+
+    @Test
+    void parse_reportsTheFmlSyntaxErrorWithItsPosition() {
+        assertThatThrownBy(() -> service.parse(brokenFml))
+                .isInstanceOf(ParsingError.class)
+                .hasMessage("Error during parsing process: Error @7, 18: Found \"tgt\" expecting \";\"");
+    }
+
+    @Test
+    void compile_reportsTheFmlSyntaxErrorAndKeepsTheParserExceptionForTheLog() {
+        assertThatThrownBy(() -> service.compile(brokenFml))
+                .isInstanceOf(CompilationError.class)
+                .hasMessage("Error during compilation process: Error during parsing process: "
+                        + "Error @7, 18: Found \"tgt\" expecting \";\"")
+                .hasRootCauseMessage("Error @7, 18: Found \"tgt\" expecting \";\"");
     }
 
     @Test

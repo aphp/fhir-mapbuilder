@@ -66,23 +66,34 @@ public class MatchBoxService {
             log.info("End compiling");
             return sm;
         } catch (Exception exception) {
-            throw new CompilationError("Error during compilation process: " + exception.getMessage());
+            // Keep the cause: the controller logs this exception, and the parser's trace must reach the log
+            throw new CompilationError("Error during compilation process: " + exception.getMessage(), exception);
         }
     }
 
     public StructureMap parse(String source) throws ParsingError {
-        try {
-            if (source == null) {
-                log.error("Source is null!");
-                return null;
-            }
+        if (source == null) {
+            log.error("Source is null!");
+            return null;
+        }
 
-            String content = Files.readString(Path.of(source));
+        String content;
+        try {
+            content = Files.readString(Path.of(source));
+        } catch (Exception exception) {
+            // Not a domain error (ADR 0004): a generic message for the response, the detail for the log
+            throw new ParsingError(
+                    "Error during parsing process: the FML file could not be read. See the validation server logs.",
+                    exception);
+        }
+
+        try {
             StructureMap sm = engine.parseMap(content);
             handleExistingResource(sm);
             return sm;
         } catch (Exception exception) {
-            throw new ParsingError("Error during parsing process: ", exception);
+            // The parser's message (Error @<line>, <col>: ...) is what the user needs: keep it, not only the cause
+            throw new ParsingError("Error during parsing process: " + exception.getMessage(), exception);
         }
     }
 
