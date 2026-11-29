@@ -72,8 +72,19 @@ export class MapBuilderWatcher {
         return parsedFileCount;
     }
 
+    // A server that cannot start fails every file for the same reason: check it once and log the cause instead of one
+    // toast per file. Nothing is awaited before ensureRunning(), so at activation this call and activate()'s own share
+    // one start, and one Java check.
     public async parseAllFmlFiles(): Promise<number> {
         const fmlFiles = this.getAllFmlFiles();
+        if (fmlFiles.length === 0) {
+            return 0;
+        }
+        const running = await this.server.ensureRunning();
+        if (!running.ok) {
+            logData(`Skipped parsing ${fmlFiles.length} .fml files: ${running.message}`, this.logger);
+            return 0;
+        }
         let successfullyParsedCount = 0;
 
         for (const filePath of fmlFiles) {

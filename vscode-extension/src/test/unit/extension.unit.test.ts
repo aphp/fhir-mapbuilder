@@ -7,11 +7,14 @@ import * as assert from "assert";
 import * as sinon from "sinon";
 import axios from "axios";
 import { EventEmitter } from "events";
+import fs from "fs";
+import os from "os";
+import path from "path";
 import type * as ChildProcessNS from "node:child_process";
 import type { ExtensionContext } from "vscode";
 import { activate, deactivate } from "../../extension";
 import { UiConstants } from "../../constants/UiConstants";
-import { commands, languages, setConfig, window } from "./vscode.mock";
+import { commands, languages, setConfig, setWorkspaceFolders, window } from "./vscode.mock";
 import { standardTeardown } from "./_helpers";
 
 // Raw require, as in the other suites: sinon cannot stub the `import * as` copy.
@@ -140,6 +143,33 @@ suite("extension activation", () => {
             assert.strictEqual(spawn.called, false);
             assert.strictEqual(showInfo.calledWith("Validation server started"), false);
             assert.strictEqual(showError.called, false);
+        });
+
+        test("an invalid Java in a workspace of several maps shows one toast and checks Java once (#283)", async () => {
+            const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "fml-283-"));
+            try {
+                for (const name of ["a.fml", "b.fml", "c.fml"]) {
+                    fs.writeFileSync(path.join(workspace, name), 'map "x" = "x"');
+                }
+                setWorkspaceFolders([workspace]);
+                spawnSync.returns({ stderr: 'openjdk version "17.0.9"' });
+
+                await activate(contextWithSecrets("t").context);
+                await settle();
+
+                assert.strictEqual(
+                    showError.callCount,
+                    1,
+                    showError
+                        .getCalls()
+                        .map((c) => c.args[0])
+                        .join(" | "),
+                );
+                assert.match(showError.firstCall.args[0] as string, /could not start: Invalid Java version/);
+                assert.strictEqual(spawnSync.callCount, 1);
+            } finally {
+                fs.rmSync(workspace, { recursive: true, force: true });
+            }
         });
 
         test("registers the commands and shows the cause with a Show log button when Java is invalid", async () => {
