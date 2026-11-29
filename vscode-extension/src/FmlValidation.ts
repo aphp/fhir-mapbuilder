@@ -9,6 +9,7 @@ import vscode, {
 } from "vscode";
 import fs from "fs";
 import { FmlDiagnostics } from "./FmlDiagnostics";
+import { loadedMessage, reportMissingDependencies } from "./PackageLoadMessages";
 import { ValidationServer } from "./ValidationServer";
 import { executeWithProgress, getDataFile, logData } from "./utils";
 import { UiConstants } from "./constants/UiConstants";
@@ -34,7 +35,8 @@ export class FmlValidation {
         await executeWithProgress("Loading new package in progress...", async () => {
             const result = await this.server.resetAndLoadEngine();
             if (result.ok) {
-                vscode.window.showInformationMessage(result.data);
+                vscode.window.showInformationMessage(loadedMessage(result.data));
+                reportMissingDependencies(result.data, this.logger);
             } else {
                 vscode.window.showErrorMessage(`Failed to load package: ${result.message}`);
             }

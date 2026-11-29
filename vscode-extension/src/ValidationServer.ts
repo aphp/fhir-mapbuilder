@@ -4,16 +4,17 @@ import { API_TOKEN_ENV_VAR, API_TOKEN_HEADER } from "./ApiToken";
 
 /**
  * A failure the validation server described as `application/problem+json` (ADR 0008). `type` is the short name
- * (`fml-syntax`, `transformation`, `file-unreadable`, `internal`). `line` and `column` are 1-based and mark the end of
- * the offending token; only an FML syntax error has them.
+ * (`fml-syntax`, `transformation`, `file-unreadable`, `internal`, `package-unloadable`). `line` and `column` are
+ * 1-based and mark the end of the offending token; only an FML syntax error has them.
  */
-export type ServerProblemType = "fml-syntax" | "transformation" | "file-unreadable" | "internal";
+export type ServerProblemType = "fml-syntax" | "transformation" | "file-unreadable" | "internal" | "package-unloadable";
 
 const PROBLEM_TYPES: ReadonlySet<string> = new Set<ServerProblemType>([
     "fml-syntax",
     "transformation",
     "file-unreadable",
     "internal",
+    "package-unloadable",
 ]);
 
 export interface ServerProblem {
@@ -21,6 +22,15 @@ export interface ServerProblem {
     detail: string;
     line?: number;
     column?: number;
+}
+
+/**
+ * What the validation server loaded (ADR 0009): the IG package then its dependencies, as `id#version`, and the
+ * dependencies it could not load. A missing dependency does not fail the load.
+ */
+export interface PackageLoad {
+    loaded: string[];
+    missing: { package: string; reason: string }[];
 }
 
 /** The outcome of a call: the data on success, or a message that says why it failed, and the server's problem. */
@@ -121,8 +131,8 @@ export class ValidationServer {
         return dropData(await this.callRunning("/api/matchbox/parse", { source: filePath }));
     }
 
-    /** Success carries the message to show the user. */
-    public async resetAndLoadEngine(): Promise<Result<string>> {
+    /** Success says what was loaded, including the dependencies that could not be. */
+    public async resetAndLoadEngine(): Promise<Result<PackageLoad>> {
         const running = await this.ensureRunning();
         if (!running.ok) {
             return running;
@@ -135,10 +145,10 @@ export class ValidationServer {
         if (!response.ok) {
             return response;
         }
-        if (response.data !== true) {
-            return fail(`the validation server could not load ${packagePath}`);
+        if (!isPackageLoad(response.data)) {
+            return fail(`the validation server gave no account of what it loaded from ${packagePath}`);
         }
-        return ok(`New package loading completed successfully. Package path: ${packagePath}`);
+        return ok(response.data);
     }
 
     /** Never launches anything: a server that does not answer is already as stopped as it gets. */
@@ -366,6 +376,25 @@ async function sleepUnless(ms: number, wake: Promise<unknown>): Promise<void> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     await Promise.race([new Promise((resolve) => (timer = setTimeout(resolve, ms))), wake]);
     clearTimeout(timer);
+}
+
+function isPackageLoad(data: unknown): data is PackageLoad {
+    if (typeof data !== "object" || data === null) {
+        return false;
+    }
+    const body = data as Record<string, unknown>;
+    return (
+        Array.isArray(body.loaded) &&
+        body.loaded.every((id) => typeof id === "string") &&
+        Array.isArray(body.missing) &&
+        body.missing.every(
+            (m) =>
+                typeof m === "object" &&
+                m !== null &&
+                typeof (m as Record<string, unknown>).package === "string" &&
+                typeof (m as Record<string, unknown>).reason === "string",
+        )
+    );
 }
 
 const PROBLEM_TYPE_PREFIX = "urn:fhir-mapbuilder:problem:";

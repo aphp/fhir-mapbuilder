@@ -16,7 +16,8 @@ import org.springframework.boot.test.mock.mockito.MockBean;
  * <p>{@code MatchboxEngineConfig} est mocké pour ne pas construire le vrai moteur ; le bean
  * {@code matchboxEngineR4} dont dépend {@code MatchBoxService} est fourni comme mock nommé.
  */
-@SpringBootTest
+// The real package cache bean, on a folder of the build rather than the user's ~/.fhir/packages
+@SpringBootTest(properties = "mapbuilder.packages.cache=target/package-cache-test")
 class MatchBoxApplicationTests {
 
     @MockBean

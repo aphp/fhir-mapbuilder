@@ -9,11 +9,12 @@
 
     <!-- Dépendances injectées par le conteneur Spring (singletons gérés).
          Une copie défensive n'aurait aucun sens et MatchboxEngine /
-         ConfigurableApplicationContext ne sont pas clonables. Motif standard
-         sur du code à injection par constructeur. -->
+         ConfigurableApplicationContext / FilesystemPackageCacheManager ne sont
+         pas clonables. Motif standard sur du code à injection par constructeur. -->
     <Match>
         <Bug pattern="EI_EXPOSE_REP2"/>
         <Or>
+            <Class name="fr.aphp.mapbuilder.packages.CachePackageSource"/>
             <Class name="fr.aphp.mapbuilder.controller.MatchBoxController"/>
             <Class name="fr.aphp.mapbuilder.controller.ShutdownController"/>
             <Class name="fr.aphp.mapbuilder.service.MatchBoxService"/>

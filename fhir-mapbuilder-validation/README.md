@@ -57,11 +57,25 @@ curl -X GET -H "X-MapBuilder-Token: $MAPBUILDER_API_TOKEN" "http://localhost:808
 
 - ```path``` (String) - The path of the IG package.
 
+The server also loads the dependencies listed in the package's `package.json`, transitively. It looks for them in the
+FHIR package cache first, then on the package servers of `~/.fhir/fhir-settings.json` and the default ones. The cache
+folder is the `mapbuilder.packages.cache` property, `~/.fhir/packages` by default
+(`-Dmapbuilder.packages.cache=...`). See ADR 0009.
+
 **Response:**
 
-- ```200 OK``` - Engine successfully reloaded.
+- ```200 OK``` - The engine was reloaded. The body says what was loaded: the IG package first, then its dependencies.
+  A dependency that could not be found or loaded does not fail the request; it is listed in `missing`.
 
-- ```500 Internal Server Error``` - Failed to reload engine.
+  ```json
+  {
+    "loaded": ["aphp.fhir.fr.dm#0.1.0", "hl7.fhir.fr.core#2.1.0"],
+    "missing": [{ "package": "aphp.fhir.fr.edsh#dev", "reason": "Not found in the package cache or on the package servers." }]
+  }
+  ```
+
+- ```500 Internal Server Error``` - The IG package itself could not be loaded: `application/problem+json` of type
+  `urn:fhir-mapbuilder:problem:package-unloadable` (ADR 0008).
 
 **Example Request:**
 

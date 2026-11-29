@@ -9,12 +9,12 @@ import { FmlDiagnostics } from "../../FmlDiagnostics";
 import { FmlValidation } from "../../FmlValidation";
 import type { ValidationServer } from "../../ValidationServer";
 import { DiagnosticCollectionLike, languages, setConfig, setWorkspaceFolders, Uri, window } from "./vscode.mock";
-import { noopChannel, priv, standardTeardown } from "./_helpers";
+import { LOADED, MISSING_WARNING, noopChannel, PARTLY_LOADED, priv, standardTeardown } from "./_helpers";
 
 function makeServer(): ValidationServer {
     return {
         validateStructureMap: sinon.stub().resolves({ ok: true, data: undefined }),
-        resetAndLoadEngine: sinon.stub().resolves({ ok: true, data: "loaded" }),
+        resetAndLoadEngine: sinon.stub().resolves({ ok: true, data: { loaded: ["my.ig#0.1.0"], missing: [] } }),
     } as unknown as ValidationServer;
 }
 
@@ -32,11 +32,21 @@ suite("FmlValidation", () => {
     teardown(standardTeardown);
 
     suite("loadPackage", () => {
-        test("shows an info message with the returned package message", async () => {
+        test("shows an info message naming the package and the dependencies it loaded", async () => {
             const info = sinon.stub(window, "showInformationMessage");
-            (server.resetAndLoadEngine as sinon.SinonStub).resolves({ ok: true, data: "New package loaded" });
+            const warn = sinon.stub(window, "showWarningMessage");
+            (server.resetAndLoadEngine as sinon.SinonStub).resolves({ ok: true, data: LOADED });
             await val.loadPackage();
-            assert.strictEqual(info.calledOnceWith("New package loaded"), true);
+            assert.deepStrictEqual(info.firstCall.args, ["Package my.ig#0.1.0 loaded, with fr.core#2.1.0."]);
+            assert.strictEqual(warn.called, false);
+        });
+
+        test("warns, without a modal, about the dependencies that could not be loaded", async () => {
+            sinon.stub(window, "showInformationMessage");
+            const warn = sinon.stub(window, "showWarningMessage");
+            (server.resetAndLoadEngine as sinon.SinonStub).resolves({ ok: true, data: PARTLY_LOADED });
+            await val.loadPackage();
+            assert.deepStrictEqual(warn.firstCall.args, [MISSING_WARNING]);
         });
 
         test("shows an error message followed by its cause when nothing was loaded", async () => {

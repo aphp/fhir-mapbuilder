@@ -9,6 +9,9 @@ Accepted.
 Comes from #284. The research behind it is in
 `docs/research/0284-typed-validation-server-errors.md`. Also covers #288.
 
+Amended by ADR 0009 (#292): `/api/matchbox/resetAndLoadEngine` answers the
+`package-unloadable` type when the IG package itself cannot be loaded.
+
 ## Context
 
 Every failure of `/api/matchbox/parse` and `/api/matchbox/validate` came back
@@ -35,6 +38,7 @@ Spring's `ProblemDetail`), with `type` = `urn:fhir-mapbuilder:problem:<name>`:
 | `transformation` | 422 | the engine cannot transform the data with the map (writing the output folder is not part of it) | the engine's text |
 | `file-unreadable` | 500 | the `.fml` or the data file cannot be read | a generic text |
 | `internal` | 500 | anything else | `Unexpected error. See the validation server logs.` |
+| `package-unloadable` | 500 | `/resetAndLoadEngine` only: the IG package itself cannot be read or loaded (ADR 0009); a missing dependency is not an error | a generic text |
 
 - Responses on success do not change (`200`, `text/plain`).
 - Spring's own errors, such as a missing parameter or a type mismatch, keep

@@ -1,0 +1,21 @@
+{
+  "index-version": 2,
+  "files": [
+    {
+      "filename": "ConceptMap-gender.json",
+      "resourceType": "ConceptMap",
+      "id": "gender",
+      "url": "http://aphp.fr/fhir/ConceptMap/gender",
+      "version": "0.1.0"
+    },
+    {
+      "filename": "StructureDefinition-GenderRow.json",
+      "resourceType": "StructureDefinition",
+      "id": "GenderRow",
+      "url": "http://aphp.fr/fhir/StructureDefinition/GenderRow",
+      "version": "0.1.0",
+      "kind": "logical",
+      "type": "http://aphp.fr/fhir/StructureDefinition/GenderRow"
+    }
+  ]
+}

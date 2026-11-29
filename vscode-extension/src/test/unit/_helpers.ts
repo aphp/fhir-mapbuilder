@@ -23,3 +23,16 @@ export const noopChannel = { appendLine: () => {}, append: () => {} } as unknown
 export function priv<T>(instance: T): Record<string, (...args: unknown[]) => unknown> {
     return instance as unknown as Record<string, (...args: unknown[]) => unknown>;
 }
+
+/** What the validation server answers to /resetAndLoadEngine (ADR 0009): everything loaded. */
+export const LOADED = { loaded: ["my.ig#0.1.0", "fr.core#2.1.0"], missing: [] };
+
+/** What the validation server answers to /resetAndLoadEngine when a dependency could not be found. */
+export const PARTLY_LOADED = {
+    loaded: ["my.ig#0.1.0"],
+    missing: [{ package: "aphp.edsh#dev", reason: "Not found in the package cache or on the package servers." }],
+};
+
+/** The warning the user gets for {@link PARTLY_LOADED}. */
+export const MISSING_WARNING =
+    "Some dependencies of the package could not be loaded: aphp.edsh#dev. Validation runs without them; see the MapBuilder output for details.";

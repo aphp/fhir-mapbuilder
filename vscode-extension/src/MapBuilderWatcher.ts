@@ -1,5 +1,6 @@
 import vscode, { FileSystemWatcher, OutputChannel, TextDocument, Uri, workspace, WorkspaceConfiguration } from "vscode";
 import { FmlDiagnostics } from "./FmlDiagnostics";
+import { loadedMessage, reportMissingDependencies } from "./PackageLoadMessages";
 import { ValidationServer } from "./ValidationServer";
 import { collectFilesWithExtension, executeWithProgress, logData } from "./utils";
 import { UiConstants } from "./constants/UiConstants";
@@ -32,7 +33,8 @@ export class MapBuilderWatcher {
         await executeWithProgress("Loading new package in progress...", async () => {
             const result = await this.server.resetAndLoadEngine();
             if (result.ok) {
-                logData(result.data, this.logger);
+                logData(loadedMessage(result.data), this.logger);
+                reportMissingDependencies(result.data, this.logger);
                 this.parseAllFmlFiles().then((nbFiles) => logData(`${nbFiles} files are parsed!`, this.logger));
             } else {
                 vscode.window.showErrorMessage(`Failed to load package: ${result.message}`);
