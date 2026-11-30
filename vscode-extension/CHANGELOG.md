@@ -1,5 +1,25 @@
 # Change Log
 
+## [1.9.0](https://github.com/aphp/fhir-mapbuilder/compare/v1.8.8...v1.9.0) (2026-11-30)
+
+
+### Features
+
+* accept Java 17 or later, with the server on Spring Boot 4.1 ([268c66c](https://github.com/aphp/fhir-mapbuilder/commit/268c66c4305f10023b959ea4eab548f92c9d32e9)), closes [#247](https://github.com/aphp/fhir-mapbuilder/issues/247)
+* **extension:** ValidationServer owns the validation server lifecycle ([449686b](https://github.com/aphp/fhir-mapbuilder/commit/449686b1fd7ac4f3f51ba07b8205cbb0388dc4a4)), closes [#280](https://github.com/aphp/fhir-mapbuilder/issues/280)
+* load IG package dependencies; validation findings may change ([c17c5e1](https://github.com/aphp/fhir-mapbuilder/commit/c17c5e1c29a1609ef8369180ed16e4740ce6a70a)), closes [#292](https://github.com/aphp/fhir-mapbuilder/issues/292)
+* type the validation server errors as problem+json ([11fa323](https://github.com/aphp/fhir-mapbuilder/commit/11fa32308bb7c8aad345c05b6b4315ed7f6d967f)), closes [#284](https://github.com/aphp/fhir-mapbuilder/issues/284) [#288](https://github.com/aphp/fhir-mapbuilder/issues/288)
+
+
+### Bug Fixes
+
+* answer an engine Error as a 422 transformation problem ([323c348](https://github.com/aphp/fhir-mapbuilder/commit/323c348d48a178e8ba4d1d0c57fc1ec1450a54ad)), closes [#296](https://github.com/aphp/fhir-mapbuilder/issues/296)
+* **deps:** bump tar in /vscode-extension in the prod-minor-patch group ([55ea1ee](https://github.com/aphp/fhir-mapbuilder/commit/55ea1eeb5364a2558b79bb316559705173808121))
+* **extension:** stop the per-file toasts when the server cannot start ([46c2a44](https://github.com/aphp/fhir-mapbuilder/commit/46c2a4445f349ee7576dd37f507efc0a587ca819)), closes [#283](https://github.com/aphp/fhir-mapbuilder/issues/283)
+* skip FHIR core and non-R4 packages among IG dependencies ([632c01d](https://github.com/aphp/fhir-mapbuilder/commit/632c01da3d3320af812491f1cb8781180b051d4c)), closes [#292](https://github.com/aphp/fhir-mapbuilder/issues/292)
+* **validation:** keep the FML parser message in parse and compile errors ([a4a3bbf](https://github.com/aphp/fhir-mapbuilder/commit/a4a3bbf533dbf94bb445de72f50c5fdb6e1bc580)), closes [#286](https://github.com/aphp/fhir-mapbuilder/issues/286)
+* write ruleDate as yyyy-MM-dd in output-qa.json ([5f0ec73](https://github.com/aphp/fhir-mapbuilder/commit/5f0ec73116aab70017a8c0254f434b33c847eed6)), closes [#297](https://github.com/aphp/fhir-mapbuilder/issues/297)
+
 ## [1.8.8](https://github.com/aphp/fhir-mapbuilder/compare/v1.8.7...v1.8.8) (2026-11-25)
 
 
