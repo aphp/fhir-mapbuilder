@@ -1,0 +1,11 @@
+{
+  "body" : {
+    "detail" : "Unexpected error. See the validation server logs.",
+    "instance" : "/api/matchbox/validate",
+    "status" : 500,
+    "title" : "Internal error",
+    "type" : "urn:fhir-mapbuilder:problem:internal"
+  },
+  "contentType" : "application/problem+json",
+  "status" : 500
+}

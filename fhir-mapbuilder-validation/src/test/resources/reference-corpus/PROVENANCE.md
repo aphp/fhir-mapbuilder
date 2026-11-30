@@ -75,5 +75,6 @@ Ces fichiers ne sont pas des copies. Ils sont dérivés des fichiers ci-dessus, 
 | `inputs/not-json.json` | — | Une entrée que le moteur ne sait pas lire (cas `broken-transformation`). |
 | `maps/CoreFHIR2OMOPPerson-broken-syntax.fml` | `StructureMap-CoreFHIR2OMOPPerson.fml`, sans le `->` de la règle `src.id` | Une erreur de syntaxe FML, `422 fml-syntax` avec sa position (cas `broken-syntax`). |
 | `maps/CoreFHIR2OMOPPerson-broken-validation.fml` | `StructureMap-CoreFHIR2OMOPPerson.fml`, avec la source `src.notAnElement` au lieu de `src.id` | Une map dont la validation produit un constat ERROR, rapporté dans `qa.json` avec un `200` (cas `broken-validation`). La transformation passe : la source inconnue ne trouve simplement rien. |
+| `maps/CoreFHIR2OMOPPerson-broken-target.fml` | `StructureMap-CoreFHIR2OMOPPerson.fml`, avec la cible `tgt.not_a_column` au lieu de `tgt.person_source_value` | Une map que le moteur refuse en transformant, par un `java.lang.Error` (« Cannot set property not_a_column on omop-person ») et non une `Exception` (cas `broken-engine-error`, #296). La validation rapporte aussi la cible inconnue dans `qa.json`. |
 
 Le cas `broken-data-absent` désigne `inputs/absent.json`, un fichier qui n'existe pas, pour obtenir le `500 file-unreadable`.

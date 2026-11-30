@@ -20,6 +20,7 @@
     { "id": "broken-syntax", "package": "dm", "map": "maps/CoreFHIR2OMOPPerson-broken-syntax.fml", "data": "inputs/Patient-cas1-pat-01.json" },
     { "id": "broken-validation", "package": "dm", "map": "maps/CoreFHIR2OMOPPerson-broken-validation.fml", "data": "inputs/Patient-cas1-pat-01.json" },
     { "id": "broken-transformation", "package": "dm", "map": "maps/StructureMap-CoreFHIR2OMOPPerson.fml", "data": "inputs/not-json.json" },
+    { "id": "broken-engine-error", "package": "dm", "map": "maps/CoreFHIR2OMOPPerson-broken-target.fml", "data": "inputs/Patient-cas1-pat-01.json", "knownBug": "https://github.com/aphp/fhir-mapbuilder/issues/296" },
     { "id": "broken-data-absent", "package": "dm", "map": "maps/StructureMap-CoreFHIR2OMOPPerson.fml", "data": "inputs/absent.json" }
   ]
 }
