@@ -26,7 +26,7 @@
         <!-- Vide par défaut : jacoco:prepare-agent y met son agent, et Surefire le
              reprend par @{argLine}. Sans cette valeur, @{argLine} resterait tel
              quel sur la ligne de commande si JaCoCo ne tournait pas. -->
-        <argLine></argLine>
+        <argLine/>
     </properties>
 
     <parent>
@@ -37,7 +37,7 @@
 
     <groupId>fr.aphp</groupId>
     <artifactId>fhir-mapbuilder-validation</artifactId>
-    <version>1.8.8</version>
+    <version>1.9.0</version>
 
     <dependencies>
         <!-- Spring Boot Web MVC Starter -->
