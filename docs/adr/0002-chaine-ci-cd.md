@@ -41,8 +41,9 @@ workflow since 2026-09-20, see Amendments):
 | `lint-java` | — | `mvn compile spotless:check spotbugs:check` (palantir-java-format + SpotBugs, effort Max / threshold Medium). |
 | `typecheck` | — | `tsc --noEmit`. |
 | `test-ts` | `id-token: write` | Extension tests under `xvfb`, `--coverage`, upload lcov to Codecov (flag `ts`) via OIDC. |
-| `test-java` | `id-token: write` | `mvn verify` (JaCoCo XML), upload to Codecov (flag `java`) via OIDC. |
-| `test-java-windows` | — | `mvn test` on `windows-latest`. No Codecov upload, no Spotless or SpotBugs (both run in `test-java`). Since 2026-11-25, see Amendments. |
+| `test-java-jdk` | `id-token: write` | `mvn verify` (JaCoCo XML) on JDK 17 and 25; the JDK 17 leg uploads to Codecov (flag `java`) via OIDC. Since 2026-11-30, see Amendments. |
+| `test-java` | — | Aggregate of the `test-java-jdk` matrix, under the check name the ruleset requires. Since 2026-11-30, see Amendments. |
+| `test-java-windows` | — | `mvn test` on `windows-latest`. No Codecov upload, no Spotless or SpotBugs (both run in `test-java-jdk`). Since 2026-11-25, see Amendments. |
 | `build` | — | `mvn package -DskipTests`, smoke-test the jar (`.github/scripts/smoke-jar.sh`: `GET /health` → 200, run from a directory whose name has a space and an accent), bundle the jar, `vsce package`, assert the jar is inside the `.vsix`. |
 | `audit-advisory` | `actions: read`, `security-events: write` | PR only, **non-blocking** reusable OSV-Scanner PR workflow; pushes SARIF to the Security tab. |
 
@@ -455,3 +456,22 @@ time. The CI now depends on that registry, as it depends on Maven Central.
   `missing` by `/resetAndLoadEngine` and the load goes on (ADR 0009). The corpus
   then fails on that difference, which shows the cause. Rerunning the job is
   enough once the registry answers; with a warm cache, the registry is not called.
+
+### 2026-11-30 — the Java jobs move to Java 17, and `test-java` runs on JDK 17 and 25
+
+[ADR 0006](0006-java-17-baseline.md) makes Java 17 the validation server's baseline
+(`maven.compiler.release` 17), with Spring Boot 4.1 (#247).
+
+- **Matrix.** The new `test-java-jdk` job runs `mvn verify` on JDK `17` (the
+  baseline) and `25` (the latest LTS), so a dependency that silently requires a
+  newer JDK fails the build. Only the JDK 17 leg uploads the `java` Codecov flag,
+  so coverage is not counted twice.
+- **`test-java` becomes an aggregate.** A matrix reports `test-java (JDK 17)` and
+  `test-java (JDK 25)`, never `test-java`, which the `main` ruleset requires. The
+  `test-java` job now only `needs` the matrix and passes when every leg passed, so
+  the ruleset does not change.
+- **Other jobs.** `lint-java`, `test-java-windows`, `build` in `ci.yml` and `build`
+  in `release.yml` set up Java 17.
+- **Automatic dependency submission.** The 2026-09-20 amendment feared that the
+  dynamic workflow would not run Java 21. Requiring 17 makes that risk smaller; the
+  fallback it describes stays valid, with Java 17.

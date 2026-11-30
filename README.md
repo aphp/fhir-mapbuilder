@@ -47,10 +47,10 @@ git clone https://github.com/aphp/fhir-mapbuilder.git
 cd fhir-mapbuilder
 ```
 
-### Java 21 Requirement
+### Java 17 or later
 
-This application requires Java Development Kit (JDK) version 21 to run.
-Please ensure that Java 21 is installed and correctly added to your system's PATH.
+This application requires a Java Development Kit (JDK), version 17 or later, to run.
+Please ensure that Java 17 or later is installed and correctly added to your system's PATH.
 
 ### Build & Package the Java Application
 

@@ -150,7 +150,7 @@ suite("MapBuilderWatcher", () => {
     });
 
     suite("parseAllFmlFiles when the validation server cannot start (#283)", () => {
-        const cause = "Invalid Java version. Expected >= 21, got 17";
+        const cause = "Invalid Java version. Expected >= 17, got 16";
 
         setup(() => {
             (server.ensureRunning as sinon.SinonStub).resolves({ ok: false, message: cause });

@@ -117,8 +117,8 @@ suite("ValidationServer", () => {
     let spawnSync: sinon.SinonStub;
 
     setup(() => {
-        // The Java path check stays on child_process.spawnSync (spec #280): make `java -version` answer 21 by default
-        spawnSync = sinon.stub(childProcess, "spawnSync").returns({ stderr: 'openjdk version "21.0.2"' } as never);
+        // The Java path check stays on child_process.spawnSync (spec #280): make `java -version` answer 17 (the minimum) by default
+        spawnSync = sinon.stub(childProcess, "spawnSync").returns({ stderr: 'openjdk version "17.0.9"' } as never);
         http = new FakeHttp();
         launcher = new FakeLauncher(http);
         logger = new FakeLogger();
@@ -204,14 +204,14 @@ suite("ValidationServer", () => {
                 assert.strictEqual(await failureOf(undefined), "Java could not be run (java): spawn java ENOENT");
             });
 
-            test("the java is older than 21", async () => {
-                spawnSync.returns({ stderr: 'openjdk version "17.0.9"' });
-                assert.strictEqual(await failureOf(undefined), "Invalid Java version. Expected >= 21, got 17");
+            test("the java is older than 17", async () => {
+                spawnSync.returns({ stderr: 'openjdk version "16.0.2"' });
+                assert.strictEqual(await failureOf(undefined), "Invalid Java version. Expected >= 17, got 16");
             });
 
             test("the java prints no version", async () => {
                 spawnSync.returns({ stderr: "no version here" });
-                assert.strictEqual(await failureOf(undefined), "Invalid Java version. Expected >= 21, got unknown");
+                assert.strictEqual(await failureOf(undefined), "Invalid Java version. Expected >= 17, got unknown");
             });
 
             test("the configured path does not exist", async () => {
@@ -629,7 +629,7 @@ suite("ValidationServer", () => {
         });
 
         test("does not call /validate when the server cannot be started", async () => {
-            spawnSync.returns({ stderr: 'openjdk version "17"' });
+            spawnSync.returns({ stderr: 'openjdk version "16"' });
 
             const result = await server().validateStructureMap("/ws/map.fml");
 

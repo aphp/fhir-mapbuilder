@@ -6,9 +6,9 @@ import ch.ahdis.matchbox.engine.MatchboxEngine;
 import fr.aphp.mapbuilder.config.MatchboxEngineConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.web.ServerProperties;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.web.server.autoconfigure.ServerProperties;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
  * Smoke test : le contexte Spring démarre sans instance Matchbox réelle.
@@ -20,10 +20,10 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 @SpringBootTest(properties = "mapbuilder.packages.cache=target/package-cache-test")
 class MatchBoxApplicationTests {
 
-    @MockBean
+    @MockitoBean
     private MatchboxEngineConfig matchboxEngineConfig;
 
-    @MockBean(name = "matchboxEngineR4")
+    @MockitoBean(name = "matchboxEngineR4")
     private MatchboxEngine matchboxEngine;
 
     @Autowired

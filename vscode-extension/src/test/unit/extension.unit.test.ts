@@ -199,7 +199,7 @@ suite("extension activation", () => {
                     fs.writeFileSync(path.join(workspace, name), 'map "x" = "x"');
                 }
                 setWorkspaceFolders([workspace]);
-                spawnSync.returns({ stderr: 'openjdk version "17.0.9"' });
+                spawnSync.returns({ stderr: 'openjdk version "16.0.2"' });
 
                 await activate(contextWithSecrets("t").context);
                 await settle();
@@ -220,7 +220,7 @@ suite("extension activation", () => {
         });
 
         test("registers the commands and shows the cause with a Show log button when Java is invalid", async () => {
-            spawnSync.returns({ stderr: 'openjdk version "17.0.9"' });
+            spawnSync.returns({ stderr: 'openjdk version "16.0.2"' });
             const registered: string[] = [];
             sinon.stub(commands, "registerCommand").callsFake((id: unknown) => {
                 registered.push(id as string);
@@ -240,7 +240,7 @@ suite("extension activation", () => {
             ]);
             assert.strictEqual(spawn.called, false);
             assert.strictEqual(showError.callCount, 1);
-            assert.match(showError.firstCall.args[0] as string, /Invalid Java version. Expected >= 21, got 17/);
+            assert.match(showError.firstCall.args[0] as string, /Invalid Java version. Expected >= 17, got 16/);
             assert.strictEqual(showError.firstCall.args[1], "Show log");
             assert.strictEqual(show.calledOnce, true);
         });

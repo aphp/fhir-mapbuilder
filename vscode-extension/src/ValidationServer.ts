@@ -79,7 +79,7 @@ export interface ValidationServerConfig {
     apiToken: string;
 }
 
-const MIN_JAVA_VERSION = 21;
+const MIN_JAVA_VERSION = 17;
 const READY_MAX_ATTEMPTS = 20;
 const READY_INTERVAL_MS = 20000;
 const PROBE_TIMEOUT_MS = 5000;
@@ -328,7 +328,7 @@ export class ValidationServer {
         return fail("the validation server did not start within the expected time.");
     }
 
-    // An empty setting means the `java` on the PATH; a configured path must exist, be executable and be a java >= 21
+    // An empty setting means the `java` on the PATH; a configured path must exist, be executable and be a java >= 17
     private resolveJavaCommand(): Result<string> {
         const javaPath = this.config.javaPath;
         if (!javaPath) {
