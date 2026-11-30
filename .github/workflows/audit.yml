@@ -1,6 +1,7 @@
 name: Audit dependencies
 
-# Veille de fond hebdomadaire, complémentaire de la barrière advisory sur PR
+# Veille de fond hebdomadaire (et à chaque changement de dépendance sur `main`),
+# complémentaire de la barrière advisory sur PR
 # (job `audit-advisory` de `ci.yml`). Rejoue OSV-Scanner contre `pom.xml` +
 # `package-lock.json` et publie le SARIF dans l'onglet Security. Mécanisme de
 # suppression par CVE : `osv-scanner.toml` (cf. CONTRIBUTING.md).
@@ -16,6 +17,14 @@ name: Audit dependencies
 on:
   schedule:
     - cron: "0 6 * * 1" # lundi 06:00 UTC
+  # Rescan dès qu'une dépendance change sur `main` : sans lui, une alerte déjà
+  # corrigée (montée de version mergée) restait ouverte jusqu'au lundi suivant.
+  push:
+    branches: [main]
+    paths:
+      - fhir-mapbuilder-validation/pom.xml
+      - vscode-extension/package-lock.json
+      - osv-scanner.toml
   workflow_dispatch:
 
 permissions: {}

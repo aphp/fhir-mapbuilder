@@ -72,7 +72,8 @@ same hooks locally (not mandatory).
 - **On every PR**: `dependency-review` (block newly introduced high/critical
   advisories and strong-copyleft licences) + `audit-advisory` (OSV, advisory
   only).
-- **Weekly**: `audit.yml` (cron Monday 06:00 UTC + `workflow_dispatch`)
+- **Weekly**: `audit.yml` (cron Monday 06:00 UTC + `workflow_dispatch`, and a
+  push to `main` that changes a manifest: see the 2026-11-30 amendment)
   replays OSV-Scanner over `pom.xml` + `package-lock.json` and uploads the SARIF:
   each vulnerability is a Code scanning alert (category `osv-scanner`) that closes
   by itself once the dependency is fixed. No issue is opened (see the 2026-09-20
@@ -475,3 +476,18 @@ time. The CI now depends on that registry, as it depends on Maven Central.
 - **Automatic dependency submission.** The 2026-09-20 amendment feared that the
   dynamic workflow would not run Java 21. Requiring 17 makes that risk smaller; the
   fallback it describes stays valid, with Java 17.
+
+### 2026-11-30 — `audit.yml` also runs when a dependency manifest changes on `main`
+
+A Code scanning alert only closes when a new SARIF no longer reports it. With the
+Monday cron as the only trigger, a fix merged on Tuesday left its alerts open for
+up to six days: the Spring Boot 4.2 bump (`0e26e5f`) fixed alerts #59, #60 and #62,
+which stayed open until a manual `workflow_dispatch`.
+
+- **Trigger.** `audit.yml` also runs on a `push` to `main` that changes
+  `fhir-mapbuilder-validation/pom.xml`, `vscode-extension/package-lock.json` or
+  `osv-scanner.toml`. A fix, or a new suppression, updates the alerts right away.
+- **The cron stays.** It catches advisories published against dependencies that
+  did not change.
+- **Cost.** One OSV run (under a minute) per dependency merge on `main`; the
+  `concurrency` group queues runs instead of cancelling them.
