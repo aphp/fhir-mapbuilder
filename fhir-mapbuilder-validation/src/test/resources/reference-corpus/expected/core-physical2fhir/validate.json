@@ -1,7 +1,6 @@
 {
   "body" : {
     "detail" : "Cannot invoke \"org.hl7.fhir.r5.model.StructureDefinition.getKind()\" because \"sd\" is null",
-    "instance" : "/api/matchbox/validate",
     "status" : 422,
     "title" : "Transformation error",
     "type" : "urn:fhir-mapbuilder:problem:transformation"
