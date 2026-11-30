@@ -10,7 +10,7 @@
   "matched" : false,
   "message" : "Transform truncate not checked yet",
   "messageId" : "SM_TARGET_TRANSFORM_NOT_CHECKED",
-  "ruleDate" : "Mar 1, 2023, 12:00:00 AM",
+  "ruleDate" : "2023-03-01",
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",

@@ -47,8 +47,12 @@ public class FileUtils {
     }
 
     public static String serializeListObject(final List<?> list) {
-        // Use Gson to serialize the list
-        final Gson gson = new GsonBuilder().disableHtmlEscaping().create();
+        // Use Gson to serialize the list. Dates (ValidationMessage.ruleDate) get a fixed pattern: Gson's default is the
+        // JDK's locale-dependent format, which differs between JDK 17 and 20+ (#297)
+        final Gson gson = new GsonBuilder()
+                .disableHtmlEscaping()
+                .setDateFormat("yyyy-MM-dd")
+                .create();
         return gson.toJson(list);
     }
 }
