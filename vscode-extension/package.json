@@ -169,13 +169,13 @@
   },
   "devDependencies": {
     "@types/mocha": "^10.0.7",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/semver": "^7.8.0",
     "@types/sinon": "^22.0.2",
     "@types/vscode": "1.91.0",
     "@types/yaml": "^1.9.7",
-    "@typescript-eslint/eslint-plugin": "^8.73.0",
-    "@typescript-eslint/parser": "^8.73.0",
+    "@typescript-eslint/eslint-plugin": "^8.74.0",
+    "@typescript-eslint/parser": "^8.74.0",
     "@vscode/test-cli": "^0.0.15",
     "@vscode/test-electron": "^3.1.0",
     "@vscode/vsce": "^4.1.1",
@@ -188,7 +188,7 @@
     "rimraf": "^6.1.4",
     "sinon": "^22.1.0",
     "typescript": "^5.4.5",
-    "typescript-eslint": "^8.73.0"
+    "typescript-eslint": "^8.74.0"
   },
   "//overrides": "Correctifs de sécurité forcés sur des dépendances transitives (toutes sous devDependencies, aucune bundlée par esbuild). OSV-Scanner / issue #167. Retirer une entrée dès que le parent direct tire au moins cette version. diff est imbriqué sous mocha@11.8.0 (et non `diff@7.0.0`) : npm 10.9.2 (packageManager, utilisé par Dependabot) ignore la forme `pkg@version` sur ce nœud imbriqué et casse npm ci (#255).",
   "overrides": {
