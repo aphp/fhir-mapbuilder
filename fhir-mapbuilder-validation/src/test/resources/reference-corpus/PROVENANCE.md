@@ -12,6 +12,8 @@ Les sorties attendues (`expected/`) sont capturées sur l'état de `main` du 202
 - **plateforme :** Spring Boot 3.5.16, Java 21 ;
 - **chargement des paquets :** la résolution des dépendances de #292, avec le correctif #294.
 
+**Régénération du 2026-11-30** (#297), même plateforme : seule `ruleDate` change dans les `output-qa.json`, du format de date par défaut du JDK (`Mar 1, 2023, 12:00:00 AM`, `Jun 27, 2023, 12:00:00 AM`) à `yyyy-MM-dd` (`2023-03-01`, `2023-06-27`), sans changement de jour. Le serveur sérialise désormais ce champ avec un format fixe, pour que le corpus donne le même résultat sous JDK 17 et sous JDK 21+.
+
 ## Paquets des IG (`packages/`)
 
 Ces paquets sont publiés par GitHub Pages via GitHub Actions. Ils n'ont pas de branche `gh-pages` à figer : on fige donc le fichier téléchargé lui-même.

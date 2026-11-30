@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import org.hl7.fhir.utilities.validation.ValidationMessage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -68,5 +69,16 @@ class FileUtilsTest {
         String json = FileUtils.serializeListObject(List.of("a<b>", "c&d"));
 
         assertThat(json).isEqualTo("[\"a<b>\",\"c&d\"]");
+    }
+
+    // The JDK's default date format changes with its locale data (JDK 20+ puts U+202F before AM): the reference
+    // corpus must not depend on the JDK (#297)
+    @Test
+    void serializeListObject_writesRuleDateAsAnIsoDate() {
+        ValidationMessage message = new ValidationMessage().setRuleDate("2023-03-01");
+
+        String json = FileUtils.serializeListObject(List.of(message));
+
+        assertThat(json).contains("\"ruleDate\":\"2023-03-01\"");
     }
 }

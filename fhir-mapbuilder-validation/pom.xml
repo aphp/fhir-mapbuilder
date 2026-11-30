@@ -25,6 +25,10 @@
         <spotless.plugin.version>3.11.0</spotless.plugin.version>
         <spotbugs.plugin.version>4.10.5.0</spotbugs.plugin.version>
         <jacoco.plugin.version>0.8.16</jacoco.plugin.version>
+        <!-- Vide par défaut : jacoco:prepare-agent y met son agent, et Surefire le
+             reprend par @{argLine}. Sans cette valeur, @{argLine} resterait tel
+             quel sur la ligne de commande si JaCoCo ne tournait pas. -->
+        <argLine></argLine>
     </properties>
 
     <parent>
@@ -86,6 +90,19 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
                     <mainClass>fr.aphp.mapbuilder.MatchBoxApplication</mainClass>
+                </configuration>
+            </plugin>
+
+            <!-- Les tests tournent en UTF-8, comme le jar lancé par l'extension
+                 (launchArgs de vscode-extension/src/ValidationServer.ts) : les
+                 deux doivent rester alignés. Avant le JDK 18, le charset par
+                 défaut vaut Cp1252 sous Windows, et matchbox-engine décode le
+                 résultat de transform avec ce charset (#297). -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>@{argLine} -Dfile.encoding=UTF-8</argLine>
                 </configuration>
             </plugin>
 

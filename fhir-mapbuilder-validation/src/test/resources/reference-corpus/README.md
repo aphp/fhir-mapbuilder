@@ -44,6 +44,8 @@ Le test réécrit alors `expected/` au lieu de comparer. **Le diff de `expected/
 
 Pour un seul cas, ajouter `-Dreference-corpus.case=<id>`, en comparaison comme en régénération.
 
+Les sorties ne dépendent pas du JDK (17 ou plus) ni de son charset par défaut : Surefire lance les tests en UTF-8, comme l'extension lance le jar (#297). Un écart qui n'apparaît que sur un JDK ou un OS est donc un vrai écart.
+
 Ajouter un cas : ajouter la map et les données (avec leur ligne dans `PROVENANCE.md`), une entrée dans `cases.json`, puis régénérer.
 
 ## Fins de ligne
