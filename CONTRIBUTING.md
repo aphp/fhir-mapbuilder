@@ -24,7 +24,7 @@ cd vscode-extension
 npm ci
 xvfb-run -a npm test        # on Linux; on macOS/Windows just: npm test
 
-# Validation service (Java 21)
+# Validation service (Java 17 or later)
 cd ../fhir-mapbuilder-validation
 mvn -B verify
 ```

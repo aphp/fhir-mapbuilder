@@ -13,11 +13,11 @@ This extension assists users by offering the following features:
 - FML templates
 - StructureMap validation on test data
 
-### Java 21 Requirement
-This application requires Java Development Kit (JDK) version 21 to run.
-Please ensure that Java 21 is installed and correctly added to your system's PATH.
+### Java 17 or later
+This application requires a Java Development Kit (JDK), version 17 or later, to run.
+Please ensure that Java 17 or later is installed and correctly added to your system's PATH.
 #### Installation Tips:
-You can download Java 21 from the official Oracle JDK website or use OpenJDK 21.
+You can download Java 17 or later from the official Oracle JDK website or use OpenJDK 17 or later.
 
 After installation, run java -version in your terminal to verify that the correct version is active.
 

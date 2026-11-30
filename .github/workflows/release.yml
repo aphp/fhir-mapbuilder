@@ -162,11 +162,11 @@ jobs:
           cache: npm
           cache-dependency-path: vscode-extension/package-lock.json
 
-      - name: Set up JDK 21
+      - name: Set up JDK 17
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '17'
 
       - name: Cache the Maven repository
         # Pas `cache: maven` de setup-java : sa clé n'a pas de restore-keys, et
