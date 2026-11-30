@@ -54,4 +54,4 @@ Ajouter un cas : ajouter la map et les données (avec leur ligne dans `PROVENANC
 
 ## Durée
 
-Environ 15 secondes par cas, soit un peu plus de quatre minutes pour les 17 : chaque cas recharge le moteur et les dépendances de son IG.
+Environ 15 secondes par cas, soit environ quatre minutes et demie pour les 18 : chaque cas recharge le moteur et les dépendances de son IG.
