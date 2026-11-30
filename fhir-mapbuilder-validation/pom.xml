@@ -12,7 +12,7 @@
         <commons.io.version>2.22.0</commons.io.version>
         <health.matchbox.version>4.1.21</health.matchbox.version>
 
-        <!-- Correctifs de sécurité : le BOM de Spring Boot 4.1 couvre toutes les
+        <!-- Correctifs de sécurité : le BOM de Spring Boot 4 couvre toutes les
              versions corrigées qu'on forçait sur 3.5.16 (Tomcat, Jackson 2,
              Log4j, commons-lang3, OpenTelemetry ; OSV-Scanner / issue #167).
              Plus aucune surcharge. Si une CVE en réimpose une, surcharger la
