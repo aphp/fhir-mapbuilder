@@ -1,11 +1,11 @@
 {
   "body" : {
-    "detail" : "Unexpected error. See the validation server logs.",
+    "detail" : "Cannot set property not_a_column on omop-person",
     "instance" : "/api/matchbox/validate",
-    "status" : 500,
-    "title" : "Internal error",
-    "type" : "urn:fhir-mapbuilder:problem:internal"
+    "status" : 422,
+    "title" : "Transformation error",
+    "type" : "urn:fhir-mapbuilder:problem:transformation"
   },
   "contentType" : "application/problem+json",
-  "status" : 500
+  "status" : 422
 }

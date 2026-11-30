@@ -156,7 +156,12 @@ public class MatchBoxService {
         final String result;
         try {
             result = engine.transform(stringData, true, structureMap.getUrl(), true);
-        } catch (Exception exception) {
+        } catch (VirtualMachineError | LinkageError | AssertionError serverFailure) {
+            // An exhausted JVM, a broken classpath or a failed assertion is the server's failure, not the map's: it
+            // stays "internal" (ADR 0008)
+            throw serverFailure;
+        } catch (Exception | Error exception) {
+            // The engine refuses some maps with a bare java.lang.Error ("Cannot set property X on Y", #296)
             throw transformationError(exception);
         }
         FileUtils.writeFile(this.resultPath, result, false);
@@ -166,7 +171,7 @@ public class MatchBoxService {
     }
 
     // The engine's failure stays the error the user sees; failing to record it in the result file must not hide it
-    private TransformationError transformationError(Exception exception) {
+    private TransformationError transformationError(Throwable exception) {
         TransformationError error = new TransformationError(
                 Objects.requireNonNullElse(
                         exception.getMessage(), "The engine could not transform the data with the map."),
