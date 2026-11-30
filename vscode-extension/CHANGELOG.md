@@ -1,5 +1,12 @@
 # Change Log
 
+## [1.9.1](https://github.com/aphp/fhir-mapbuilder/compare/v1.9.0...v1.9.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **deps:** bump org.springframework.boot:spring-boot-starter-parent ([0e26e5f](https://github.com/aphp/fhir-mapbuilder/commit/0e26e5f0d4b61aaa3304d6ac13a1b574ffd43e7a))
+
 ## [1.9.0](https://github.com/aphp/fhir-mapbuilder/compare/v1.8.8...v1.9.0) (2026-11-30)
 
 
