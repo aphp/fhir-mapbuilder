@@ -14,6 +14,8 @@ Les sorties attendues (`expected/`) sont capturées sur l'état de `main` du 202
 
 **Régénération du 2026-11-30** (#297), même plateforme : seule `ruleDate` change dans les `output-qa.json`, du format de date par défaut du JDK (`Mar 1, 2023, 12:00:00 AM`, `Jun 27, 2023, 12:00:00 AM`) à `yyyy-MM-dd` (`2023-03-01`, `2023-06-27`), sans changement de jour. Le serveur sérialise désormais ce champ avec un format fixe, pour que le corpus donne le même résultat sous JDK 17 et sous JDK 21+.
 
+**Régénération du 2026-11-30** (#304, Spring Boot 4.1.3 → 4.2.0, Spring Framework 7.1.0) : les réponses `problem+json` n'ont plus de champ `instance` (le chemin de la requête). C'est le seul écart, dans 10 fichiers `parse.json` et `validate.json`. Personne ne lit ce champ, ni l'extension ni l'ADR 0008 : l'écart est accepté.
+
 ## Paquets des IG (`packages/`)
 
 Ces paquets sont publiés par GitHub Pages via GitHub Actions. Ils n'ont pas de branche `gh-pages` à figer : on fige donc le fichier téléchargé lui-même.

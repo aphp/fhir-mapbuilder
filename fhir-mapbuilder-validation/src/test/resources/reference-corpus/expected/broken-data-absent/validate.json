@@ -1,7 +1,6 @@
 {
   "body" : {
     "detail" : "The data file could not be read. See the validation server logs.",
-    "instance" : "/api/matchbox/validate",
     "status" : 500,
     "title" : "Input file unreadable",
     "type" : "urn:fhir-mapbuilder:problem:file-unreadable"

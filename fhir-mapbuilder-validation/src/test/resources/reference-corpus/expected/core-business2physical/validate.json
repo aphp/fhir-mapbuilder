@@ -1,7 +1,6 @@
 {
   "body" : {
     "detail" : "Unable to find StructureDefinition for canonical URL 'https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreDataSet' and version 'null' in the context",
-    "instance" : "/api/matchbox/validate",
     "status" : 422,
     "title" : "Transformation error",
     "type" : "urn:fhir-mapbuilder:problem:transformation"

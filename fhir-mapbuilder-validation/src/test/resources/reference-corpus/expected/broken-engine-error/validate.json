@@ -1,7 +1,6 @@
 {
   "body" : {
     "detail" : "Cannot set property not_a_column on omop-person",
-    "instance" : "/api/matchbox/validate",
     "status" : 422,
     "title" : "Transformation error",
     "type" : "urn:fhir-mapbuilder:problem:transformation"

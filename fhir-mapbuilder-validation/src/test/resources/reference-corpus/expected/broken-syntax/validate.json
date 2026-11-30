@@ -2,7 +2,6 @@
   "body" : {
     "column" : 21,
     "detail" : "Found \"tgt\" expecting \";\"",
-    "instance" : "/api/matchbox/validate",
     "line" : 11,
     "status" : 422,
     "title" : "FML syntax error",
