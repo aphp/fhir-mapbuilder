@@ -1,5 +1,14 @@
 # Change Log
 
+## [1.9.2](https://github.com/aphp/fhir-mapbuilder/compare/v1.9.1...v1.9.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **deps:** bump tar from 7.5.24 to 8.0.2 in /vscode-extension ([33356b1](https://github.com/aphp/fhir-mapbuilder/commit/33356b1fcab86f362cad38c752870935da6c166e))
+* **deps:** raise the minimatch and glob overrides past new CVEs ([5ac41ab](https://github.com/aphp/fhir-mapbuilder/commit/5ac41ab156ee1c98c357aa6bf352f1e3a7e0f6cc))
+* extract FHIR packages with the tar 8 API ([8daa976](https://github.com/aphp/fhir-mapbuilder/commit/8daa976959080b1eea4a83b244ac24e53153f913))
+
 ## [1.9.1](https://github.com/aphp/fhir-mapbuilder/compare/v1.9.0...v1.9.1) (2026-11-30)
 
 
