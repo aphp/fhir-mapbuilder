@@ -5,7 +5,10 @@
 import * as assert from "assert";
 import * as sinon from "sinon";
 import fs from "fs";
+import os from "os";
+import path from "path";
 import axios from "axios";
+import * as tar from "tar";
 import type { OutputChannel } from "vscode";
 import type { FhirDefinition } from "../../FhirDefinition";
 import {
@@ -246,43 +249,43 @@ suite("utils", () => {
         });
     });
 
+    // Real archives on a real file system: a stubbed stream chain would not see
+    // a break in the `tar` API.
     suite("extractTGZ", () => {
-        function stubStreamChain() {
-            // `chain.pipe` ignores its argument, so the real `zlib.createGunzip()`
-            // / `tar.extract()` results are simply dropped — no need to stub those
-            // (and `zlib` is non-configurable anyway).
-            const handlers: Record<string, (arg?: unknown) => void> = {};
-            const chain = {
-                pipe: () => chain,
-                on: (event: string, cb: (arg?: unknown) => void) => {
-                    handlers[event] = cb;
-                    return chain;
-                },
-            };
-            sinon.stub(fs, "createReadStream").returns(chain as unknown as fs.ReadStream);
-            return handlers;
-        }
+        let tmp: string;
 
-        test("unlinks the archive and resolves on finish", async () => {
-            sinon.stub(fs, "mkdirSync");
-            const unlink = sinon.stub(fs, "unlinkSync");
-            const handlers = stubStreamChain();
-
-            const done = extractTGZ(logger, "/tmp/p.tgz", "/out");
-            handlers.finish();
-            await done;
-
-            assert.strictEqual(unlink.calledOnceWithExactly("/tmp/p.tgz"), true);
+        setup(() => {
+            tmp = fs.mkdtempSync(path.join(os.tmpdir(), "extract-tgz-"));
         });
 
-        test("rejects on stream error", async () => {
-            sinon.stub(fs, "mkdirSync");
-            const handlers = stubStreamChain();
+        teardown(() => {
+            fs.rmSync(tmp, { recursive: true, force: true });
+        });
 
-            const done = extractTGZ(logger, "/tmp/p.tgz", "/out");
-            handlers.error(new Error("corrupt"));
+        test("extracts a gzipped FHIR package and deletes the archive", async () => {
+            const src = path.join(tmp, "src");
+            fs.mkdirSync(path.join(src, "package"), { recursive: true });
+            fs.writeFileSync(path.join(src, "package", "package.json"), '{"name":"pkg"}');
+            const archive = path.join(tmp, "pkg-1.0.0.tgz");
+            await tar.create({ file: archive, cwd: src, gzip: true }, ["package"]);
+            const out = path.join(tmp, "out");
 
-            await assert.rejects(done, /corrupt/);
+            await extractTGZ(logger, archive, out);
+
+            assert.strictEqual(fs.readFileSync(path.join(out, "package", "package.json"), "utf-8"), '{"name":"pkg"}');
+            assert.strictEqual(fs.existsSync(archive), false);
+        });
+
+        test("rejects, logs and keeps the archive when it is not a tar file", async () => {
+            const archive = path.join(tmp, "corrupt.tgz");
+            fs.writeFileSync(archive, "not a tar archive");
+
+            await assert.rejects(extractTGZ(logger, archive, path.join(tmp, "out")));
+
+            assert.strictEqual(fs.existsSync(archive), true);
+            assert.ok(
+                (logger.appendLine as sinon.SinonSpy).getCalls().some((c) => /Error during extraction/.test(c.args[0])),
+            );
         });
     });
 });

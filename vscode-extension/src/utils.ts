@@ -3,7 +3,6 @@ import fs from "fs";
 import path from "path";
 import os from "os";
 import axios from "axios";
-import * as zlib from "zlib";
 import * as tar from "tar";
 import { FhirDefinition } from "./FhirDefinition";
 import { ElementInfo } from "./Models";
@@ -52,32 +51,19 @@ export function downloadFHIRPackage(
 
 export async function extractTGZ(logger: OutputChannel, filePath: string, outputDir: string): Promise<void> {
     logger.appendLine(`${new Date().toLocaleString("fr-FR")} : Start extractTGZ for ${filePath}`);
-    return new Promise((resolve, reject) => {
-        // Ensure the output directory exists
-        fs.mkdirSync(outputDir, { recursive: true });
-
-        // Create a read stream for the .tgz file
-        const fileStream = fs.createReadStream(filePath);
-
-        // Pipe the stream through zlib to decompress and tar to extract
-        fileStream
-            .pipe(zlib.createGunzip())
-            .pipe(tar.extract({ cwd: outputDir }))
-            .on("finish", () => {
-                console.log("Extraction complete");
-                logger.appendLine(`${new Date().toLocaleString("fr-FR")} : Extraction complete`);
-                fs.unlinkSync(filePath);
-                logger.appendLine(`${new Date().toLocaleString("fr-FR")} : End extractTGZ for ${filePath}`);
-                resolve();
-            })
-            .on("error", (error: Error) => {
-                console.error("Error during extraction:", error);
-                logger.appendLine(
-                    `${new Date().toLocaleString("fr-FR")} : Error during extraction of ${filePath} : ${error}`,
-                );
-                reject(error);
-            });
-    });
+    fs.mkdirSync(outputDir, { recursive: true });
+    try {
+        // tar 8 reads the file itself and detects the gzip compression.
+        await tar.extract({ file: filePath, cwd: outputDir });
+    } catch (error) {
+        console.error("Error during extraction:", error);
+        logger.appendLine(`${new Date().toLocaleString("fr-FR")} : Error during extraction of ${filePath} : ${error}`);
+        throw error;
+    }
+    console.log("Extraction complete");
+    logger.appendLine(`${new Date().toLocaleString("fr-FR")} : Extraction complete`);
+    fs.unlinkSync(filePath);
+    logger.appendLine(`${new Date().toLocaleString("fr-FR")} : End extractTGZ for ${filePath}`);
 }
 
 export function collectFilesWithExtension(filepath: string, files: string[], extension: string): void {
