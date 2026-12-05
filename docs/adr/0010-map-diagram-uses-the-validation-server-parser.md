@@ -1,0 +1,72 @@
+# 10. The map diagram is built from the validation server's parser
+
+Date: 2026-12-05
+
+## Status
+
+Accepted.
+
+Comes from the grilling session on a graphical FML viewer, inspired by TermX's
+FML editor (https://github.com/termx-health/termx-fml).
+
+## Context
+
+We want a **map diagram**: a read-only graphical view of a StructureMap, beside
+its FML file, made of a **group overview** and one **group diagram** per group
+(see `CONTEXT.md`). Something has to turn FML text into the structure the
+diagram draws.
+
+- The extension has no FML parser. Its completion and syntax highlighting do
+  not build a syntax tree.
+- The validation server already parses FML with Matchbox's
+  `StructureMapUtilities`, through `/api/matchbox/parse`, but answers only
+  "structureMap is parsed!".
+- That parser keeps no source positions: groups and rules carry no line or
+  column, only the lexer's error carries one.
+- termx-fml is an MIT Angular 21 application, built on Drawflow, that edits
+  StructureMap JSON (never FML text) and stores its own layout in an
+  `fml-export` extension. It can be embedded in an iframe and talked to with
+  `postMessage`. It is not published as a package.
+
+## Decision
+
+- **One parser, the engine's.** `/api/matchbox/parse` returns the parsed
+  StructureMap as JSON. The extension builds the map diagram from that JSON
+  only. There is no FML parser in TypeScript.
+- **Refresh on save.** The diagram follows the active FML file and is rebuilt
+  when the file is saved, since the server reads the file from disk. Opening the
+  diagram starts the validation server if it is not running.
+- **Errors replace the diagram.** When the map does not parse, the view shows
+  the parser's error and its position, not a stale diagram.
+- **Back to the source by name.** Without positions, a node leads to the text by
+  searching for its group's name, or its rule's explicit name. A rule without a
+  name leads to its group.
+- **Our own renderer.** A light webview: layout with elkjs, drawn in SVG,
+  coloured with VS Code's theme variables. termx-fml is a source of ideas for
+  the node model, not a dependency.
+
+## Considered options
+
+- **An FML parser in TypeScript.** It would give a live, offline diagram, even
+  of a map that does not compile, and source positions for every node.
+  Rejected: a second parser can disagree with the engine, and the diagram would
+  then show a map the engine does not run. That is the kind of difference the
+  extension exists to avoid.
+- **Both parsers**, TypeScript for the live view and the server to check.
+  Rejected: all the cost of the TypeScript parser, and two answers to reconcile.
+- **Embed termx-fml in the webview.** Rejected: it brings Angular, ng-zorro and
+  Drawflow for a view we want read-only, its editing does not write FML, and its
+  layout state (`fml-export`) would be one more thing to keep beside the file.
+- **Keep source positions by patching Matchbox.** Rejected: a fork to maintain
+  for navigation that name search mostly gives.
+
+## Consequences
+
+- The diagram needs the validation server, and a map that parses. A map being
+  typed is not drawn until it is saved and parses.
+- Navigation to an unnamed rule is only as precise as its group.
+- The diagram model depends on the StructureMap shape that Matchbox produces.
+  At the Matchbox 5 migration (#248), check that `/parse` still returns the same
+  structure.
+- Turning StructureMap JSON into the diagram model is a pure function, tested
+  without VS Code or the server.
