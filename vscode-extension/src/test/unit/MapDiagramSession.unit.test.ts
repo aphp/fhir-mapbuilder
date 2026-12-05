@@ -108,8 +108,9 @@ class FakeEditors implements FmlEditors {
 
 /** Records what the session shows; the test plays the webview's clicks. */
 class RecordingView implements View {
-    readonly shown: ({ scene: string; place: ScenePlace } | { error: DiagramError; file: string } | { parsing: string })[] =
-        [];
+    readonly shown: (
+        { scene: string; place: ScenePlace } | { error: DiagramError; file: string } | { parsing: string }
+    )[] = [];
     reveal!: (reference: SourceReference) => void;
     revealPosition!: (line: number, column: number) => void;
     openGroup!: (name: string | undefined) => void;
