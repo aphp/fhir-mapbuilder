@@ -39,10 +39,7 @@ public class MatchBoxController {
         log.info("Get Validate Request, source:{}, data:{}, output:{}", source, data, output);
 
         matchBoxService.setPaths(output);
-        StructureMap structureMap = matchBoxService.compile(source);
-        if (structureMap == null) {
-            throw new IllegalStateException("StructureMap is null!");
-        }
+        StructureMap structureMap = notNull(matchBoxService.compile(source));
         matchBoxService.validate(structureMap);
         matchBoxService.transform(structureMap, data, output);
         return ResponseEntity.ok("Validation and transformation are OK");
@@ -58,10 +55,7 @@ public class MatchBoxController {
 
         log.info("Get Parsing Request, source:{}", source);
 
-        StructureMap structureMap = matchBoxService.parse(source);
-        if (structureMap == null) {
-            throw new IllegalStateException("StructureMap is null!");
-        }
+        StructureMap structureMap = notNull(matchBoxService.parse(source));
         return ResponseEntity.ok().contentType(FHIR_JSON).body(new JsonParser().composeString(structureMap));
     }
 
@@ -70,5 +64,13 @@ public class MatchBoxController {
     public PackageLoad resetAndLoadEngine(@RequestParam String path) throws PackageUnloadableError {
         log.info("Get Reset And Load Engine Request, path:{}", path);
         return matchBoxService.resetAndLoadEngine(path);
+    }
+
+    // A null StructureMap is an engine fault, answered as an internal error: never a success
+    private static StructureMap notNull(StructureMap structureMap) {
+        if (structureMap == null) {
+            throw new IllegalStateException("StructureMap is null!");
+        }
+        return structureMap;
     }
 }
