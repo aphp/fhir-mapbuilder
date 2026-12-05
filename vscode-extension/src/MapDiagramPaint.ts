@@ -41,6 +41,15 @@ function escape(text: string): string {
     return text.replace(/[&<>"']/g, (char) => ENTITIES[char]);
 }
 
+/**
+ * A coordinate or size of the scene. The webview gets the scene in a message, where nothing holds it to its type: a
+ * value that is not a finite number is painted as 0, never as text.
+ */
+function num(value: number): number {
+    const number = Number(value);
+    return Number.isFinite(number) ? number : 0;
+}
+
 function style(theme: ThemeValue): string {
     const value = (key: keyof typeof THEME) => theme(THEME[key][0], THEME[key][1]);
     const kinds = BOX_KINDS.map((kind) => `.${kind} rect{stroke:${value(kind)}}`).join("");
@@ -85,19 +94,24 @@ function actions(box: Box): string {
 }
 
 function paintBox(box: Box, joined: Set<string>): string {
-    const classes = ["box", box.kind, ...(box.greyed ? ["greyed"] : []), ...(actions(box) ? ["clickable"] : [])];
-    const textX = box.x + TEXT.padding;
-    const lineY = (line: number) => box.y + TEXT.padding / 2 + (line + 0.5) * TEXT.lineHeight;
+    const classes = [
+        "box",
+        escape(box.kind),
+        ...(box.greyed ? ["greyed"] : []),
+        ...(actions(box) ? ["clickable"] : []),
+    ];
+    const textX = num(box.x) + TEXT.padding;
+    const lineY = (line: number) => num(box.y) + TEXT.padding / 2 + (line + 0.5) * TEXT.lineHeight;
     const texts = [box.label, ...box.lines].map(
         (text, line) =>
             `<text${line === 0 ? ` class="label"` : ""} x="${textX}" y="${lineY(line)}">${escape(text)}</text>`,
     );
     const ports = box.ports
         .filter((port) => joined.has(port.id))
-        .map((port) => `<circle class="port" cx="${port.x}" cy="${port.y}" r="2.5"/>`);
+        .map((port) => `<circle class="port" cx="${num(port.x)}" cy="${num(port.y)}" r="2.5"/>`);
     return (
         `<g class="${classes.join(" ")}"${actions(box)}>` +
-        `<rect x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" rx="3"/>` +
+        `<rect x="${num(box.x)}" y="${num(box.y)}" width="${num(box.width)}" height="${num(box.height)}" rx="3"/>` +
         texts.join("") +
         ports.join("") +
         `</g>`
@@ -107,15 +121,16 @@ function paintBox(box: Box, joined: Set<string>): string {
 /** The SVG of a scene, self-contained: its style uses the theme values given. */
 export function paintScene(scene: Scene, theme: ThemeValue): string {
     // A dot only where an edge leaves or arrives
+    const [width, height] = [num(scene.width), num(scene.height)];
     const joined = new Set(scene.edges.flatMap((edge) => [edge.from, edge.to]));
     const edges = scene.edges.map((edge) => {
-        const points = edge.points.map(({ x, y }) => `${x},${y}`).join(" ");
+        const points = edge.points.map(({ x, y }) => `${num(x)},${num(y)}`).join(" ");
         const arrow = edge.style === "greyed" ? "arrow-greyed" : "arrow";
-        return `<polyline class="edge ${edge.style}" points="${points}" marker-end="url(#${arrow})"/>`;
+        return `<polyline class="edge ${escape(edge.style)}" points="${points}" marker-end="url(#${arrow})"/>`;
     });
     return (
-        `<svg xmlns="http://www.w3.org/2000/svg" width="${scene.width}" height="${scene.height}" ` +
-        `viewBox="0 0 ${scene.width} ${scene.height}">` +
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" ` +
+        `viewBox="0 0 ${width} ${height}">` +
         `<style>${style(theme)}</style>` +
         `<defs>${marker("arrow")}${marker("arrow-greyed")}</defs>` +
         `<g class="edges">${edges.join("")}</g>` +
