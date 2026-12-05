@@ -152,8 +152,9 @@ Open it on an `.fml` file with the "Open Map Diagram to the Side" button of the 
 same name, or `Ctrl+K V` (`Cmd+K V` on macOS).
 
 - It starts on the **group overview**: one box per group of the map, and an arrow from each group to the groups it
-  calls. A dashed arrow is a call the engine resolves by the types of the source and target. A greyed group is defined
-  in an imported map.
+  calls. A dashed arrow is a call the engine resolves by the types of the source and target, drawn only when the rule
+  declares its source's type (`src.a : T as a -> …`) and only to the groups of the map itself. A greyed group is
+  defined in an imported map.
 - Click a group to open its **group diagram**: the group's inputs and the variables its rules introduce, each rule
   between the paths it reads and the paths it writes, and the groups it calls. "Overview" goes back.
 - Click a group or a rule to select it in the FML text; click a called group to open its diagram.
