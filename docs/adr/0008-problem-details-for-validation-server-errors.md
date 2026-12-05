@@ -41,6 +41,8 @@ Spring's `ProblemDetail`), with `type` = `urn:fhir-mapbuilder:problem:<name>`:
 | `package-unloadable` | 500 | `/resetAndLoadEngine` only: the IG package itself cannot be read or loaded (ADR 0009); a missing dependency is not an error | a generic text |
 
 - Responses on success do not change (`200`, `text/plain`).
+  _Amended 2026-12-05:_ `/parse` now answers the parsed StructureMap as
+  `200 application/fhir+json` (ADR 0010, #312). Its errors do not change.
 - Spring's own errors, such as a missing parameter or a type mismatch, keep
   their status and headers: the advice extends `ResponseEntityExceptionHandler`,
   and Spring picks the most specific handler before the catch-all.
