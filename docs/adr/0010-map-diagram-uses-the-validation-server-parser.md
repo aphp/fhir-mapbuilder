@@ -21,6 +21,8 @@ diagram draws.
 - The validation server already parses FML with Matchbox's
   `StructureMapUtilities`, through `/api/matchbox/parse`, but answers only
   "structureMap is parsed!".
+  _Amended 2026-12-05:_ no longer true: per the decision below, `/parse`
+  answers the StructureMap as `application/fhir+json` (#312).
 - That parser keeps no source positions: groups and rules carry no line or
   column, only the lexer's error carries one.
 - termx-fml is an MIT Angular 21 application, built on Drawflow, that edits
