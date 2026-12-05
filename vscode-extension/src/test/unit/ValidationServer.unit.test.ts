@@ -402,14 +402,32 @@ suite("ValidationServer", () => {
     });
 
     suite("parseStructureMap", () => {
+        const STRUCTURE_MAP = {
+            resourceType: "StructureMap",
+            url: "http://example.org/StructureMap/a",
+            group: [{ name: "Patient", rule: [{ name: "copyName" }] }],
+        };
+
         test("starts the server first, then calls /parse with the file", async () => {
+            http.routes["/api/matchbox/parse"] = () => ({ status: 200, data: STRUCTURE_MAP });
+
             const result = await server().parseStructureMap("/ws/a b.fml");
 
-            assert.deepStrictEqual(result, { ok: true, data: undefined });
+            assert.deepStrictEqual(result, { ok: true, data: STRUCTURE_MAP });
             assert.strictEqual(launcher.spawns.length, 1);
             const [call] = http.callsTo("/api/matchbox/parse");
             assert.match(call.url, /\?source=%2Fws%2Fa%20b\.fml$/);
             assert.deepStrictEqual(call.headers, { "X-MapBuilder-Token": TOKEN });
+        });
+
+        test("fails when the server answers something else than a StructureMap", async () => {
+            http.running = true;
+            http.routes["/api/matchbox/parse"] = () => ({ status: 200, data: "structureMap is parsed!" });
+
+            assert.deepStrictEqual(await server().parseStructureMap("/ws/a.fml"), {
+                ok: false,
+                message: "the validation server answered no StructureMap for /ws/a.fml",
+            });
         });
 
         test("reads an FML syntax problem: its position and text, for the diagnostic and the toast", async () => {

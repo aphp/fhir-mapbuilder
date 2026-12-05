@@ -33,6 +33,15 @@ export interface PackageLoad {
     missing: { package: string; reason: string }[];
 }
 
+/**
+ * A StructureMap as FHIR R4 JSON, as the validation server's engine serialises it. Only its resource type is checked:
+ * its readers take the elements they need.
+ */
+export interface StructureMapJson {
+    resourceType: "StructureMap";
+    [element: string]: unknown;
+}
+
 /** The outcome of a call: the data on success, or a message that says why it failed, and the server's problem. */
 export type Result<T> = { ok: true; data: T } | { ok: false; message: string; problem?: ServerProblem };
 
@@ -127,8 +136,16 @@ export class ValidationServer {
         return dropData(await this.callRunning("/api/matchbox/validate", params));
     }
 
-    public async parseStructureMap(filePath: string): Promise<Result<void>> {
-        return dropData(await this.callRunning("/api/matchbox/parse", { source: filePath }));
+    /** Success is the StructureMap the engine built from the FML (#312). Parsing also registers the map in the engine. */
+    public async parseStructureMap(filePath: string): Promise<Result<StructureMapJson>> {
+        const response = await this.callRunning("/api/matchbox/parse", { source: filePath });
+        if (!response.ok) {
+            return response;
+        }
+        if (!isStructureMap(response.data)) {
+            return fail(`the validation server answered no StructureMap for ${filePath}`);
+        }
+        return ok(response.data);
     }
 
     /** Success says what was loaded, including the dependencies that could not be. */
@@ -394,6 +411,12 @@ function isPackageLoad(data: unknown): data is PackageLoad {
                 typeof (m as Record<string, unknown>).package === "string" &&
                 typeof (m as Record<string, unknown>).reason === "string",
         )
+    );
+}
+
+function isStructureMap(data: unknown): data is StructureMapJson {
+    return (
+        typeof data === "object" && data !== null && (data as Record<string, unknown>).resourceType === "StructureMap"
     );
 }
 

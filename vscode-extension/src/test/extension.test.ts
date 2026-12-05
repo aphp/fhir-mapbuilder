@@ -166,7 +166,7 @@ suite("Extension Commands Test Suite", () => {
     test("should parse .fml file on change event", async () => {
         const fakePath = path.resolve(__dirname, "../../src/test/fixtures/test.fml");
 
-        const parseStub = mockApi.parseStructureMap.resolves({ ok: true, data: undefined });
+        const parseStub = mockApi.parseStructureMap.resolves({ ok: true, data: { resourceType: "StructureMap" } });
 
         const nbFiles = await mapBuilderWatcherInstance.parseFmlFilesFromPath(fakePath);
 
