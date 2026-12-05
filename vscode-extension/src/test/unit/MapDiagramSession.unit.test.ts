@@ -147,7 +147,7 @@ suite("MapDiagramSession", () => {
     let view: RecordingView;
     let located: { text: string; reference: SourceReference }[];
     let location: SourceRange | undefined;
-    let saved: { svg: string; file: string }[];
+    let saved: { svg: string; place: ScenePlace }[];
     let session: MapDiagramSession;
 
     setup(() => {
@@ -166,8 +166,8 @@ suite("MapDiagramSession", () => {
                 return location;
             },
             editors,
-            saveSvg: async (svg, file) => {
-                saved.push({ svg, file });
+            saveSvg: async (svg, place) => {
+                saved.push({ svg, place });
             },
         });
     });
@@ -390,13 +390,37 @@ suite("MapDiagramSession", () => {
         assert.deepStrictEqual(editors.revealed, [{ file: A, range: { start: 13, end: 17 } }]);
     });
 
-    test("export saves the SVG for the file shown", async () => {
+    test("export saves the SVG for the diagram shown", async () => {
+        mapParse.results.set(A, parsed(map("a", "main", "sub")));
+        session.open(A);
+        view.openGroup("sub");
+        await settle();
+
+        view.exportSvg("<svg/>");
+        await settle();
+
+        assert.deepStrictEqual(saved, [{ svg: "<svg/>", place: { file: A, group: "sub" } }]);
+    });
+
+    test("export does nothing while no diagram is shown", async () => {
+        mapParse.results.set(A, { ok: false, message: "broken" });
         session.open(A);
 
         view.exportSvg("<svg/>");
         await settle();
 
-        assert.deepStrictEqual(saved, [{ svg: "<svg/>", file: A }]);
+        assert.deepStrictEqual(saved, []);
+    });
+
+    test("the active editor coming back to the file shown does not build its diagram again", async () => {
+        mapParse.results.set(A, parsed(map("a", "main")));
+        session.open(A);
+        await settle();
+
+        editors.activate(A);
+        await settle();
+
+        assert.strictEqual(view.shown.length, 1);
     });
 
     test("once disposed, the session follows nothing", async () => {
