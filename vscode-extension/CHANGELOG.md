@@ -1,5 +1,32 @@
 # Change Log
 
+## [1.10.0](https://github.com/aphp/fhir-mapbuilder/compare/v1.9.2...v1.10.0) (2026-12-05)
+
+
+### Features
+
+* **extension:** add the map diagram session ([529d292](https://github.com/aphp/fhir-mapbuilder/commit/529d2927c16c2a2b0adffa3132250143e1a07c46))
+* **extension:** add the map diagram webview script ([219e172](https://github.com/aphp/fhir-mapbuilder/commit/219e172a4e56751b1e8bf8a576af8139b57a7979))
+* **extension:** add the map parse module ([31dce80](https://github.com/aphp/fhir-mapbuilder/commit/31dce800614950c38102eafd04564af1e38733c9)), closes [#312](https://github.com/aphp/fhir-mapbuilder/issues/312)
+* **extension:** build the group diagram scene of a group ([1fed7d9](https://github.com/aphp/fhir-mapbuilder/commit/1fed7d931807b8091f70b347881bb75e35d1f401))
+* **extension:** build the group overview scene of a map ([9a8fbff](https://github.com/aphp/fhir-mapbuilder/commit/9a8fbff8f2734be5af1f2fa31323b75e91eaf9c0))
+* **extension:** locate a map diagram node in the FML text ([b8f1ac9](https://github.com/aphp/fhir-mapbuilder/commit/b8f1ac9767190b2f540000272985b7f5c4433ab9)), closes [#316](https://github.com/aphp/fhir-mapbuilder/issues/316)
+* **extension:** open the map diagram to the side of an FML file ([47b6b7a](https://github.com/aphp/fhir-mapbuilder/commit/47b6b7a58cf241f18dc1b819b71d7ea319914c48))
+* **extension:** paint a map diagram scene as SVG ([4f2bf84](https://github.com/aphp/fhir-mapbuilder/commit/4f2bf846445a4b2e852de26bf31960d527cfe4f1))
+* **extension:** parse each map once and publish it to subscribers ([201eb8c](https://github.com/aphp/fhir-mapbuilder/commit/201eb8cfa6018ae5bbb46b1a834126def25819d9)), closes [#312](https://github.com/aphp/fhir-mapbuilder/issues/312)
+* **extension:** return the parsed StructureMap from parseStructureMap ([06ff5b7](https://github.com/aphp/fhir-mapbuilder/commit/06ff5b79fa0ba9167d7c58c120df6c2b5abc2f27)), closes [#312](https://github.com/aphp/fhir-mapbuilder/issues/312)
+* **extension:** save the SVG of the diagram shown ([fbf0490](https://github.com/aphp/fhir-mapbuilder/commit/fbf04901bd21e9e260d2a375bc805b84f7a65418))
+* **validation:** answer the parsed StructureMap from /parse ([99383af](https://github.com/aphp/fhir-mapbuilder/commit/99383af649342e746a0897e81f9a8863467f8619)), closes [#312](https://github.com/aphp/fhir-mapbuilder/issues/312)
+
+
+### Bug Fixes
+
+* **extension:** draw implicit calls only for a declared source type ([81cb5fe](https://github.com/aphp/fhir-mapbuilder/commit/81cb5fe96ce81c8852917d7db370289405edd459))
+* **extension:** keep a new map diagram readable ([b5bb740](https://github.com/aphp/fhir-mapbuilder/commit/b5bb740ed0b555f8cd7fc0574d8873ad7b9fed2c))
+* **extension:** never show the old map while a new one parses ([dc93a53](https://github.com/aphp/fhir-mapbuilder/commit/dc93a5358d24f89c93675ee3ca06cc657b543458))
+* **extension:** paint only numbers and escaped names in the diagram ([78494c7](https://github.com/aphp/fhir-mapbuilder/commit/78494c739707461d5956c48caa1c75630141ab59))
+* **extension:** show a group diagram that fails to build as an error ([af10994](https://github.com/aphp/fhir-mapbuilder/commit/af109947ac63def974d00151fe101977cf7b3f3d))
+
 ## [1.9.2](https://github.com/aphp/fhir-mapbuilder/compare/v1.9.1...v1.9.2) (2026-12-02)
 
 
