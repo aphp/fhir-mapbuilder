@@ -9,6 +9,7 @@
  * hyphens dropped). This is a lexical scan, not an FML parser (ADR 0010): it only skips comments and quoted text and
  * counts braces and semicolons.
  */
+import type { ServerProblem } from "./ValidationServer";
 
 /** A map diagram node: a group, or a rule of a group, by the names the StructureMap gives them. */
 export interface SourceReference {
@@ -131,4 +132,31 @@ export function tokenRangeEndingAt(lineText: string, column: number): { start: n
         start = end - 1;
     }
     return { start, end };
+}
+
+/**
+ * The FML syntax error the validation server reports (ADR 0008): the parser's message and, when it gives both, its
+ * 1-based line and column. Undefined for any other problem.
+ */
+export function syntaxErrorOf(
+    problem: ServerProblem | undefined,
+): { message: string; line?: number; column?: number } | undefined {
+    if (problem?.type !== "fml-syntax") {
+        return undefined;
+    }
+    if (problem.line === undefined || problem.column === undefined) {
+        return { message: problem.detail };
+    }
+    return { message: problem.detail, line: problem.line, column: problem.column };
+}
+
+/** The offsets in `text` of the token a syntax error marks at its 1-based line and column; undefined off the text. */
+export function tokenEndingAt(text: string, line: number, column: number): SourceRange | undefined {
+    const lines = text.split("\n");
+    if (line < 1 || line > lines.length) {
+        return undefined;
+    }
+    const lineStart = lines.slice(0, line - 1).reduce((offset, previous) => offset + previous.length + 1, 0);
+    const { start, end } = tokenRangeEndingAt(lines[line - 1].replace(/\r$/, ""), column);
+    return { start: lineStart + start, end: lineStart + end };
 }
