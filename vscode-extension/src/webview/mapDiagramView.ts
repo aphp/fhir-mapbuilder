@@ -58,15 +58,19 @@ function showMessage(textContent: string, isError: boolean): void {
 window.addEventListener("message", (event: MessageEvent<HostMessage>) => {
     const data = event.data;
     title.textContent = data.title;
-    if (data.type === "error") {
+    if (data.type === "error" || data.type === "parsing") {
         scene = undefined;
         shownPlace = "";
         overview.hidden = true;
-        const { line, column } = data.error;
-        errorAt = line !== undefined && column !== undefined ? { line, column } : undefined;
+        // No diagram of the file yet, while it is being parsed: the page's first message again
+        const error = data.type === "error" ? data.error : undefined;
+        errorAt =
+            error?.line !== undefined && error.column !== undefined
+                ? { line: error.line, column: error.column }
+                : undefined;
         position.hidden = errorAt === undefined;
         position.textContent = errorAt ? `Go to line ${errorAt.line}, column ${errorAt.column}` : "";
-        showMessage(data.error.message, true);
+        showMessage(error ? error.message : "Parsing the map…", error !== undefined);
         return;
     }
     const shown = data.scene;

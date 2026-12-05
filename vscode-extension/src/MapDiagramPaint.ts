@@ -10,7 +10,8 @@ import type { SourceReference } from "./SourceLocator";
 /** From the panel to the webview. */
 export type HostMessage =
     | { type: "scene"; scene: Scene; place: ScenePlace; title: string }
-    | { type: "error"; error: DiagramError; title: string };
+    | { type: "error"; error: DiagramError; title: string }
+    | { type: "parsing"; title: string };
 
 /** From the webview to the panel; `ready` once its script listens, after each (re)load. */
 export type ViewMessage =
