@@ -104,6 +104,19 @@ suite("MapDiagramPaint", () => {
         assert.match(svg, /<polyline class="edge dashed" points="1,2 1,8 5,8"/);
     });
 
+    test("marks only the ports an edge leaves or reaches", () => {
+        const ports = [
+            { id: "p0", label: "", side: "east" as const, x: 110, y: 33 },
+            { id: "p1", label: "", side: "west" as const, x: 10, y: 33 },
+        ];
+        const edge = { id: "e0", from: "p0", to: "elsewhere", style: "solid" as const, points: [] };
+
+        const svg = paintScene(scene([box({ ports })], [edge]), cssVariable);
+
+        assert.match(svg, /<circle class="port" cx="110" cy="33"/);
+        assert.doesNotMatch(svg, /cx="10"/);
+    });
+
     test("takes its colours and font from the theme value it is given", () => {
         const painted = paintScene(scene([]), cssVariable);
         const exported = paintScene(scene([]), (name, fallback) =>
