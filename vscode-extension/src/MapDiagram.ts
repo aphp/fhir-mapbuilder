@@ -5,61 +5,8 @@
  * This is the only module that knows the StructureMap shape. At the Matchbox 5 migration (#248), check it here.
  */
 import ELK, { ElkExtendedEdge, ElkNode } from "elkjs/lib/elk.bundled.js";
-import { TEXT } from "./MapDiagramPaint";
-import type { SourceReference } from "./SourceLocator";
+import { TEXT, type Box, type BoxKind, type Edge, type EdgeStyle, type Port, type Scene } from "./MapDiagramScene";
 import type { StructureMapJson } from "./ValidationServer";
-
-// ---- The scene ----------------------------------------------------------------------------------------------------
-
-/**
- * `group`: a group of the overview. `source`, `target`: an input of the group diagram's group. `variable`: a variable a
- * rule introduces (`as n`). `rule`: a rule, labelled by its transforms. `call`: a group a rule calls (`then g(…)`).
- */
-export type BoxKind = "group" | "source" | "target" | "variable" | "rule" | "call";
-
-/** Where an edge leaves (east) or reaches (west) a box. Coordinates are absolute, on the box's border. */
-export interface Port {
-    id: string;
-    label: string;
-    side: "west" | "east";
-    x: number;
-    y: number;
-}
-
-export interface Box {
-    id: string;
-    kind: BoxKind;
-    label: string;
-    lines: string[];
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-    ports: Port[];
-    /** Drawn faded: a group defined in an imported map. */
-    greyed: boolean;
-    /** What a click on the box leads to in the FML text (#316); absent when the box is not clickable. */
-    reference?: SourceReference;
-}
-
-export type EdgeStyle = "solid" | "dashed" | "greyed";
-
-export interface Edge {
-    id: string;
-    /** Port ids. */
-    from: string;
-    to: string;
-    /** The route, from the `from` port to the `to` port, with orthogonal segments. */
-    points: { x: number; y: number }[];
-    style: EdgeStyle;
-}
-
-export interface Scene {
-    width: number;
-    height: number;
-    boxes: Box[];
-    edges: Edge[];
-}
 
 // ---- The StructureMap, as far as the diagram reads it --------------------------------------------------------------
 

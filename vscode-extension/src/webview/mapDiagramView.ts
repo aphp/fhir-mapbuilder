@@ -2,8 +2,8 @@
  * The map diagram webview script (#314): paints what the panel sends and reports the clicks. Bundled by esbuild for
  * the browser; it holds no layout logic and no StructureMap knowledge, only pan and zoom.
  */
-import type { Scene } from "../MapDiagram";
-import { cssVariable, paintScene, type HostMessage, type ThemeValue, type ViewMessage } from "../MapDiagramPaint";
+import { cssVariable, paintScene, type ThemeValue } from "../MapDiagramPaint";
+import type { HostMessage, Scene, ViewMessage } from "../MapDiagramScene";
 
 declare function acquireVsCodeApi(): { postMessage(message: ViewMessage): void };
 
