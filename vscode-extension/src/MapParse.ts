@@ -9,6 +9,11 @@ export interface FmlFileEvents {
     onDidChange(listener: (file: string) => void): void;
 }
 
+/** What stops a subscription. */
+export interface Disposable {
+    dispose(): void;
+}
+
 export type ParsedListener = (file: string, result: Result<StructureMapJson>) => void;
 
 /**
@@ -30,7 +35,7 @@ export class MapParse {
     }
 
     /** Called after each published parse of a file, success or failure, until disposed. */
-    onParsed(listener: ParsedListener): { dispose(): void } {
+    onParsed(listener: ParsedListener): Disposable {
         this.listeners.push(listener);
         return {
             dispose: () => {
