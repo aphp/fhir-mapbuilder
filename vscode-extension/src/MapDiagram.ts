@@ -302,12 +302,13 @@ function ruleLines(rule: SmRule): string[] {
  * One group diagram: the group's inputs and the variables its rules introduce, each with the paths the map uses as
  * ports; a box per rule, joined from its source paths and to its target paths and variables; a box per group a rule
  * calls. Nested rules take their contexts from the variables of their parent rules, so the diagram stays flat.
+ * Undefined when the map has no group of this name.
  */
-export async function buildGroupDiagram(structureMap: StructureMapJson, groupName: string): Promise<Scene> {
+export async function buildGroupDiagram(structureMap: StructureMapJson, groupName: string): Promise<Scene | undefined> {
     const groups = groupsOf(structureMap);
     const group = groups.find((candidate) => candidate.name === groupName);
     if (!group) {
-        throw new Error(`The map has no group ${groupName}`);
+        return undefined;
     }
     const local = new Set(groups.map((candidate) => candidate.name));
     const draft = new Draft();
