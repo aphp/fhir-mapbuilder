@@ -1,5 +1,12 @@
 # Change Log
 
+## [1.10.0](https://github.com/aphp/fhir-mapbuilder/compare/v1.9.2...v1.10.0) (2026-12-05)
+
+
+### Features
+
+* **extension:** locate a map diagram node in the FML text ([b8f1ac9](https://github.com/aphp/fhir-mapbuilder/commit/b8f1ac9767190b2f540000272985b7f5c4433ab9)), closes [#316](https://github.com/aphp/fhir-mapbuilder/issues/316)
+
 ## [1.9.2](https://github.com/aphp/fhir-mapbuilder/compare/v1.9.1...v1.9.2) (2026-12-02)
 
 
