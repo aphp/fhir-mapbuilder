@@ -13,3 +13,7 @@ Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 ### Domain docs
 
 Single-context: `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Worktrees and integration branches
+
+Before creating a worktree, or a branch shared by the tickets of one spec, read `docs/agents/worktrees.md`.
