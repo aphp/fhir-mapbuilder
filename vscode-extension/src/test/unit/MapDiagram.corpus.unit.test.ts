@@ -99,8 +99,8 @@ suite("MapDiagram on the reference corpus", function () {
             }
             // An implicit call is drawn only to a group whose source type a rule of the caller declares
             for (const edge of scene.edges.filter((candidate) => candidate.style === "dashed")) {
-                const [caller, called] = [edge.from, edge.to].map(
-                    (portId) => groupsOf(structureMap).find((group) => group.name === ownerOf(scene, portId).label)!,
+                const [caller, called] = [edge.from, edge.to].map((portId) =>
+                    groupsOf(structureMap).find((group) => group.name === ownerOf(scene, portId).label)!,
                 );
                 const calledType = (called.input ?? []).find((input) => input.mode === "source")?.type;
                 const declared: (string | undefined)[] = [];
