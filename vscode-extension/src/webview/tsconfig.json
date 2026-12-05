@@ -1,0 +1,12 @@
+{
+	// The webview script runs in the browser, with the DOM types. Bundled by esbuild (esbuild.js), checked by
+	// `npm run check-types`. The root tsconfig.json excludes this folder.
+	"extends": "../../tsconfig.json",
+	"compilerOptions": {
+		"lib": ["ES2022", "DOM"],
+		"rootDir": "..",
+		"noEmit": true
+	},
+	"include": ["*.ts"],
+	"exclude": []
+}

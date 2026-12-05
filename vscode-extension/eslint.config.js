@@ -56,5 +56,16 @@ module.exports = tseslint.config(
             // off depuis 2026-09-20 : Prettier gère les points-virgules
             semi: "off",
         },
+    },
+
+    // Le script de la webview (#314) tourne dans le navigateur : son propre tsconfig, avec les types DOM
+    {
+        files: ["src/webview/**/*.ts"],
+        languageOptions: {
+            parserOptions: {
+                project: "./src/webview/tsconfig.json",
+                tsconfigRootDir: __dirname,
+            },
+        },
     }
 );

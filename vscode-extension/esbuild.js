@@ -42,11 +42,30 @@ async function main() {
 			esbuildProblemMatcherPlugin,
 		],
 	});
-	if (watch) {
-		await ctx.watch();
-	} else {
-		await ctx.rebuild();
-		await ctx.dispose();
+	// The map diagram webview script (#314): runs in the browser, beside the extension
+	const webview = await esbuild.context({
+		entryPoints: [
+			'src/webview/mapDiagramView.ts'
+		],
+		bundle: true,
+		format: 'iife',
+		minify: production,
+		sourcemap: !production,
+		sourcesContent: false,
+		platform: 'browser',
+		outfile: 'dist/mapDiagramView.js',
+		logLevel: 'silent',
+		plugins: [
+			esbuildProblemMatcherPlugin,
+		],
+	});
+	for (const context of [ctx, webview]) {
+		if (watch) {
+			await context.watch();
+		} else {
+			await context.rebuild();
+			await context.dispose();
+		}
 	}
 }
 
