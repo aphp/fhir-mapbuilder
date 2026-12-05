@@ -49,7 +49,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<{
     );
     server = validationServer;
 
-    // One collection for the window: the watcher and every validation command show syntax errors in it (ADR 0008)
+    // One collection for the window: the map parse and every validation command show syntax errors in it (ADR 0008)
     const diagnosticCollection = vscode.languages.createDiagnosticCollection(FML_MODE.language);
     context.subscriptions.push(diagnosticCollection);
     const diagnostics = new FmlDiagnostics(diagnosticCollection);
@@ -58,7 +58,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<{
     addValidationCommand(newValidation, context);
     addValidationWithDefaultFilesCommand(newValidation, context);
     addValidationAfterLoadingPackageCommand(newValidation, context);
-    watcher = new MapBuilderWatcher(detailsChannel, validationServer, diagnostics);
+    watcher = new MapBuilderWatcher(detailsChannel, validationServer);
+    // Every parse of a map, published once (#312): the diagnostics show its syntax error
+    watcher.mapParse.onParsed((file, result) => diagnostics.update(file, result));
 
     // Start at launch, without holding up the activation
     void validationServer.ensureRunning().then(async (result) => {

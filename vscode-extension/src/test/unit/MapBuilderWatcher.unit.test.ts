@@ -4,6 +4,7 @@
  */
 import * as assert from "assert";
 import * as sinon from "sinon";
+import type { OutputChannel } from "vscode";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -18,13 +19,16 @@ import {
     setWorkspaceFolders,
     Uri,
     window,
+    workspace,
 } from "./vscode.mock";
 import { LOADED, makeLogger, MISSING_WARNING, noopChannel, PARTLY_LOADED, standardTeardown } from "./_helpers";
+
+const STRUCTURE_MAP = { resourceType: "StructureMap", url: "http://example.org/StructureMap/a" };
 
 function makeServer(): ValidationServer {
     return {
         ensureRunning: sinon.stub().resolves({ ok: true, data: { started: false } }),
-        parseStructureMap: sinon.stub().resolves({ ok: true, data: undefined }),
+        parseStructureMap: sinon.stub().resolves({ ok: true, data: STRUCTURE_MAP }),
         resetAndLoadEngine: sinon.stub().resolves({ ok: true, data: { loaded: ["my.ig#0.1.0"], missing: [] } }),
     } as unknown as ValidationServer;
 }
@@ -44,9 +48,71 @@ suite("MapBuilderWatcher", () => {
 
     teardown(standardTeardown);
 
-    function makeWatcher(): MapBuilderWatcher {
-        return new MapBuilderWatcher(noopChannel, server, new FmlDiagnostics(diagnostics as never));
+    // Wired as extension.ts does: the diagnostics subscribe to the map parse
+    function makeWatcher(logger: OutputChannel = noopChannel): MapBuilderWatcher {
+        const w = new MapBuilderWatcher(logger, server);
+        const fmlDiagnostics = new FmlDiagnostics(diagnostics as never);
+        w.mapParse.onParsed((file, result) => fmlDiagnostics.update(file, result));
+        return w;
     }
+
+    suite("FML file events (#312)", () => {
+        type UriListener = (uri: Uri) => void;
+        // One entry per watcher created: the first watches the FML files, the second the packages
+        let watchers: { created: UriListener[]; changed: UriListener[] }[];
+
+        setup(() => {
+            watchers = [];
+            sinon.stub(workspace, "createFileSystemWatcher").callsFake(() => {
+                const listeners = { created: [] as UriListener[], changed: [] as UriListener[] };
+                watchers.push(listeners);
+                const disposable = { dispose: () => {} };
+                return {
+                    onDidCreate: (listener) => {
+                        listeners.created.push(listener as UriListener);
+                        return disposable;
+                    },
+                    onDidChange: (listener) => {
+                        listeners.changed.push(listener as UriListener);
+                        return disposable;
+                    },
+                    onDidDelete: () => disposable,
+                    dispose: () => {},
+                };
+            });
+        });
+
+        const fire = (listeners: UriListener[], file: string) => listeners.forEach((l) => l(Uri.file(file)));
+        const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+        test("a saved map is parsed once, logged as updated, and published to the subscribers", async () => {
+            const logger = makeLogger();
+            const w = makeWatcher(logger);
+            const heard: string[] = [];
+            w.mapParse.onParsed((file) => heard.push(file));
+
+            fire(watchers[0].changed, "/ws/a.fml");
+            await settle();
+
+            assert.deepStrictEqual((server.parseStructureMap as sinon.SinonStub).args, [["/ws/a.fml"]]);
+            assert.deepStrictEqual(heard, ["/ws/a.fml"]);
+            assert.deepStrictEqual(w.mapParse.latest("/ws/a.fml"), { ok: true, data: STRUCTURE_MAP });
+            const lines = (logger.appendLine as sinon.SinonSpy).getCalls().map((c) => c.args[0] as string);
+            assert.ok(lines.some((l) => l.includes("File updated: /ws/a.fml.")));
+        });
+
+        test("a created map is parsed once and logged as new", async () => {
+            const logger = makeLogger();
+            makeWatcher(logger);
+
+            fire(watchers[0].created, "/ws/new.fml");
+            await settle();
+
+            assert.deepStrictEqual((server.parseStructureMap as sinon.SinonStub).args, [["/ws/new.fml"]]);
+            const lines = (logger.appendLine as sinon.SinonSpy).getCalls().map((c) => c.args[0] as string);
+            assert.ok(lines.some((l) => l.includes("New file detected: /ws/new.fml.")));
+        });
+    });
 
     test("constructor wires both watchers", () => {
         const w = makeWatcher();
@@ -101,7 +167,7 @@ suite("MapBuilderWatcher", () => {
             (server.resetAndLoadEngine as sinon.SinonStub).resolves({ ok: true, data: PARTLY_LOADED });
             const warn = sinon.stub(window, "showWarningMessage");
             const logger = makeLogger();
-            const w = new MapBuilderWatcher(logger, server, new FmlDiagnostics(diagnostics as never));
+            const w = makeWatcher(logger);
             sinon.stub(w, "parseAllFmlFiles").resolves(0);
 
             await w.loadPackageAndParseFmlFiles();
@@ -159,7 +225,7 @@ suite("MapBuilderWatcher", () => {
 
         test("logs the cause once instead of one error toast per file", async () => {
             const logger = makeLogger();
-            const w = new MapBuilderWatcher(logger, server, new FmlDiagnostics(diagnostics as never));
+            const w = makeWatcher(logger);
             collect.callsFake((_p, files) => (files as string[]).push("/ws/a.fml", "/ws/b.fml", "/ws/c.fml"));
             const err = sinon.stub(window, "showErrorMessage");
 
@@ -237,7 +303,7 @@ suite("MapBuilderWatcher", () => {
             assert.strictEqual(diagnostic.severity, DiagnosticSeverity.Error);
             assert.strictEqual(diagnostic.source, "FHIR MapBuilder");
 
-            (server.parseStructureMap as sinon.SinonStub).resolves({ ok: true, data: undefined });
+            (server.parseStructureMap as sinon.SinonStub).resolves({ ok: true, data: STRUCTURE_MAP });
             await w.parseFmlFilesFromPath(file);
 
             assert.strictEqual(diagnostics.get(Uri.file(file)), undefined);
