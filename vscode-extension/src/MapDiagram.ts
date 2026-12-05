@@ -28,8 +28,13 @@ interface SmRule {
     source?: SmSource[];
     target?: SmTarget[];
     rule?: SmRule[];
-    dependent?: { name: string; variable?: string[] }[];
+    dependent?: SmDependent[];
     documentation?: string;
+}
+
+interface SmDependent {
+    name: string;
+    variable?: string[];
 }
 
 interface SmSource {
@@ -66,8 +71,9 @@ function eachRule(rules: SmRule[] | undefined, visit: (rule: SmRule) => void): v
     }
 }
 
-function explicitCalls(rule: SmRule): string[] {
-    return (rule.dependent ?? []).map((dependent) => dependent.name).filter((name) => name !== DEFAULT_GROUP);
+/** The groups a rule calls by name (`then g(…)`), without the parser's placeholder. */
+function explicitCalls(rule: SmRule): SmDependent[] {
+    return (rule.dependent ?? []).filter((dependent) => dependent.name !== DEFAULT_GROUP);
 }
 
 /**
@@ -89,8 +95,13 @@ function callsByTypes(rule: SmRule): boolean {
     );
 }
 
+/** `name : Type`, or `name` when the type is not declared. */
+function typedName(name: string, type: string | undefined): string {
+    return type ? `${name} : ${type}` : name;
+}
+
 function inputLine(input: SmInput): string {
-    return `${input.mode} ${input.name}${input.type ? ` : ${input.type}` : ""}`;
+    return `${input.mode} ${typedName(input.name, input.type)}`;
 }
 
 // ---- Before layout ------------------------------------------------------------------------------------------------
@@ -163,7 +174,7 @@ export async function buildOverview(structureMap: StructureMapJson): Promise<Sce
     for (const group of groups) {
         const caller = draft.port(boxOf(group.name), "", "east");
         eachRule(group.rule, (rule) => {
-            for (const name of explicitCalls(rule)) {
+            for (const { name } of explicitCalls(rule)) {
                 const called = boxOf(name);
                 draft.edge(caller, draft.port(called, "", "west"), called.greyed ? "greyed" : "solid");
             }
@@ -262,8 +273,7 @@ export async function buildGroupDiagram(structureMap: StructureMapJson, groupNam
     const scope = new Scope();
     for (const input of group.input ?? []) {
         const kind = input.mode === "target" ? "target" : "source";
-        const label = input.type ? `${input.name} : ${input.type}` : input.name;
-        scope.add(input.name, draft.box(kind, label, { reference: { group: group.name } }));
+        scope.add(input.name, draft.box(kind, typedName(input.name, input.type), { reference: { group: group.name } }));
     }
 
     /** The port of a path of a variable in scope, the path becoming one of its lines. */
@@ -286,7 +296,7 @@ export async function buildGroupDiagram(structureMap: StructureMapJson, groupNam
         const [into, out] = [draft.port(box, "", "west"), draft.port(box, "", "east")];
         const introduce = (name: string | undefined, type: string | undefined) => {
             if (name !== undefined && name !== AUTO_VARIABLE) {
-                const variable = draft.box("variable", type ? `${name} : ${type}` : name, { reference });
+                const variable = draft.box("variable", typedName(name, type), { reference });
                 ruleScope.add(name, variable);
                 draft.edge(out, draft.port(variable, name, "west"), "solid");
             }
@@ -306,7 +316,7 @@ export async function buildGroupDiagram(structureMap: StructureMapJson, groupNam
             }
             introduce(target.variable, undefined);
         }
-        for (const dependent of (rule.dependent ?? []).filter((candidate) => candidate.name !== DEFAULT_GROUP)) {
+        for (const dependent of explicitCalls(rule)) {
             const imported = !local.has(dependent.name);
             const call = draft.box("call", dependent.name, {
                 lines: [`(${(dependent.variable ?? []).join(", ")})`],
