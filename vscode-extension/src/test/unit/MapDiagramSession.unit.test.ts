@@ -108,7 +108,8 @@ class FakeEditors implements FmlEditors {
 
 /** Records what the session shows; the test plays the webview's clicks. */
 class RecordingView implements View {
-    readonly shown: ({ scene: string; place: ScenePlace } | { error: DiagramError; file: string })[] = [];
+    readonly shown: ({ scene: string; place: ScenePlace } | { error: DiagramError; file: string } | { parsing: string })[] =
+        [];
     reveal!: (reference: SourceReference) => void;
     revealPosition!: (line: number, column: number) => void;
     openGroup!: (name: string | undefined) => void;
@@ -119,6 +120,9 @@ class RecordingView implements View {
     }
     showError(error: DiagramError, file: string): void {
         this.shown.push({ error, file });
+    }
+    showParsing(file: string): void {
+        this.shown.push({ parsing: file });
     }
     onReveal(listener: (reference: SourceReference) => void): void {
         this.reveal = listener;
@@ -186,12 +190,31 @@ suite("MapDiagramSession", () => {
         session.open(A);
         await settle();
         assert.deepStrictEqual(mapParse.parses, [A]);
-        assert.deepStrictEqual(view.shown, []);
+        assert.deepStrictEqual(view.shown, [{ parsing: A }]);
 
         mapParse.publish(A, parsed(map("a", "main")));
         await settle();
 
-        assert.deepStrictEqual(view.shown, [{ scene: "overview of a", place: { file: A } }]);
+        assert.deepStrictEqual(view.shown, [{ parsing: A }, { scene: "overview of a", place: { file: A } }]);
+    });
+
+    test("switching to a file not parsed yet drops the scene still being built for the previous one", async () => {
+        mapParse.results.set(A, parsed(map("a", "main", "sub")));
+        session.open(A);
+        await settle();
+        builders.held = true;
+        mapParse.publish(A, parsed(map("a2", "main", "sub")));
+
+        editors.activate(B);
+        builders.release();
+        await settle();
+
+        assert.deepStrictEqual(view.shown.slice(1), [{ parsing: B }]);
+        view.exportSvg("<svg/>");
+        view.openGroup("sub");
+        await settle();
+        assert.deepStrictEqual(saved, []);
+        assert.deepStrictEqual(view.shown.slice(1), [{ parsing: B }]);
     });
 
     test("follows the active FML file", async () => {
@@ -239,7 +262,7 @@ suite("MapDiagramSession", () => {
         builders.release();
         await settle();
 
-        assert.deepStrictEqual(view.shown, [{ scene: "overview of new", place: { file: A } }]);
+        assert.deepStrictEqual(view.shown, [{ parsing: A }, { scene: "overview of new", place: { file: A } }]);
     });
 
     test("a syntax error replaces the diagram with the parser's message, line and column", async () => {
@@ -273,7 +296,7 @@ suite("MapDiagramSession", () => {
         builders.release();
         await settle();
 
-        assert.deepStrictEqual(view.shown, [{ error: { message: "broken" }, file: A }]);
+        assert.deepStrictEqual(view.shown, [{ parsing: A }, { error: { message: "broken" }, file: A }]);
     });
 
     test("opening a group shows its group diagram, and no name goes back to the overview", async () => {

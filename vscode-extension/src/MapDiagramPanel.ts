@@ -95,6 +95,10 @@ export class MapDiagramPanel implements View {
         this.post({ type: "error", error, title: path.basename(file) }, file);
     }
 
+    showParsing(file: string): void {
+        this.post({ type: "parsing", title: path.basename(file) }, file);
+    }
+
     onReveal(listener: (reference: SourceReference) => void): void {
         this.listeners.reveal = (message) => listener(message.reference);
     }

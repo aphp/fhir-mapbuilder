@@ -164,6 +164,14 @@ suite("MapDiagramPanel", () => {
         assert.deepStrictEqual(panels[0].last, { type: "error", error: { message: "broken" }, title: "b.fml" });
     });
 
+    test("a map not parsed yet shows that it is being parsed", async () => {
+        MapDiagramPanel.show(extensionUri, mapParse, "/ws/c.fml");
+        await settle();
+
+        assert.deepStrictEqual(panels[0].last, { type: "parsing", title: "c.fml" });
+        assert.strictEqual(panels[0].title, "Map diagram: c.fml");
+    });
+
     test("a reloaded webview gets the last message again", async () => {
         MapDiagramPanel.show(extensionUri, mapParse, B);
         await settle();

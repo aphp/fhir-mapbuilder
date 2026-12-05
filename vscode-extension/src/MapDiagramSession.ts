@@ -25,6 +25,8 @@ export interface DiagramError {
 export interface View {
     showScene(scene: Scene, place: ScenePlace): void;
     showError(error: DiagramError, file: string): void;
+    /** The map of `file` is being parsed: no diagram of it yet. */
+    showParsing(file: string): void;
     /** A click on a group or rule box. */
     onReveal(listener: (reference: SourceReference) => void): void;
     /** A click on the position of an error. */
@@ -134,19 +136,23 @@ export class MapDiagramSession {
 
     /**
      * Shows the diagram of `file`, from its group overview: its latest parse, or else asks for a parse (which starts
-     * the validation server if needed) and shows it when the map parse publishes it.
+     * the validation server if needed), shows that the map is being parsed, and shows the diagram when the map parse
+     * publishes it. Nothing of another file stays on screen: a scene still being built for it is dropped.
      */
     open(file: string): void {
         if (file !== this.file) {
             this.file = file;
             this.group = undefined;
-            this.shown = undefined;
         }
+        // Every render under way is for a file left or a parse older than the one shown next
+        this.renders++;
+        this.shown = undefined;
         const latest = this.deps.mapParse.latest(file);
         if (latest) {
             this.show(file, latest);
         } else {
             this.structureMap = undefined;
+            this.view.showParsing(file);
             void this.deps.mapParse.parse(file);
         }
     }
