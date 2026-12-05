@@ -70,7 +70,7 @@ suite("MapDiagram overview", () => {
         assert.strictEqual(scene.edges.length, 1);
     });
 
-    test("dashes the implicit calls a rule makes to the <<types>> groups", async () => {
+    test("dashes the implicit calls a rule makes to the <<types>> groups its source's declared type picks", async () => {
         // `src.a as a -> tgt.a as b;`: one source and one target variable, no transform, no dependent
         const byTypes = {
             name: "a",
@@ -108,20 +108,16 @@ suite("MapDiagram overview", () => {
             boxNamed(scene, "group", name),
         );
         const [forC, forD, plain] = ["ForC", "ForD", "Plain"].map((name) => boxNamed(scene, "group", name));
-        // Without the source's type, the engine may pick any <<types>> group
+        // Without the source's type, nothing tells which group the engine picks: no edge, even for a primitive copy
         for (const caller of [main, shortcutGroup]) {
-            assert.deepStrictEqual(
-                edgesBetween(scene, caller, forC).map((edge) => edge.style),
-                ["dashed"],
-            );
-            assert.deepStrictEqual(
-                edgesBetween(scene, caller, forD).map((edge) => edge.style),
-                ["dashed"],
-            );
-            assert.deepStrictEqual(edgesBetween(scene, caller, plain), []);
+            for (const called of [forC, forD, plain]) {
+                assert.deepStrictEqual(edgesBetween(scene, caller, called), []);
+            }
         }
         // With it, only the groups whose first source has that type
         assert.deepStrictEqual(edgesBetween(scene, typedGroup, forC), []);
+        assert.deepStrictEqual(edgesBetween(scene, typedGroup, plain), []);
+        assert.strictEqual(scene.edges.length, 1);
         assert.deepStrictEqual(
             edgesBetween(scene, typedGroup, forD).map((edge) => edge.style),
             ["dashed"],
