@@ -1,28 +1,34 @@
 import vscode, { FileSystemWatcher, OutputChannel, TextDocument, Uri, workspace, WorkspaceConfiguration } from "vscode";
-import { FmlDiagnostics } from "./FmlDiagnostics";
+import { FmlFileEvents, MapParse } from "./MapParse";
 import { loadedMessage, reportMissingDependencies } from "./PackageLoadMessages";
-import { ValidationServer } from "./ValidationServer";
+import { Result, StructureMapJson, ValidationServer } from "./ValidationServer";
 import { collectFilesWithExtension, executeWithProgress, logData } from "./utils";
 import { UiConstants } from "./constants/UiConstants";
 
+/**
+ * Watches the workspace for FML files and IG packages. It feeds the FML file events to the map parse, logs or shows
+ * each published parse, and re-parses every map when a package is loaded.
+ */
 export class MapBuilderWatcher {
     logger: OutputChannel;
     config: WorkspaceConfiguration;
     server: ValidationServer;
     fmlWatcher!: FileSystemWatcher;
     packageWatcher!: FileSystemWatcher;
+    /** The one place FML files are parsed (#312): subscribe to it for the result of each parse. */
+    readonly mapParse: MapParse;
+    // The files whose next published parse follows their creation: logged as new, not as updated
+    private readonly added = new Set<string>();
 
-    constructor(
-        outputChannel: OutputChannel,
-        server: ValidationServer,
-        private readonly diagnostics: FmlDiagnostics,
-    ) {
+    constructor(outputChannel: OutputChannel, server: ValidationServer) {
         this.logger = outputChannel;
         this.config = workspace.getConfiguration(UiConstants.configName);
         this.server = server;
         this.fmlWatcher = workspace.createFileSystemWatcher(UiConstants.fmlFilesPathToWatch);
-        this.fmlWatcher.onDidCreate((uri) => this.parseFmlFilesFromPath(uri, undefined, "add"), this);
-        this.fmlWatcher.onDidChange((uri) => this.parseFmlFilesFromPath(uri, undefined, "change"), this);
+        // Before the map parse subscribes: the file is marked before its parse starts
+        this.fmlWatcher.onDidCreate((uri) => this.added.add(uri.fsPath));
+        this.mapParse = new MapParse((file) => server.parseStructureMap(file), fmlFileEvents(this.fmlWatcher));
+        this.mapParse.onParsed((file, result) => this.report(file, result));
         this.packageWatcher = workspace.createFileSystemWatcher(UiConstants.qaPathToWatch);
         this.packageWatcher.onDidChange(this.loadPackageAndParseFmlFiles, this);
         this.packageWatcher.onDidCreate(this.loadPackageAndParseFmlFiles, this);
@@ -59,25 +65,31 @@ export class MapBuilderWatcher {
         let parsedFileCount = 0;
 
         for (const filePath of fmlFilePaths) {
-            const parseResult = await this.server.parseStructureMap(filePath);
-            this.diagnostics.update(filePath, parseResult);
-
+            if (eventType === "add") {
+                this.added.add(filePath);
+            } else {
+                this.added.delete(filePath);
+            }
+            const parseResult = await this.mapParse.parse(filePath);
             if (parseResult.ok) {
                 parsedFileCount++;
-
-                const logMessage =
-                    eventType === "add"
-                        ? `New file detected: ${filePath}. The StructureMap has been parsed.`
-                        : `File updated: ${filePath}. As a result, the StructureMap has been parsed.`;
-
-                logData(logMessage, this.logger);
-            } else {
-                const errorMessage = `Error parsing StructureMap in file ${filePath}: ${parseResult.message}`;
-                vscode.window.showErrorMessage(errorMessage);
             }
         }
 
         return parsedFileCount;
+    }
+
+    // Each published parse, whoever asked for it: a log line on success, a toast on failure
+    private report(filePath: string, result: Result<StructureMapJson>): void {
+        const added = this.added.delete(filePath);
+        if (result.ok) {
+            const logMessage = added
+                ? `New file detected: ${filePath}. The StructureMap has been parsed.`
+                : `File updated: ${filePath}. As a result, the StructureMap has been parsed.`;
+            logData(logMessage, this.logger);
+        } else {
+            vscode.window.showErrorMessage(`Error parsing StructureMap in file ${filePath}: ${result.message}`);
+        }
     }
 
     // A server that cannot start fails every file for the same reason: check it once and log the cause instead of one
@@ -115,4 +127,12 @@ export class MapBuilderWatcher {
         this.fmlWatcher?.dispose();
         this.packageWatcher?.dispose();
     }
+}
+
+// The FML file watcher, by file path: the map parse does not know vscode
+function fmlFileEvents(watcher: FileSystemWatcher): FmlFileEvents {
+    return {
+        onDidCreate: (listener) => watcher.onDidCreate((uri) => listener(uri.fsPath)),
+        onDidChange: (listener) => watcher.onDidChange((uri) => listener(uri.fsPath)),
+    };
 }

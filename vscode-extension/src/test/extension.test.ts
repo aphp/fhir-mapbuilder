@@ -60,11 +60,7 @@ suite("Extension Commands Test Suite", () => {
 
         fmlValidationInstance = new FmlValidation(vscode.window.createOutputChannel("test"), mockApi, diagnostics);
 
-        mapBuilderWatcherInstance = new MapBuilderWatcher(
-            vscode.window.createOutputChannel("test"),
-            mockApi,
-            diagnostics,
-        );
+        mapBuilderWatcherInstance = new MapBuilderWatcher(vscode.window.createOutputChannel("test"), mockApi);
 
         sinon.stub(fmlValidationInstance, "openFileDialog").resolves(true);
 
