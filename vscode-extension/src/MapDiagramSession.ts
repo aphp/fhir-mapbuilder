@@ -4,7 +4,7 @@
  * the view, the editors and the save dialog are narrow interfaces, adapted in `MapDiagramPanel`.
  */
 import type { DiagramError, Scene, ScenePlace } from "./MapDiagramScene";
-import type { ParsedListener } from "./MapParse";
+import type { Disposable, ParsedListener } from "./MapParse";
 import { tokenRangeEndingAt, type SourceRange, type SourceReference } from "./SourceLocator";
 import type { Result, ServerProblem, StructureMapJson } from "./ValidationServer";
 
@@ -21,10 +21,6 @@ export interface View {
     /** A click on a group of the overview or a group call box; no name goes back to the overview. */
     onOpenGroup(listener: (name: string | undefined) => void): void;
     onExportSvg(listener: (svg: string) => void): void;
-}
-
-interface Disposable {
-    dispose(): void;
 }
 
 /** The map parse (#312), as the session uses it. */
