@@ -12,6 +12,7 @@ This extension assists users by offering the following features:
 - Autocompletion
 - FML templates
 - StructureMap validation on test data
+- A read-only map diagram beside the FML file
 
 ### Java 17 or later
 This application requires a Java Development Kit (JDK), version 17 or later, to run.
@@ -141,6 +142,27 @@ Autocompletion for attributes is triggered when an object is followed by a dot (
 
 
 ![Autocomplete](ext-images/autocomplete-part1.gif)
+
+## Map diagram
+
+The map diagram is a read-only drawing of the map, shown beside its FML file, like Markdown's preview. The FML text
+stays the only thing you edit.
+
+Open it on an `.fml` file with the "Open Map Diagram to the Side" button of the editor title bar, the command of the
+same name, or `Ctrl+K V` (`Cmd+K V` on macOS).
+
+- It starts on the **group overview**: one box per group of the map, and an arrow from each group to the groups it
+  calls. A dashed arrow is a call the engine resolves by the types of the source and target. A greyed group is defined
+  in an imported map.
+- Click a group to open its **group diagram**: the group's inputs and the variables its rules introduce, each rule
+  between the paths it reads and the paths it writes, and the groups it calls. "Overview" goes back.
+- Click a group or a rule to select it in the FML text; click a called group to open its diagram.
+- Drag to pan, use the mouse wheel to zoom, and "Fit" to see the whole diagram.
+- "Export SVG" saves the diagram as an SVG file, in the colours of the current theme.
+
+The diagram follows the active FML file and is rebuilt each time the file is saved. It comes from the validation
+server's parser, which is started if it is not running. When the map does not parse, the view shows the parser's
+message and a link to its position instead of the diagram.
 
 ## Contributing and support
 
