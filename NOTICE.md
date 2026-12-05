@@ -10,6 +10,10 @@ Third-party components used in this project:
 - HealexSystems.fhir-mapping-language-support (https://github.com/healexsystems/MappingLanguageExtension)
 
   Licensed under MIT License
+- elkjs (https://github.com/kieler/elkjs), bundled in the extension to lay out the map diagram
+
+  Licensed under the Eclipse Public License 2.0 (https://www.eclipse.org/legal/epl-2.0/). Its source code is
+  available from the project's repository.
 
 Test data:
 - The reference corpus (`fhir-mapbuilder-validation/src/test/resources/reference-corpus/`) contains StructureMaps,
