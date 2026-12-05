@@ -3,7 +3,8 @@
  * scene out, through elkjs. It checks properties of the scene, never exact coordinates.
  */
 import * as assert from "assert";
-import { buildGroupDiagram, buildOverview, type Scene } from "../../MapDiagram";
+import { buildGroupDiagram, buildOverview } from "../../MapDiagram";
+import type { Scene } from "../../MapDiagramScene";
 import type { StructureMapJson } from "../../ValidationServer";
 import { assertWellFormed, boxesOf, boxNamed, edgesBetween, edgesJoining, portOf } from "./_scene";
 

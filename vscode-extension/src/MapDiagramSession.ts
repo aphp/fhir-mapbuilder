@@ -3,23 +3,10 @@
  * turns each published parse of that file into a scene or an error, and answers the view's clicks. Pure, no `vscode`:
  * the view, the editors and the save dialog are narrow interfaces, adapted in `MapDiagramPanel`.
  */
-import type { Scene } from "./MapDiagram";
+import type { DiagramError, Scene, ScenePlace } from "./MapDiagramScene";
 import type { ParsedListener } from "./MapParse";
 import { tokenRangeEndingAt, type SourceRange, type SourceReference } from "./SourceLocator";
 import type { Result, ServerProblem, StructureMapJson } from "./ValidationServer";
-
-/** Which part of the map diagram of which file a scene is: the group overview, or the group diagram of `group`. */
-export interface ScenePlace {
-    file: string;
-    group?: string;
-}
-
-/** Why there is no diagram: the parser's message and, for a syntax error, its 1-based line and column. */
-export interface DiagramError {
-    message: string;
-    line?: number;
-    column?: number;
-}
 
 /** The seam between the session and what paints it: the webview panel, or a recording fake. */
 export interface View {

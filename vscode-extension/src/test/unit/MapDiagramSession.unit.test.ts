@@ -3,8 +3,8 @@
  * scene builders, a fake source locator and fake editors. No `vscode`.
  */
 import * as assert from "assert";
-import type { Scene } from "../../MapDiagram";
-import { DiagramError, FmlEditors, MapDiagramSession, SceneBuilders, ScenePlace, View } from "../../MapDiagramSession";
+import type { DiagramError, Scene, ScenePlace } from "../../MapDiagramScene";
+import { FmlEditors, MapDiagramSession, SceneBuilders, View } from "../../MapDiagramSession";
 import type { ParsedListener } from "../../MapParse";
 import type { SourceRange, SourceReference } from "../../SourceLocator";
 import type { Result, StructureMapJson } from "../../ValidationServer";

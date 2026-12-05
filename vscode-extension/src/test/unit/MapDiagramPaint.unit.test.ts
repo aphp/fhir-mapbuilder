@@ -3,7 +3,7 @@
  * Plain strings in and out, no DOM.
  */
 import * as assert from "assert";
-import type { Box, Scene } from "../../MapDiagram";
+import type { Box, Scene } from "../../MapDiagramScene";
 import { cssVariable, mapDiagramHtml, paintScene } from "../../MapDiagramPaint";
 
 function box(overrides: Partial<Box>): Box {

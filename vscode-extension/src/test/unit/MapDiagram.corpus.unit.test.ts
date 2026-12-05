@@ -5,7 +5,8 @@
 import * as assert from "assert";
 import * as fs from "fs";
 import * as path from "path";
-import { Box, buildGroupDiagram, buildOverview, Scene } from "../../MapDiagram";
+import { buildGroupDiagram, buildOverview } from "../../MapDiagram";
+import type { Box, Scene } from "../../MapDiagramScene";
 import type { StructureMapJson } from "../../ValidationServer";
 import { assertWellFormed, boxesOf, ownerOf } from "./_scene";
 

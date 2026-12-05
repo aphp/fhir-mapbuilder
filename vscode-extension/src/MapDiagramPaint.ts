@@ -1,25 +1,9 @@
 /**
- * What the map diagram webview paints (#314): the SVG of a scene, the page around it, and the messages the panel and
- * the webview exchange. Pure strings, no DOM and no `vscode`, so both the extension host and the webview script use it.
- * There is no layout here: every coordinate comes from the scene (`MapDiagram`).
+ * What the map diagram webview paints (#314): the SVG of a scene and the page around it. Pure strings, no DOM and no
+ * `vscode`, so both the extension host and the webview script use it. There is no layout here: every coordinate comes
+ * from the scene (`MapDiagram`). The webview script imports this module, never MapDiagram, which would bundle elkjs.
  */
-import type { Box, Scene } from "./MapDiagram";
-import type { DiagramError, ScenePlace } from "./MapDiagramSession";
-import type { SourceReference } from "./SourceLocator";
-
-/** From the panel to the webview. */
-export type HostMessage =
-    | { type: "scene"; scene: Scene; place: ScenePlace; title: string }
-    | { type: "error"; error: DiagramError; title: string }
-    | { type: "parsing"; title: string };
-
-/** From the webview to the panel; `ready` once its script listens, after each (re)load. */
-export type ViewMessage =
-    | { type: "ready" }
-    | { type: "reveal"; reference: SourceReference }
-    | { type: "revealPosition"; line: number; column: number }
-    | { type: "openGroup"; name?: string }
-    | { type: "exportSvg"; svg: string };
+import { BOX_KINDS, TEXT, type Box, type Scene } from "./MapDiagramScene";
 
 /**
  * The value of a theme variable: `var(…)` in the webview, so the diagram follows the theme as it changes; the value it
@@ -44,15 +28,9 @@ export const THEME = {
     variable: ["--vscode-charts-purple", "#652d90"],
     rule: ["--vscode-charts-orange", "#d18616"],
     call: ["--vscode-charts-yellow", "#bf8803"],
-    // Monospace, as the sizes of the scene are computed for (TEXT)
+    // Monospace, as the sizes of the scene are computed for (TEXT, MapDiagramScene)
     font: ["--vscode-editor-font-family", "Consolas, 'Courier New', monospace"],
 } as const;
-
-/**
- * Text metrics the scene's boxes are sized with (MapDiagram), in pixels: here, beside the font they are painted with.
- * The webview script imports this module, never MapDiagram, which would bundle elkjs into it.
- */
-export const TEXT = { charWidth: 7.5, lineHeight: 18, padding: 8 };
 
 /** 12px: a monospace glyph is at most 0.6em, 7.2px, within the 7.5px per character the boxes are sized for. */
 const FONT_SIZE = 12;
@@ -65,9 +43,7 @@ function escape(text: string): string {
 
 function style(theme: ThemeValue): string {
     const value = (key: keyof typeof THEME) => theme(THEME[key][0], THEME[key][1]);
-    const kinds = (["group", "source", "target", "variable", "rule", "call"] as const)
-        .map((kind) => `.${kind} rect{stroke:${value(kind)}}`)
-        .join("");
+    const kinds = BOX_KINDS.map((kind) => `.${kind} rect{stroke:${value(kind)}}`).join("");
     return (
         `svg{background:${value("background")}}` +
         `text{font-family:${value("font")};font-size:${FONT_SIZE}px;fill:${value("muted")};dominant-baseline:central}` +

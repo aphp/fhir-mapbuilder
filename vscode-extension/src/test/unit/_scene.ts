@@ -3,7 +3,7 @@
  * its public shape: boxes, ports and edges.
  */
 import * as assert from "assert";
-import type { Box, BoxKind, Edge, Port, Scene } from "../../MapDiagram";
+import type { Box, BoxKind, Edge, Port, Scene } from "../../MapDiagramScene";
 
 export function boxesOf(scene: Scene, kind: BoxKind): Box[] {
     return scene.boxes.filter((box) => box.kind === kind);

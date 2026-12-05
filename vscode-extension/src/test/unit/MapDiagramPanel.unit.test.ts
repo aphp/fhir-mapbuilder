@@ -4,8 +4,8 @@
  */
 import * as assert from "assert";
 import * as sinon from "sinon";
-import type { HostMessage, ViewMessage } from "../../MapDiagramPaint";
 import { MapDiagramPanel } from "../../MapDiagramPanel";
+import type { HostMessage, ViewMessage } from "../../MapDiagramScene";
 import type { ParsedListener } from "../../MapParse";
 import type { Result, StructureMapJson } from "../../ValidationServer";
 import { standardTeardown } from "./_helpers";
