@@ -5,6 +5,7 @@
  * This is the only module that knows the StructureMap shape. At the Matchbox 5 migration (#248), check it here.
  */
 import ELK, { ElkExtendedEdge, ElkNode } from "elkjs/lib/elk.bundled.js";
+import { TEXT } from "./MapDiagramPaint";
 import type { SourceReference } from "./SourceLocator";
 import type { StructureMapJson } from "./ValidationServer";
 
@@ -370,9 +371,6 @@ export async function buildGroupDiagram(structureMap: StructureMapJson, groupNam
 }
 
 // ---- Layout -------------------------------------------------------------------------------------------------------
-
-/** Text metrics the sizes are computed with; the webview paints with a font of this size (#314). */
-export const TEXT = { charWidth: 7.5, lineHeight: 18, padding: 8 };
 
 const elk = new ELK();
 
