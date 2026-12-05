@@ -405,6 +405,21 @@ suite("MapDiagram group diagram", () => {
         assertWellFormed(scene);
     });
 
+    test("still draws a rule whose context names no variable in scope, without its edge", async () => {
+        const stray = {
+            name: "stray",
+            source: [{ context: "nowhere", element: "a" }],
+            target: [tgt("a", { transform: "copy", parameter: [{ valueId: "nowhere" }] })],
+        };
+        const scene = await buildGroupDiagram(mainWith(stray), "Main");
+
+        assert.deepStrictEqual(
+            edgesBetween(scene, boxNamed(scene, "rule", "copy"), boxNamed(scene, "target", "tgt : B")).length,
+            1,
+        );
+        assert.strictEqual(scene.edges.length, 1);
+    });
+
     test("rejects a group the map does not have", async () => {
         await assert.rejects(buildGroupDiagram(mainWith(), "Nope"), /Nope/);
     });
