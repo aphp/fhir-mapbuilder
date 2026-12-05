@@ -52,6 +52,28 @@ suite("MapDiagramPaint", () => {
         assert.ok(svg.includes(">&#39;x&#39; &amp; &quot;y&quot;</text>"));
     });
 
+    test("never lets a scene that is not what its type says inject markup", () => {
+        // The webview gets the scene in a message: at run time, nothing guarantees its numbers and names
+        const injected = '"><script>alert(1)</script>' as never;
+        const svg = paintScene(
+            {
+                width: injected,
+                height: 200,
+                boxes: [
+                    box({
+                        kind: injected,
+                        x: injected,
+                        ports: [{ id: "p", side: "east", label: "", x: injected, y: 1 }],
+                    }),
+                ],
+                edges: [{ id: "e", from: "p", to: "p", style: injected, points: [{ x: injected, y: 2 }] }],
+            },
+            cssVariable,
+        );
+
+        assert.ok(!svg.includes("<script"), svg);
+    });
+
     test("a group of the overview opens and reveals; a call box opens; a rule box reveals", () => {
         const svg = paintScene(
             scene([
