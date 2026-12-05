@@ -141,3 +141,6 @@ canvas.addEventListener(
     },
     { passive: false },
 );
+
+// The panel sends again what it last showed: the webview is new, or reloaded after being hidden
+post({ type: "ready" });

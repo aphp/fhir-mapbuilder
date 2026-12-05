@@ -115,9 +115,36 @@
         "command": "fhirMapBuilder.InsertTemplate",
         "title": "Insert template FML",
         "category": "Files"
+      },
+      {
+        "command": "fhirMapBuilder.ShowMapDiagram",
+        "title": "Open Map Diagram to the Side",
+        "category": "FHIR MapBuilder",
+        "icon": "$(type-hierarchy)"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "fhirMapBuilder.ShowMapDiagram",
+        "key": "ctrl+k v",
+        "mac": "cmd+k v",
+        "when": "editorLangId == fml && resourceScheme == file"
       }
     ],
     "menus": {
+      "editor/title": [
+        {
+          "command": "fhirMapBuilder.ShowMapDiagram",
+          "group": "navigation",
+          "when": "editorLangId == fml && resourceScheme == file"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "fhirMapBuilder.ShowMapDiagram",
+          "when": "editorLangId == fml && resourceScheme == file"
+        }
+      ],
       "editor/context": [
         {
           "command": "fhirMapBuilder.ValidationWithDefaultFiles",
@@ -157,7 +184,7 @@
     "format": "prettier --write \"src/**/*.ts\"",
     "clean": "rimraf dist out",
     "pretest:unit": "npm run compile-tests",
-    "test:unit": "c8 --all --src src --exclude \"**/test/**\" --reporter=text-summary --reporter=lcov --report-dir coverage/unit --temp-directory coverage/.tmp-unit mocha --ui tdd --require ./out/test/unit/_setup.js \"out/test/unit/**/*.unit.test.js\"",
+    "test:unit": "c8 --all --src src --exclude \"**/test/**\" --exclude \"src/webview/**\" --reporter=text-summary --reporter=lcov --report-dir coverage/unit --temp-directory coverage/.tmp-unit mocha --ui tdd --require ./out/test/unit/_setup.js \"out/test/unit/**/*.unit.test.js\"",
     "test:integration": "vscode-test",
     "test": "npm run test:unit && npm run test:integration"
   },

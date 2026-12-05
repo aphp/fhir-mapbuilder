@@ -24,6 +24,20 @@ export enum ProgressLocation {
     Notification = 15,
 }
 
+export enum ViewColumn {
+    Active = -1,
+    Beside = -2,
+    One = 1,
+    Two = 2,
+}
+
+export enum TextEditorRevealType {
+    Default = 0,
+    InCenter = 1,
+    InCenterIfOutsideViewport = 2,
+    AtTop = 3,
+}
+
 export enum ConfigurationTarget {
     Global = 1,
     Workspace = 2,
@@ -50,8 +64,18 @@ export class CompletionItem {
 export class Uri {
     private constructor(public readonly fsPath: string) {}
 
+    readonly scheme = "file";
+
     static file(path: string): Uri {
         return new Uri(path);
+    }
+
+    static joinPath(base: Uri, ...segments: string[]): Uri {
+        return new Uri([base.fsPath, ...segments].join("/"));
+    }
+
+    toString(): string {
+        return this.fsPath;
     }
 }
 
@@ -158,6 +182,7 @@ export interface FileStatLike {
 export interface FileSystemLike {
     stat(uri: Uri): Promise<FileStatLike>;
     readFile(uri: Uri): Promise<Uint8Array>;
+    writeFile(uri: Uri, content: Uint8Array): Promise<void>;
     readDirectory(uri: Uri): Promise<Array<[string, FileType]>>;
 }
 
@@ -165,6 +190,7 @@ function makeFileSystem(): FileSystemLike {
     return {
         stat: () => Promise.resolve({ type: FileType.File, ctime: 0, mtime: 0, size: 0 }),
         readFile: () => Promise.resolve(new Uint8Array()),
+        writeFile: () => Promise.resolve(),
         readDirectory: () => Promise.resolve([]),
     };
 }
@@ -234,6 +260,11 @@ export const workspace = {
     findFiles(_include: string, ..._rest: unknown[]): Promise<Uri[]> {
         return Promise.resolve([]);
     },
+
+    // Stubbed by the suites that open documents (map diagram #314)
+    openTextDocument(_uri: Uri): Promise<unknown> {
+        return Promise.reject(new Error("openTextDocument is not stubbed"));
+    },
 };
 
 export const window = {
@@ -257,6 +288,25 @@ export const window = {
 
     showOpenDialog(..._args: unknown[]): Promise<Uri[] | undefined> {
         return Promise.resolve(undefined);
+    },
+
+    showSaveDialog(..._args: unknown[]): Promise<Uri | undefined> {
+        return Promise.resolve(undefined);
+    },
+
+    // The map diagram (#314): stubbed by its suites
+    visibleTextEditors: [] as unknown[],
+
+    createWebviewPanel(..._args: unknown[]): unknown {
+        throw new Error("createWebviewPanel is not stubbed");
+    },
+
+    onDidChangeActiveTextEditor(_listener: (editor: unknown) => void): DisposableLike {
+        return { dispose: () => {} };
+    },
+
+    showTextDocument(..._args: unknown[]): Promise<unknown> {
+        return Promise.reject(new Error("showTextDocument is not stubbed"));
     },
 
     async withProgress<R>(
@@ -334,6 +384,7 @@ export function resetVscodeMock(): void {
     workspace.workspaceFolders = undefined;
     workspace.fs = makeFileSystem();
     window.activeTextEditor = undefined;
+    window.visibleTextEditors = [];
     installedExtension = undefined;
     configStore.clear();
 }
@@ -350,6 +401,8 @@ export default {
     FileType,
     ProgressLocation,
     ConfigurationTarget,
+    ViewColumn,
+    TextEditorRevealType,
     CompletionItem,
     Diagnostic,
     DiagnosticSeverity,
