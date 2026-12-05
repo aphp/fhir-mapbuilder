@@ -37,10 +37,10 @@ class FakeBuilders implements SceneBuilders {
     private readonly pending: (() => void)[] = [];
 
     buildOverview = (structureMap: StructureMapJson) => this.answer(`overview of ${structureMap.name}`);
-    buildGroupDiagram = (structureMap: StructureMapJson, group: string) => {
+    buildGroupDiagram = (structureMap: StructureMapJson, group: string): Promise<Scene | undefined> => {
         const groups = (structureMap.group as { name: string }[]).map((candidate) => candidate.name);
         if (!groups.includes(group)) {
-            return Promise.reject(new Error(`The map has no group ${group}`));
+            return Promise.resolve(undefined);
         }
         return this.answer(`${group} of ${structureMap.name}`);
     };
@@ -379,6 +379,18 @@ suite("MapDiagramSession", () => {
         await settle();
 
         assert.deepStrictEqual(view.shown, [{ error: { message: "layout failed" }, file: A }]);
+    });
+
+    test("a group diagram that cannot be built is shown as an error, not replaced by the overview", async () => {
+        mapParse.results.set(A, parsed(map("a", "main", "sub")));
+        builders.buildGroupDiagram = () => Promise.reject(new Error("layout failed"));
+        session.open(A);
+        await settle();
+
+        view.openGroup("sub");
+        await settle();
+
+        assert.deepStrictEqual(view.last, { error: { message: "layout failed" }, file: A });
     });
 
     test("reveal asks the source locator for the range in the editor's text, and reveals it", async () => {

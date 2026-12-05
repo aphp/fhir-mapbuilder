@@ -118,7 +118,9 @@ suite("MapDiagram on the reference corpus", function () {
 
         test(`${id}: group diagrams`, async () => {
             for (const group of groupsOf(structureMap)) {
-                const scene = await buildGroupDiagram(structureMap, group.name);
+                const built = await buildGroupDiagram(structureMap, group.name);
+                assert.ok(built, `no group diagram for ${group.name}`);
+                const scene: Scene = built;
                 assertWellFormed(scene);
                 const inputs = new Set((group.input ?? []).map((input) => input.name));
 

@@ -3,12 +3,19 @@
  * scene out, through elkjs. It checks properties of the scene, never exact coordinates.
  */
 import * as assert from "assert";
-import { buildGroupDiagram, buildOverview } from "../../MapDiagram";
+import { buildGroupDiagram, buildOverview, type Scene } from "../../MapDiagram";
 import type { StructureMapJson } from "../../ValidationServer";
 import { assertWellFormed, boxesOf, boxNamed, edgesBetween, edgesJoining, portOf } from "./_scene";
 
 function map(body: Record<string, unknown>): StructureMapJson {
     return { resourceType: "StructureMap", name: "Test", ...body };
+}
+
+/** The group diagram of a group the map has. */
+async function groupDiagram(structureMap: StructureMapJson, name: string): Promise<Scene> {
+    const scene = await buildGroupDiagram(structureMap, name);
+    assert.ok(scene, `no group ${name}`);
+    return scene;
 }
 
 function group(name: string, rule: unknown[] = [], extra: Record<string, unknown> = {}) {
@@ -160,7 +167,7 @@ suite("MapDiagram group diagram", () => {
             source: [src("name", { variable: "n" })],
             target: [tgt("identifier", { transform: "copy", parameter: [{ valueId: "n" }] })],
         };
-        const scene = await buildGroupDiagram(mainWith(rule), "Main");
+        const scene = await groupDiagram(mainWith(rule), "Main");
 
         const source = boxNamed(scene, "source", "src : A");
         const target = boxNamed(scene, "target", "tgt : B");
@@ -204,7 +211,7 @@ suite("MapDiagram group diagram", () => {
                 }),
             ],
         });
-        const scene = await buildGroupDiagram(structureMap, "Main");
+        const scene = await groupDiagram(structureMap, "Main");
 
         const two = boxNamed(scene, "rule", "evaluate, copy");
         assert.ok(two.lines.includes("two"), two.lines.join("|"));
@@ -224,7 +231,7 @@ suite("MapDiagram group diagram", () => {
             source: [src("a", { variable: "vvv" })],
             target: [tgt("a", { variable: "vvv", transform: "create" })],
         };
-        const scene = await buildGroupDiagram(mainWith(shortcut), "Main");
+        const scene = await groupDiagram(mainWith(shortcut), "Main");
 
         const copy = boxNamed(scene, "rule", "copy");
         assert.strictEqual(boxesOf(scene, "variable").length, 0);
@@ -253,7 +260,7 @@ suite("MapDiagram group diagram", () => {
             target: [tgt("entry", { variable: "e" })],
             rule: [nested(child)],
         });
-        const scene = await buildGroupDiagram(
+        const scene = await groupDiagram(
             mainWith(parent("first", "firstCode"), parent("second", "secondCode")),
             "Main",
         );
@@ -298,7 +305,7 @@ suite("MapDiagram group diagram", () => {
             { name: "i", mode: "source", type: "I" },
             { name: "tgt", mode: "target", type: "B" },
         ];
-        const scene = await buildGroupDiagram(
+        const scene = await groupDiagram(
             map({ group: [group("Main", [shadowing, later], { input: inputs })] }),
             "Main",
         );
@@ -325,7 +332,7 @@ suite("MapDiagram group diagram", () => {
                 { name: "Elsewhere", variable: ["i"] },
             ],
         };
-        const scene = await buildGroupDiagram(mainWith(rule), "Main");
+        const scene = await groupDiagram(mainWith(rule), "Main");
 
         const rule_ = boxNamed(scene, "rule", "create");
         const child = boxNamed(scene, "call", "Child");
@@ -355,7 +362,7 @@ suite("MapDiagram group diagram", () => {
                 tgt("y", { transform: "truncate", parameter: [{ valueId: "a" }, { valueInteger: 3 }] }),
             ],
         };
-        const scene = await buildGroupDiagram(mainWith(rule), "Main");
+        const scene = await groupDiagram(mainWith(rule), "Main");
 
         assert.deepStrictEqual(boxNamed(scene, "rule", "copy, truncate").lines, [
             "guarded",
@@ -386,7 +393,7 @@ suite("MapDiagram group diagram", () => {
                 },
             ],
         };
-        const scene = await buildGroupDiagram(mainWith(rule), "Main");
+        const scene = await groupDiagram(mainWith(rule), "Main");
 
         const then = boxNamed(scene, "rule", "then");
         const make = boxNamed(scene, "rule", "create");
@@ -407,7 +414,7 @@ suite("MapDiagram group diagram", () => {
             source: [{ context: "nowhere", element: "a" }],
             target: [tgt("a", { transform: "copy", parameter: [{ valueId: "nowhere" }] })],
         };
-        const scene = await buildGroupDiagram(mainWith(stray), "Main");
+        const scene = await groupDiagram(mainWith(stray), "Main");
 
         assert.deepStrictEqual(
             edgesBetween(scene, boxNamed(scene, "rule", "copy"), boxNamed(scene, "target", "tgt : B")).length,
@@ -416,7 +423,7 @@ suite("MapDiagram group diagram", () => {
         assert.strictEqual(scene.edges.length, 1);
     });
 
-    test("rejects a group the map does not have", async () => {
-        await assert.rejects(buildGroupDiagram(mainWith(), "Nope"), /Nope/);
+    test("has no diagram for a group the map does not have", async () => {
+        assert.strictEqual(await buildGroupDiagram(mainWith(), "Nope"), undefined);
     });
 });

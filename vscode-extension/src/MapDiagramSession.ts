@@ -50,7 +50,8 @@ export interface MapParseSource {
 /** The map diagram module (#313). */
 export interface SceneBuilders {
     buildOverview(structureMap: StructureMapJson): Promise<Scene>;
-    buildGroupDiagram(structureMap: StructureMapJson, group: string): Promise<Scene>;
+    /** Undefined when the map has no group of this name; rejects when the diagram cannot be built. */
+    buildGroupDiagram(structureMap: StructureMapJson, group: string): Promise<Scene | undefined>;
 }
 
 /** The FML editors of the window, by file path. */
@@ -202,13 +203,10 @@ export class MapDiagramSession {
         group: string | undefined,
     ): Promise<{ scene: Scene; place: ScenePlace }> {
         if (group !== undefined) {
-            try {
-                return {
-                    scene: await this.deps.builders.buildGroupDiagram(structureMap, group),
-                    place: { file, group },
-                };
-            } catch {
-                // The group is gone from the map: back to the overview
+            const scene = await this.deps.builders.buildGroupDiagram(structureMap, group);
+            // Undefined when the group is gone from the map: back to the overview
+            if (scene !== undefined) {
+                return { scene, place: { file, group } };
             }
         }
         return { scene: await this.deps.builders.buildOverview(structureMap), place: { file } };
