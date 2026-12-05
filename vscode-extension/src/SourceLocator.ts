@@ -113,3 +113,22 @@ export function locate(fmlText: string, reference: SourceReference): SourceRange
     }
     return { start: groupStart, end: fmlText.length };
 }
+
+const WORD_CHAR = /[A-Za-z0-9_]/;
+
+/**
+ * The 0-based, end-exclusive span of the token that ends at the lexer's 1-based `column`. The lexer marks where the
+ * offending token ends, not where it starts, so the start is found by scanning back over word characters. When no
+ * word ends there, the span is the single character before the column.
+ */
+export function tokenRangeEndingAt(lineText: string, column: number): { start: number; end: number } {
+    const end = Math.min(Math.max(column - 1, 0), lineText.length);
+    let start = end;
+    while (start > 0 && WORD_CHAR.test(lineText[start - 1])) {
+        start--;
+    }
+    if (start === end && end > 0) {
+        start = end - 1;
+    }
+    return { start, end };
+}

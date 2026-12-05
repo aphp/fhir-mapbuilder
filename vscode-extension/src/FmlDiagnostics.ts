@@ -1,8 +1,8 @@
 import { readFileSync } from "fs";
 import { Diagnostic, DiagnosticCollection, DiagnosticSeverity, Range, Uri } from "vscode";
+import { tokenRangeEndingAt } from "./SourceLocator";
 import { Result } from "./ValidationServer";
 
-const WORD_CHAR = /[A-Za-z0-9_]/;
 const SOURCE = "FHIR MapBuilder";
 
 /**
@@ -42,21 +42,4 @@ function readLine(filePath: string, line: number): string {
     } catch {
         return ""; // the diagnostic still lands on the right line
     }
-}
-
-/**
- * The 0-based, end-exclusive span of the token that ends at the lexer's 1-based `column`. The lexer marks where the
- * offending token ends, not where it starts, so the start is found by scanning back over word characters. When no
- * word ends there, the span is the single character before the column.
- */
-export function tokenRangeEndingAt(lineText: string, column: number): { start: number; end: number } {
-    const end = Math.min(Math.max(column - 1, 0), lineText.length);
-    let start = end;
-    while (start > 0 && WORD_CHAR.test(lineText[start - 1])) {
-        start--;
-    }
-    if (start === end && end > 0) {
-        start = end - 1;
-    }
-    return { start, end };
 }
