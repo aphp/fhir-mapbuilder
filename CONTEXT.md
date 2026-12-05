@@ -39,3 +39,7 @@ _Avoid_: Map graph, call graph
 **Group diagram**:
 The part of a map diagram that shows, inside one group, how data flows from its variables through its rules to other variables and to the groups it calls.
 _Avoid_: Rule graph, flow chart
+
+**Source locator**:
+What finds, in the FML text, the group or rule a map diagram box stands for, so a click on the box can select it in the editor.
+_Avoid_: Source map, position index
