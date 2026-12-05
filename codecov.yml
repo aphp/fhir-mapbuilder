@@ -58,9 +58,13 @@ flags:
 # dans le calcul. Le reste de `config/` compte : `ApiTokenFilter` est le code
 # d'authentification du serveur. `ch/ahdis/**` est la copie de LazyTerminologyLoader
 # de matchbox (#276) : code amont, non instrumenté par JaCoCo, à retirer avec #248.
+# `src/webview/**` est le script DOM de la webview du diagramme de map (#314) : il
+# ne tourne que dans le navigateur, ni sous Node ni dans l'hôte d'extension ; sa
+# logique de dessin est dans `MapDiagramPaint.ts`, qui compte.
 ignore:
   - "**/src/main/java/ch/ahdis/**"
   - "**/MatchBoxApplication.java"
   - "**/model/**"
   - "**/config/MatchboxEngineConfig.java"
   - "**/test/**"
+  - "vscode-extension/src/webview/**"

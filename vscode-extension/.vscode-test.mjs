@@ -21,7 +21,9 @@ export default defineConfig({
 	coverage: {
 		reporter: ['text-summary', 'lcov'],
 		output: './coverage',
-		exclude: ['**/node_modules/**', '**/test/**'],
+		// `src/webview/**` : script DOM de la webview du diagramme (#314), chargé
+		// par le navigateur seulement ; vérifié par captures et à la main.
+		exclude: ['**/node_modules/**', '**/test/**', '**/src/webview/**'],
 		// `includeAll` : chaque fichier de `srcDir` (`src`, défini sur l'entrée
 		// `tests` ci-dessus) apparaît dans le lcov même s'il n'est chargé par
 		// aucun test, avec son vrai dénominateur de lignes (sinon un fichier non
