@@ -1,5 +1,109 @@
 {
-  "body" : "structureMap is parsed!",
-  "contentType" : "text/plain;charset=UTF-8",
+  "body" : {
+    "description" : "Mapping Observation laboratory resources to Measurement OMOP Domain",
+    "group" : [ {
+      "documentation" : "imports \"https://aphp.github.io/IG-fhir-dm/StructureMap/ComplexMeasurement\"\r\nimports \"https://aphp.github.io/IG-fhir-dm/StructureMap/*Measurement\"",
+      "input" : [ {
+        "mode" : "source",
+        "name" : "src",
+        "type" : "LabObs"
+      }, {
+        "mode" : "target",
+        "name" : "tgtBundle",
+        "type" : "LogicalBundle"
+      } ],
+      "name" : "Observation",
+      "rule" : [ {
+        "name" : "setId",
+        "source" : [ {
+          "context" : "src"
+        } ],
+        "target" : [ {
+          "context" : "tgtBundle",
+          "contextType" : "variable",
+          "element" : "logicalId",
+          "transform" : "uuid"
+        } ]
+      }, {
+        "name" : "setType",
+        "source" : [ {
+          "context" : "src"
+        } ],
+        "target" : [ {
+          "context" : "tgtBundle",
+          "contextType" : "variable",
+          "element" : "type",
+          "parameter" : [ {
+            "valueString" : "transaction"
+          } ],
+          "transform" : "copy"
+        } ]
+      }, {
+        "name" : "newEntrySimpleObservation",
+        "rule" : [ {
+          "name" : "createSimpleObservation",
+          "rule" : [ {
+            "dependent" : [ {
+              "name" : "SimpleObservation",
+              "variable" : [ "src", "newMeasurement" ]
+            } ],
+            "name" : "transformSimpleObservation",
+            "source" : [ {
+              "context" : "src"
+            } ]
+          } ],
+          "source" : [ {
+            "context" : "src"
+          } ],
+          "target" : [ {
+            "context" : "newEntry",
+            "contextType" : "variable",
+            "element" : "measurement",
+            "parameter" : [ {
+              "valueString" : "MeasurementTable"
+            } ],
+            "transform" : "create",
+            "variable" : "newMeasurement"
+          } ]
+        } ],
+        "source" : [ {
+          "condition" : "code.coding.code in ('14682-9' | '22664-7' | '77147-7')",
+          "context" : "src"
+        } ],
+        "target" : [ {
+          "context" : "tgtBundle",
+          "contextType" : "variable",
+          "element" : "entry",
+          "variable" : "newEntry"
+        } ]
+      } ],
+      "typeMode" : "none"
+    } ],
+    "id" : "CoreFHIR2OMOPMeasurement",
+    "import" : [ "https://aphp.github.io/IG-fhir-dm/StructureMap/CoreSimpleObservation2OMOPMeasurement" ],
+    "name" : "CoreFHIR2OMOPMeasurement",
+    "resourceType" : "StructureMap",
+    "status" : "draft",
+    "structure" : [ {
+      "alias" : "LabObs",
+      "mode" : "source",
+      "url" : "http://hl7.org/fhir/StructureDefinition/Observation"
+    }, {
+      "alias" : "LogicalBundle",
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/logical-bundle"
+    }, {
+      "alias" : "MeasurementTable",
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-measurement"
+    } ],
+    "text" : {
+      "div" : "<div xmlns=\"http://www.w3.org/1999/xhtml\"><pre>/// url = 'https://aphp.github.io/IG-fhir-dm/StructureMap/CoreFHIR2OMOPMeasurement'\r\n/// name = 'CoreFHIR2OMOPMeasurement'\r\n/// title = 'Mapping Observation laboratory resources to Measurement OMOP Domain'\r\n/// status = 'draft'\r\n\r\nuses &quot;http://hl7.org/fhir/StructureDefinition/Observation&quot; alias LabObs as source\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/logical-bundle&quot; alias LogicalBundle as target\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-measurement&quot; alias MeasurementTable as target\r\n\r\nimports &quot;https://aphp.github.io/IG-fhir-dm/StructureMap/CoreSimpleObservation2OMOPMeasurement&quot;\r\n\r\n// imports &quot;https://aphp.github.io/IG-fhir-dm/StructureMap/ComplexMeasurement&quot;\r\n// imports &quot;https://aphp.github.io/IG-fhir-dm/StructureMap/*Measurement&quot;\r\ngroup Observation(source src : LabObs, target tgtBundle : LogicalBundle) {\r\n  src -&gt; tgtBundle.logicalId = uuid() &quot;setId&quot;;\r\n  src -&gt; tgtBundle.type = 'transaction' &quot;setType&quot;;\r\n  src where (code.coding.code in ('14682-9' | '22664-7' | '77147-7')) -&gt; tgtBundle.entry as newEntry then {\r\n    src -&gt; newEntry.measurement = create('MeasurementTable') as newMeasurement then {\r\n      src then SimpleObservation(src, newMeasurement) &quot;transformSimpleObservation&quot;;\r\n    } &quot;createSimpleObservation&quot;;\r\n  } &quot;newEntrySimpleObservation&quot;;\r\n}\r\n\r\n</pre></div>",
+      "status" : "generated"
+    },
+    "title" : "Mapping Observation laboratory resources to Measurement OMOP Domain",
+    "url" : "https://aphp.github.io/IG-fhir-dm/StructureMap/CoreFHIR2OMOPMeasurement"
+  },
+  "contentType" : "application/fhir+json;charset=UTF-8",
   "status" : 200
 }

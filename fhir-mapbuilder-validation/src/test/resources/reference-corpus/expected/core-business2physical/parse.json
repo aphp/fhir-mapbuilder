@@ -1,5 +1,985 @@
 {
-  "body" : "structureMap is parsed!",
-  "contentType" : "text/plain;charset=UTF-8",
+  "body" : {
+    "description" : "Alignement de l'expression de besoin vers le modèle physique du DPI dans le cadre de l'usage Core",
+    "group" : [ {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "srcQR",
+        "type" : "QR"
+      }, {
+        "mode" : "target",
+        "name" : "tgtDS",
+        "type" : "DataSet"
+      } ],
+      "name" : "init",
+      "rule" : [ {
+        "name" : "setId",
+        "source" : [ {
+          "context" : "srcQR"
+        } ],
+        "target" : [ {
+          "context" : "tgtDS",
+          "contextType" : "variable",
+          "element" : "logicalId",
+          "transform" : "uuid"
+        } ]
+      }, {
+        "name" : "setTgtVar",
+        "rule" : [ {
+          "name" : "setPatientId",
+          "rule" : [ {
+            "name" : "selectPatientIdentifier",
+            "rule" : [ {
+              "name" : "setIdentifierValue",
+              "rule" : [ {
+                "name" : "navigationToSocioDemoData",
+                "rule" : [ {
+                  "dependent" : [ {
+                    "name" : "Patient",
+                    "variable" : [ "srcSubjectId", "srcSocioDemoDataItem", "newPatient" ]
+                  } ],
+                  "name" : "setPatient",
+                  "source" : [ {
+                    "context" : "srcSocioDemoDataItem"
+                  } ],
+                  "target" : [ {
+                    "context" : "tgtDS",
+                    "contextType" : "variable",
+                    "element" : "patient",
+                    "parameter" : [ {
+                      "valueString" : "PatientTable"
+                    } ],
+                    "transform" : "create",
+                    "variable" : "newPatient"
+                  } ]
+                }, {
+                  "dependent" : [ {
+                    "name" : "Environement",
+                    "variable" : [ "srcSubjectId", "srcEnvItem", "newAddress" ]
+                  } ],
+                  "name" : "setEnvironnement",
+                  "source" : [ {
+                    "condition" : "linkId = '5491974639955'",
+                    "context" : "srcSocioDemoDataItem",
+                    "element" : "item",
+                    "variable" : "srcEnvItem"
+                  } ],
+                  "target" : [ {
+                    "context" : "tgtDS",
+                    "contextType" : "variable",
+                    "element" : "address",
+                    "parameter" : [ {
+                      "valueString" : "AddressTable"
+                    } ],
+                    "transform" : "create",
+                    "variable" : "newAddress"
+                  } ]
+                } ],
+                "source" : [ {
+                  "condition" : "linkId = '4647259356106'",
+                  "context" : "srcQR",
+                  "element" : "item",
+                  "variable" : "srcSocioDemoDataItem"
+                } ]
+              }, {
+                "name" : "navigationToPMSIData",
+                "rule" : [ {
+                  "name" : "setPMSISexe",
+                  "rule" : [ {
+                    "name" : "SetPMSISexeAnswer",
+                    "rule" : [ {
+                      "name" : "SetPMSISexeValue",
+                      "source" : [ {
+                        "context" : "srcPMSISexeAnswer",
+                        "element" : "value",
+                        "type" : "Coding",
+                        "variable" : "srcPMSISexeValueCoding"
+                      } ],
+                      "target" : [ {
+                        "context" : "tgtPatient",
+                        "contextType" : "variable",
+                        "element" : "gender",
+                        "parameter" : [ {
+                          "valueString" : "%srcPMSISexeValueCoding.code"
+                        } ],
+                        "transform" : "evaluate"
+                      } ]
+                    } ],
+                    "source" : [ {
+                      "context" : "srcPMSISexeItem",
+                      "element" : "answer",
+                      "variable" : "srcPMSISexeAnswer"
+                    } ]
+                  } ],
+                  "source" : [ {
+                    "condition" : "linkId = '3894630481120'",
+                    "context" : "srcPMSIDataItem",
+                    "element" : "item",
+                    "variable" : "srcPMSISexeItem"
+                  } ]
+                }, {
+                  "dependent" : [ {
+                    "name" : "PMSIDiag",
+                    "variable" : [ "srcSubjectId", "srcPMSIDiagItem", "newDiag" ]
+                  } ],
+                  "name" : "navigationToPMSIDiag",
+                  "source" : [ {
+                    "condition" : "linkId = '9391816419630'",
+                    "context" : "srcPMSIDataItem",
+                    "element" : "item",
+                    "variable" : "srcPMSIDiagItem"
+                  } ],
+                  "target" : [ {
+                    "context" : "tgtDS",
+                    "contextType" : "variable",
+                    "element" : "diag",
+                    "parameter" : [ {
+                      "valueString" : "DiagTable"
+                    } ],
+                    "transform" : "create",
+                    "variable" : "newDiag"
+                  } ]
+                }, {
+                  "dependent" : [ {
+                    "name" : "PMSIActe",
+                    "variable" : [ "srcSubjectId", "srcPMSIActeItem", "newActe" ]
+                  } ],
+                  "name" : "navigationToPMSIDiag",
+                  "source" : [ {
+                    "condition" : "linkId = '591926901726'",
+                    "context" : "srcPMSIDataItem",
+                    "element" : "item",
+                    "variable" : "srcPMSIActeItem"
+                  } ],
+                  "target" : [ {
+                    "context" : "tgtDS",
+                    "contextType" : "variable",
+                    "element" : "acte",
+                    "parameter" : [ {
+                      "valueString" : "ActeTable"
+                    } ],
+                    "transform" : "create",
+                    "variable" : "newActe"
+                  } ]
+                } ],
+                "source" : [ {
+                  "condition" : "linkId = '2825244231605'",
+                  "context" : "srcQR",
+                  "element" : "item",
+                  "variable" : "srcPMSIDataItem"
+                } ]
+              } ],
+              "source" : [ {
+                "context" : "srcSubjectIdentifier",
+                "element" : "value",
+                "variable" : "srcSubjectId"
+              } ]
+            } ],
+            "source" : [ {
+              "condition" : "system = 'https://dpi.exemple/Patient/PatientNi'",
+              "context" : "srcSubject",
+              "element" : "identifier",
+              "variable" : "srcSubjectIdentifier"
+            } ]
+          } ],
+          "source" : [ {
+            "context" : "srcQR",
+            "element" : "subject",
+            "variable" : "srcSubject"
+          } ]
+        } ],
+        "source" : [ {
+          "context" : "srcQR"
+        } ],
+        "target" : [ {
+          "context" : "tgtDS",
+          "contextType" : "variable",
+          "element" : "patient",
+          "variable" : "tgtPatient"
+        }, {
+          "context" : "tgtDS",
+          "contextType" : "variable",
+          "element" : "sejour",
+          "variable" : "tgtSejour"
+        }, {
+          "context" : "tgtDS",
+          "contextType" : "variable",
+          "element" : "biology",
+          "variable" : "tgtBiol"
+        }, {
+          "context" : "tgtDS",
+          "contextType" : "variable",
+          "element" : "clinical",
+          "variable" : "tgtClin"
+        }, {
+          "context" : "tgtDS",
+          "contextType" : "variable",
+          "element" : "medicationPre",
+          "variable" : "tgtMedPre"
+        }, {
+          "context" : "tgtDS",
+          "contextType" : "variable",
+          "element" : "medicationAdm",
+          "variable" : "tgtMedAdm"
+        } ]
+      } ],
+      "typeMode" : "types"
+    }, {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "srcSubjectId"
+      }, {
+        "mode" : "source",
+        "name" : "srcSocioDemoDataItem"
+      }, {
+        "mode" : "target",
+        "name" : "newPatient",
+        "type" : "PatientTable"
+      } ],
+      "name" : "Patient",
+      "rule" : [ {
+        "name" : "navigationToPatientId",
+        "rule" : [ {
+          "name" : "setNom",
+          "rule" : [ {
+            "name" : "setNomAnswer",
+            "rule" : [ {
+              "name" : "SetNomValue",
+              "source" : [ {
+                "context" : "srcNomAnswer",
+                "element" : "value",
+                "type" : "string",
+                "variable" : "srcNomValue"
+              } ],
+              "target" : [ {
+                "context" : "newPatient",
+                "contextType" : "variable",
+                "element" : "name",
+                "parameter" : [ {
+                  "valueId" : "srcNomValue"
+                } ],
+                "transform" : "copy"
+              } ]
+            } ],
+            "source" : [ {
+              "context" : "srcNomItem",
+              "element" : "answer",
+              "variable" : "srcNomAnswer"
+            } ]
+          } ],
+          "source" : [ {
+            "condition" : "linkId = '8605698058770'",
+            "context" : "srcPatientIdItem",
+            "element" : "item",
+            "variable" : "srcNomItem"
+          } ]
+        }, {
+          "name" : "setPrenom",
+          "rule" : [ {
+            "name" : "setPrenomAnswer",
+            "rule" : [ {
+              "name" : "SetPrenomValue",
+              "source" : [ {
+                "context" : "srcPrenomAnswer",
+                "element" : "value",
+                "type" : "string",
+                "variable" : "srcPrenomValue"
+              } ],
+              "target" : [ {
+                "context" : "newPatient",
+                "contextType" : "variable",
+                "element" : "firstName",
+                "parameter" : [ {
+                  "valueId" : "srcPrenomValue"
+                } ],
+                "transform" : "copy"
+              } ]
+            } ],
+            "source" : [ {
+              "context" : "srcPrenomItem",
+              "element" : "answer",
+              "variable" : "srcPrenomAnswer"
+            } ]
+          } ],
+          "source" : [ {
+            "condition" : "linkId = '6214879623503'",
+            "context" : "srcPatientIdItem",
+            "element" : "item",
+            "variable" : "srcPrenomItem"
+          } ]
+        }, {
+          "name" : "setNIR",
+          "rule" : [ {
+            "name" : "setNIRAnswer",
+            "rule" : [ {
+              "name" : "SetNIRValue",
+              "source" : [ {
+                "context" : "srcNIRAnswer",
+                "element" : "value",
+                "type" : "string",
+                "variable" : "srcNIRValue"
+              } ],
+              "target" : [ {
+                "context" : "newPatient",
+                "contextType" : "variable",
+                "element" : "nir",
+                "parameter" : [ {
+                  "valueId" : "srcNIRValue"
+                } ],
+                "transform" : "copy"
+              } ]
+            } ],
+            "source" : [ {
+              "context" : "srcNIRItem",
+              "element" : "answer",
+              "variable" : "srcNIRAnswer"
+            } ]
+          } ],
+          "source" : [ {
+            "condition" : "linkId = '5711960356160'",
+            "context" : "srcPatientIdItem",
+            "element" : "item",
+            "variable" : "srcNIRItem"
+          } ]
+        }, {
+          "name" : "setDDN",
+          "rule" : [ {
+            "name" : "setDDNAnswer",
+            "rule" : [ {
+              "name" : "SetDDNValue",
+              "source" : [ {
+                "context" : "srcDDNAnswer",
+                "element" : "value",
+                "type" : "date",
+                "variable" : "srcDDNValue"
+              } ],
+              "target" : [ {
+                "context" : "newPatient",
+                "contextType" : "variable",
+                "element" : "birthDate",
+                "parameter" : [ {
+                  "valueId" : "srcDDNValue"
+                } ],
+                "transform" : "copy"
+              } ]
+            } ],
+            "source" : [ {
+              "context" : "srcDDNItem",
+              "element" : "answer",
+              "variable" : "srcDDNAnswer"
+            } ]
+          } ],
+          "source" : [ {
+            "condition" : "linkId = '5036133558154'",
+            "context" : "srcPatientIdItem",
+            "element" : "item",
+            "variable" : "srcDDNItem"
+          } ]
+        }, {
+          "name" : "setDDD",
+          "rule" : [ {
+            "name" : "setDDDAnswer",
+            "rule" : [ {
+              "name" : "SetDDDValue",
+              "source" : [ {
+                "context" : "srcDDDAnswer",
+                "element" : "value",
+                "type" : "date",
+                "variable" : "srcDDDValue"
+              } ]
+            } ],
+            "source" : [ {
+              "context" : "srcDDDItem",
+              "element" : "answer",
+              "variable" : "srcDDDAnswer"
+            } ]
+          }, {
+            "name" : "setDDDSource",
+            "rule" : [ {
+              "name" : "setDDDSourceAnswer",
+              "rule" : [ {
+                "name" : "SetDDDSourceValue",
+                "source" : [ {
+                  "context" : "srcDDDSourceAnswer",
+                  "element" : "value",
+                  "type" : "Coding",
+                  "variable" : "srcDDDSourceValue"
+                } ]
+              } ],
+              "source" : [ {
+                "context" : "srcDDDSourceItem",
+                "element" : "answer",
+                "variable" : "srcDDDSourceAnswer"
+              } ]
+            } ],
+            "source" : [ {
+              "condition" : "linkId = '9098810065693'",
+              "context" : "srcDDDItem",
+              "element" : "item",
+              "variable" : "srcDDDSourceItem"
+            } ]
+          } ],
+          "source" : [ {
+            "condition" : "linkId = '5036133558154'",
+            "context" : "srcPatientIdItem",
+            "element" : "item",
+            "variable" : "srcDDDItem"
+          } ]
+        }, {
+          "name" : "SetGemRank",
+          "rule" : [ {
+            "name" : "SetGemRankAnswer",
+            "rule" : [ {
+              "name" : "SetGemRankValue",
+              "source" : [ {
+                "context" : "srcGemRankAnswer",
+                "element" : "value",
+                "type" : "integer",
+                "variable" : "srcGemRankValue"
+              } ]
+            } ],
+            "source" : [ {
+              "context" : "srcGemRankItem",
+              "element" : "answer",
+              "variable" : "srcGemRankAnswer"
+            } ]
+          } ],
+          "source" : [ {
+            "condition" : "linkId = '6931296968515'",
+            "context" : "srcPatientIdItem",
+            "element" : "item",
+            "variable" : "srcGemRankItem"
+          } ]
+        } ],
+        "source" : [ {
+          "condition" : "linkId = '2958000860428'",
+          "context" : "srcSocioDemoDataItem",
+          "element" : "item",
+          "variable" : "srcPatientIdItem"
+        } ]
+      } ],
+      "typeMode" : "none"
+    }, {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "srcSubjectId"
+      }, {
+        "mode" : "source",
+        "name" : "srcEnvItem"
+      }, {
+        "mode" : "target",
+        "name" : "newAddress",
+        "type" : "AddressTable"
+      } ],
+      "name" : "Environement",
+      "rule" : [ {
+        "name" : "navigationToGeocod",
+        "rule" : [ {
+          "name" : "setAddressPatientRef",
+          "source" : [ {
+            "context" : "srcGeocodItem"
+          } ],
+          "target" : [ {
+            "context" : "newAddressPatient",
+            "contextType" : "variable",
+            "element" : "reference",
+            "parameter" : [ {
+              "valueString" : "'PatientCore/' + %srcSubjectId.toString()"
+            } ],
+            "transform" : "evaluate"
+          } ]
+        }, {
+          "name" : "setLat",
+          "rule" : [ {
+            "name" : "setLatAnswer",
+            "rule" : [ {
+              "name" : "SetLatValue",
+              "source" : [ {
+                "context" : "srcLatAnswer",
+                "element" : "value",
+                "type" : "decimal",
+                "variable" : "srcLatValue"
+              } ],
+              "target" : [ {
+                "context" : "newAddress",
+                "contextType" : "variable",
+                "element" : "latitude",
+                "parameter" : [ {
+                  "valueId" : "srcLatValue"
+                } ],
+                "transform" : "copy"
+              } ]
+            } ],
+            "source" : [ {
+              "context" : "srcLatItem",
+              "element" : "answer",
+              "variable" : "srcLatAnswer"
+            } ]
+          } ],
+          "source" : [ {
+            "condition" : "linkId = '3709843054556'",
+            "context" : "srcGeocodItem",
+            "element" : "item",
+            "variable" : "srcLatItem"
+          } ]
+        }, {
+          "name" : "setLong",
+          "rule" : [ {
+            "name" : "setLongAnswer",
+            "rule" : [ {
+              "name" : "SetLongValue",
+              "source" : [ {
+                "context" : "srcLongAnswer",
+                "element" : "value",
+                "type" : "decimal",
+                "variable" : "srcLongValue"
+              } ],
+              "target" : [ {
+                "context" : "newAddress",
+                "contextType" : "variable",
+                "element" : "longitude",
+                "parameter" : [ {
+                  "valueId" : "srcLongValue"
+                } ],
+                "transform" : "copy"
+              } ]
+            } ],
+            "source" : [ {
+              "context" : "srcLongItem",
+              "element" : "answer",
+              "variable" : "srcLongAnswer"
+            } ]
+          } ],
+          "source" : [ {
+            "condition" : "linkId = '7651448032665'",
+            "context" : "srcGeocodItem",
+            "element" : "item",
+            "variable" : "srcLongItem"
+          } ]
+        }, {
+          "name" : "setGeocodDate",
+          "rule" : [ {
+            "name" : "setGeocodDateAnswer",
+            "rule" : [ {
+              "name" : "SetGeocodDateValue",
+              "source" : [ {
+                "context" : "srcGeocodDateAnswer",
+                "element" : "value",
+                "type" : "date",
+                "variable" : "srcGeocodDateValue"
+              } ]
+            } ],
+            "source" : [ {
+              "context" : "srcGeocodDateItem",
+              "element" : "answer",
+              "variable" : "srcGeocodDateAnswer"
+            } ]
+          } ],
+          "source" : [ {
+            "condition" : "linkId = '1185653257776'",
+            "context" : "srcGeocodItem",
+            "element" : "item",
+            "variable" : "srcGeocodDateItem"
+          } ]
+        } ],
+        "source" : [ {
+          "condition" : "linkId = '3816475533472'",
+          "context" : "srcEnvItem",
+          "element" : "item",
+          "variable" : "srcGeocodItem"
+        } ],
+        "target" : [ {
+          "context" : "newAddress",
+          "contextType" : "variable",
+          "element" : "patientNi",
+          "variable" : "newAddressPatient"
+        } ]
+      }, {
+        "name" : "setIris",
+        "rule" : [ {
+          "name" : "setIrisAnswer",
+          "rule" : [ {
+            "name" : "SetIrisValue",
+            "source" : [ {
+              "context" : "srcIrisAnswer",
+              "element" : "value",
+              "type" : "Coding",
+              "variable" : "srcIrisValue"
+            } ]
+          } ],
+          "source" : [ {
+            "context" : "srcIrisItem",
+            "element" : "answer",
+            "variable" : "srcIrisAnswer"
+          } ]
+        }, {
+          "name" : "setIrisDate",
+          "rule" : [ {
+            "name" : "setIrisDateAnswer",
+            "rule" : [ {
+              "name" : "SetIrisDateValue",
+              "source" : [ {
+                "context" : "srcIrisDateAnswer",
+                "element" : "value",
+                "type" : "date",
+                "variable" : "srcIrisDateValue"
+              } ]
+            } ],
+            "source" : [ {
+              "context" : "srcIrisDateItem",
+              "element" : "answer",
+              "variable" : "srcIrisDateAnswer"
+            } ]
+          } ],
+          "source" : [ {
+            "condition" : "linkId = '4999580038872'",
+            "context" : "srcIrisItem",
+            "element" : "item",
+            "variable" : "srcIrisDateItem"
+          } ]
+        } ],
+        "source" : [ {
+          "condition" : "linkId = '7621032273792'",
+          "context" : "srcEnvItem",
+          "element" : "item",
+          "variable" : "srcIrisItem"
+        } ]
+      } ],
+      "typeMode" : "none"
+    }, {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "srcSubjectId"
+      }, {
+        "mode" : "source",
+        "name" : "srcPMSIDiagItem"
+      }, {
+        "mode" : "target",
+        "name" : "newDiag",
+        "type" : "DiagTable"
+      } ],
+      "name" : "PMSIDiag",
+      "rule" : [ {
+        "name" : "setDiagPatient",
+        "rule" : [ {
+          "name" : "setDiagPatientRef",
+          "source" : [ {
+            "context" : "srcPMSIDiagItem"
+          } ],
+          "target" : [ {
+            "context" : "newDiagPatient",
+            "contextType" : "variable",
+            "element" : "reference",
+            "parameter" : [ {
+              "valueString" : "'PatientCore/' + %srcSubjectId.toString()"
+            } ],
+            "transform" : "evaluate"
+          } ]
+        } ],
+        "source" : [ {
+          "context" : "srcPMSIDiagItem"
+        } ],
+        "target" : [ {
+          "context" : "newDiag",
+          "contextType" : "variable",
+          "element" : "patientNi",
+          "variable" : "newDiagPatient"
+        } ]
+      }, {
+        "name" : "SetPMSIDiagDate",
+        "rule" : [ {
+          "name" : "SetPMSIDiagDateAnswer",
+          "rule" : [ {
+            "name" : "SetPMSIDiagDateValue",
+            "source" : [ {
+              "context" : "srcPMSIDiagDateAnswer",
+              "element" : "value",
+              "type" : "date",
+              "variable" : "srcPMSIDiagDateValue"
+            } ]
+          } ],
+          "source" : [ {
+            "context" : "srcPMSIDiagDateItem",
+            "element" : "answer",
+            "variable" : "srcPMSIDiagDateAnswer"
+          } ]
+        } ],
+        "source" : [ {
+          "condition" : "linkId = '7114466839467'",
+          "context" : "srcPMSIDiagItem",
+          "element" : "item",
+          "variable" : "srcPMSIDiagDateItem"
+        } ]
+      }, {
+        "name" : "SetPMSIDiagType",
+        "rule" : [ {
+          "name" : "SetPMSIDiagTypeAnswer",
+          "rule" : [ {
+            "name" : "SetPMSIDiagTypeValue",
+            "source" : [ {
+              "context" : "srcPMSIDiagTypeAnswer",
+              "element" : "value",
+              "type" : "Coding",
+              "variable" : "srcPMSIDiagTypeValueCoding"
+            } ],
+            "target" : [ {
+              "context" : "newDiag",
+              "contextType" : "variable",
+              "element" : "codeType",
+              "parameter" : [ {
+                "valueString" : "%srcPMSIDiagTypeValueCoding.display"
+              } ],
+              "transform" : "evaluate"
+            } ]
+          } ],
+          "source" : [ {
+            "context" : "srcPMSIDiagTypeItem",
+            "element" : "answer",
+            "variable" : "srcPMSIDiagTypeAnswer"
+          } ]
+        } ],
+        "source" : [ {
+          "condition" : "linkId = '6427586743735'",
+          "context" : "srcPMSIDiagItem",
+          "element" : "item",
+          "variable" : "srcPMSIDiagTypeItem"
+        } ]
+      }, {
+        "name" : "SetPMSIDiagCode",
+        "rule" : [ {
+          "name" : "SetPMSIDiagCodeAnswer",
+          "rule" : [ {
+            "name" : "SetPMSIDiagCodeValue",
+            "source" : [ {
+              "context" : "srcPMSIDiagCodeAnswer",
+              "element" : "value",
+              "type" : "Coding",
+              "variable" : "srcPMSIDiagCodeValueCoding"
+            } ],
+            "target" : [ {
+              "context" : "newDiag",
+              "contextType" : "variable",
+              "element" : "code",
+              "parameter" : [ {
+                "valueString" : "%srcPMSIDiagCodeValueCoding.code"
+              } ],
+              "transform" : "evaluate"
+            } ]
+          } ],
+          "source" : [ {
+            "context" : "srcPMSIDiagCodeItem",
+            "element" : "answer",
+            "variable" : "srcPMSIDiagCodeAnswer"
+          } ]
+        } ],
+        "source" : [ {
+          "condition" : "linkId = '5505101189372'",
+          "context" : "srcPMSIDiagItem",
+          "element" : "item",
+          "variable" : "srcPMSIDiagCodeItem"
+        } ]
+      } ],
+      "typeMode" : "none"
+    }, {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "srcSubjectId"
+      }, {
+        "mode" : "source",
+        "name" : "srcPMSIActeItem"
+      }, {
+        "mode" : "target",
+        "name" : "newActe",
+        "type" : "ActeTable"
+      } ],
+      "name" : "PMSIActe",
+      "rule" : [ {
+        "name" : "setActePatient",
+        "rule" : [ {
+          "name" : "setActePatientRef",
+          "source" : [ {
+            "context" : "srcPMSIActeItem"
+          } ],
+          "target" : [ {
+            "context" : "newActePatient",
+            "contextType" : "variable",
+            "element" : "reference",
+            "parameter" : [ {
+              "valueString" : "'PatientCore/' + %srcSubjectId.toString()"
+            } ],
+            "transform" : "evaluate"
+          } ]
+        } ],
+        "source" : [ {
+          "context" : "srcPMSIActeItem"
+        } ],
+        "target" : [ {
+          "context" : "newActe",
+          "contextType" : "variable",
+          "element" : "patientNi",
+          "variable" : "newActePatient"
+        } ]
+      }, {
+        "name" : "SetPMSIActeDateRec",
+        "rule" : [ {
+          "name" : "SetPMSIActeDateRecAnswer",
+          "rule" : [ {
+            "name" : "SetPMSIActeDateRecValue",
+            "source" : [ {
+              "context" : "srcPMSIActeDateRecAnswer",
+              "element" : "value",
+              "type" : "date",
+              "variable" : "srcPMSIActeDateRecValue"
+            } ]
+          } ],
+          "source" : [ {
+            "context" : "srcPMSIActeDateRecItem",
+            "element" : "answer",
+            "variable" : "srcPMSIActeDateRecAnswer"
+          } ]
+        } ],
+        "source" : [ {
+          "condition" : "linkId = '9436509453137'",
+          "context" : "srcPMSIActeItem",
+          "element" : "item",
+          "variable" : "srcPMSIActeDateRecItem"
+        } ]
+      }, {
+        "name" : "SetPMSIActeDate",
+        "rule" : [ {
+          "name" : "SetPMSIActeDateAnswer",
+          "rule" : [ {
+            "name" : "SetPMSIActeDateValue",
+            "source" : [ {
+              "context" : "srcPMSIActeDateAnswer",
+              "element" : "value",
+              "type" : "dateTime",
+              "variable" : "srcPMSIActeDateValue"
+            } ],
+            "target" : [ {
+              "context" : "newActe",
+              "contextType" : "variable",
+              "element" : "dateStart",
+              "parameter" : [ {
+                "valueId" : "srcPMSIActeDateValue"
+              } ],
+              "transform" : "copy"
+            }, {
+              "context" : "newActe",
+              "contextType" : "variable",
+              "element" : "dateEnd",
+              "parameter" : [ {
+                "valueId" : "srcPMSIActeDateValue"
+              } ],
+              "transform" : "copy"
+            } ]
+          } ],
+          "source" : [ {
+            "context" : "srcPMSIActeDateItem",
+            "element" : "answer",
+            "variable" : "srcPMSIActeDateAnswer"
+          } ]
+        } ],
+        "source" : [ {
+          "condition" : "linkId = '5066866286682'",
+          "context" : "srcPMSIActeItem",
+          "element" : "item",
+          "variable" : "srcPMSIActeDateItem"
+        } ]
+      }, {
+        "name" : "SetPMSIActeCode",
+        "rule" : [ {
+          "name" : "SetPMSIActeCodeAnswer",
+          "rule" : [ {
+            "name" : "SetPMSIActeCodeValue",
+            "source" : [ {
+              "context" : "srcPMSIActeCodeAnswer",
+              "element" : "value",
+              "type" : "Coding",
+              "variable" : "srcPMSIActeCodeValueCoding"
+            } ],
+            "target" : [ {
+              "context" : "newActe",
+              "contextType" : "variable",
+              "element" : "code",
+              "parameter" : [ {
+                "valueString" : "%srcPMSIActeCodeValueCoding.code"
+              } ],
+              "transform" : "evaluate"
+            } ]
+          } ],
+          "source" : [ {
+            "context" : "srcPMSIActeCodeItem",
+            "element" : "answer",
+            "variable" : "srcPMSIActeCodeAnswer"
+          } ]
+        } ],
+        "source" : [ {
+          "condition" : "linkId = '7758110033600'",
+          "context" : "srcPMSIActeItem",
+          "element" : "item",
+          "variable" : "srcPMSIActeCodeItem"
+        } ]
+      } ],
+      "typeMode" : "none"
+    } ],
+    "id" : "CoreBusiness2Physical",
+    "name" : "CoreBusiness2Physical",
+    "resourceType" : "StructureMap",
+    "status" : "draft",
+    "structure" : [ {
+      "alias" : "QR",
+      "documentation" : "Alignement entre le modèle métier et le ùodèle physique du DPI",
+      "mode" : "source",
+      "url" : "http://hl7.org/fhir/StructureDefinition/QuestionnaireResponse"
+    }, {
+      "alias" : "DataSet",
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreDataSet"
+    }, {
+      "alias" : "PatientTable",
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CorePatient"
+    }, {
+      "alias" : "AddressTable",
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreAddress"
+    }, {
+      "alias" : "SejourTable",
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreSejour"
+    }, {
+      "alias" : "BiologyTable",
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreBiology"
+    }, {
+      "alias" : "ClinicalTable",
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreClinical"
+    }, {
+      "alias" : "DiagTable",
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreDiag"
+    }, {
+      "alias" : "ActeTable",
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreActe"
+    }, {
+      "alias" : "MedicationAdmTable",
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreMedicationAdm"
+    }, {
+      "alias" : "MedicationPreTable",
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreMedicationPre"
+    } ],
+    "text" : {
+      "div" : "<div xmlns=\"http://www.w3.org/1999/xhtml\"><pre>/// url = 'https://aphp.github.io/IG-fhir-dm/StructureMap/CoreBusiness2Physical'\r\n/// name = 'CoreBusiness2Physical'\r\n/// title = 'Alignement de l\\'expression de besoin vers le modèle physique du DPI dans le cadre de l\\'usage Core'\r\n/// status = 'draft'\r\n\r\n// Alignement entre le modèle métier et le ùodèle physique du DPI\r\nuses &quot;http://hl7.org/fhir/StructureDefinition/QuestionnaireResponse&quot; alias QR as source\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreDataSet&quot; alias DataSet as target\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/CorePatient&quot; alias PatientTable as target\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreAddress&quot; alias AddressTable as target\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreSejour&quot; alias SejourTable as target\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreBiology&quot; alias BiologyTable as target\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreClinical&quot; alias ClinicalTable as target\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreDiag&quot; alias DiagTable as target\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreActe&quot; alias ActeTable as target\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreMedicationAdm&quot; alias MedicationAdmTable as target\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreMedicationPre&quot; alias MedicationPreTable as target\r\n\r\ngroup init(source srcQR : QR, target tgtDS : DataSet) &lt;&lt;types&gt;&gt; {\r\n  srcQR -&gt; tgtDS.logicalId = uuid() &quot;setId&quot;;\r\n  srcQR -&gt; tgtDS.patient as tgtPatient, tgtDS.sejour as tgtSejour, tgtDS.biology as tgtBiol, tgtDS.clinical as tgtClin, tgtDS.medicationPre as tgtMedPre, tgtDS.medicationAdm as tgtMedAdm then {\r\n    srcQR.subject as srcSubject then {\r\n      srcSubject.identifier as srcSubjectIdentifier where (system = 'https://dpi.exemple/Patient/PatientNi') then {\r\n        srcSubjectIdentifier.value as srcSubjectId then {\r\n          srcQR.item as srcSocioDemoDataItem where (linkId = '4647259356106') then {\r\n            srcSocioDemoDataItem -&gt; tgtDS.patient = create('PatientTable') as newPatient then Patient(srcSubjectId, srcSocioDemoDataItem, newPatient) &quot;setPatient&quot;;\r\n            srcSocioDemoDataItem.item as srcEnvItem where (linkId = '5491974639955') -&gt; tgtDS.address = create('AddressTable') as newAddress then Environement(srcSubjectId, srcEnvItem, newAddress) &quot;setEnvironnement&quot;;\r\n          } &quot;navigationToSocioDemoData&quot;;\r\n          srcQR.item as srcPMSIDataItem where (linkId = '2825244231605') then {\r\n            srcPMSIDataItem.item as srcPMSISexeItem where (linkId = '3894630481120') then {\r\n              srcPMSISexeItem.answer as srcPMSISexeAnswer then {\r\n                srcPMSISexeAnswer.value : Coding as srcPMSISexeValueCoding -&gt; tgtPatient.gender = (%srcPMSISexeValueCoding.code) &quot;SetPMSISexeValue&quot;;\r\n              } &quot;SetPMSISexeAnswer&quot;;\r\n            } &quot;setPMSISexe&quot;;\r\n            srcPMSIDataItem.item as srcPMSIDiagItem where (linkId = '9391816419630') -&gt; tgtDS.diag = create('DiagTable') as newDiag then PMSIDiag(srcSubjectId, srcPMSIDiagItem, newDiag) &quot;navigationToPMSIDiag&quot;;\r\n            srcPMSIDataItem.item as srcPMSIActeItem where (linkId = '591926901726') -&gt; tgtDS.acte = create('ActeTable') as newActe then PMSIActe(srcSubjectId, srcPMSIActeItem, newActe) &quot;navigationToPMSIDiag&quot;;\r\n          } &quot;navigationToPMSIData&quot;;\r\n        } &quot;setIdentifierValue&quot;;\r\n      } &quot;selectPatientIdentifier&quot;;\r\n    } &quot;setPatientId&quot;;\r\n  } &quot;setTgtVar&quot;;\r\n}\r\n\r\ngroup Patient(source srcSubjectId, source srcSocioDemoDataItem, target newPatient : PatientTable) {\r\n  srcSocioDemoDataItem.item as srcPatientIdItem where (linkId = '2958000860428') then {\r\n    srcPatientIdItem.item as srcNomItem where (linkId = '8605698058770') then {\r\n      srcNomItem.answer as srcNomAnswer then {\r\n        srcNomAnswer.value : string as srcNomValue -&gt; newPatient.name = srcNomValue &quot;SetNomValue&quot;;\r\n      } &quot;setNomAnswer&quot;;\r\n    } &quot;setNom&quot;;\r\n    srcPatientIdItem.item as srcPrenomItem where (linkId = '6214879623503') then {\r\n      srcPrenomItem.answer as srcPrenomAnswer then {\r\n        srcPrenomAnswer.value : string as srcPrenomValue -&gt; newPatient.firstName = srcPrenomValue &quot;SetPrenomValue&quot;;\r\n      } &quot;setPrenomAnswer&quot;;\r\n    } &quot;setPrenom&quot;;\r\n    srcPatientIdItem.item as srcNIRItem where (linkId = '5711960356160') then {\r\n      srcNIRItem.answer as srcNIRAnswer then {\r\n        srcNIRAnswer.value : string as srcNIRValue -&gt; newPatient.nir = srcNIRValue &quot;SetNIRValue&quot;;\r\n      } &quot;setNIRAnswer&quot;;\r\n    } &quot;setNIR&quot;;\r\n    srcPatientIdItem.item as srcDDNItem where (linkId = '5036133558154') then {\r\n      srcDDNItem.answer as srcDDNAnswer then {\r\n        srcDDNAnswer.value : date as srcDDNValue -&gt; newPatient.birthDate = srcDDNValue &quot;SetDDNValue&quot;;\r\n      } &quot;setDDNAnswer&quot;;\r\n    } &quot;setDDN&quot;;\r\n    srcPatientIdItem.item as srcDDDItem where (linkId = '5036133558154') then {\r\n      srcDDDItem.answer as srcDDDAnswer then {\r\n        srcDDDAnswer.value : date as srcDDDValue &quot;SetDDDValue&quot;;\r\n      } &quot;setDDDAnswer&quot;;\r\n      srcDDDItem.item as srcDDDSourceItem where (linkId = '9098810065693') then {\r\n        srcDDDSourceItem.answer as srcDDDSourceAnswer then {\r\n          srcDDDSourceAnswer.value : Coding as srcDDDSourceValue &quot;SetDDDSourceValue&quot;;\r\n        } &quot;setDDDSourceAnswer&quot;;\r\n      } &quot;setDDDSource&quot;;\r\n    } &quot;setDDD&quot;;\r\n    srcPatientIdItem.item as srcGemRankItem where (linkId = '6931296968515') then {\r\n      srcGemRankItem.answer as srcGemRankAnswer then {\r\n        srcGemRankAnswer.value : integer as srcGemRankValue &quot;SetGemRankValue&quot;;\r\n      } &quot;SetGemRankAnswer&quot;;\r\n    } &quot;SetGemRank&quot;;\r\n  } &quot;navigationToPatientId&quot;;\r\n}\r\n\r\ngroup Environement(source srcSubjectId, source srcEnvItem, target newAddress : AddressTable) {\r\n  srcEnvItem.item as srcGeocodItem where (linkId = '3816475533472') -&gt; newAddress.patientNi as newAddressPatient then {\r\n    srcGeocodItem -&gt; newAddressPatient.reference = ('PatientCore/' + %srcSubjectId.toString()) &quot;setAddressPatientRef&quot;;\r\n    srcGeocodItem.item as srcLatItem where (linkId = '3709843054556') then {\r\n      srcLatItem.answer as srcLatAnswer then {\r\n        srcLatAnswer.value : decimal as srcLatValue -&gt; newAddress.latitude = srcLatValue &quot;SetLatValue&quot;;\r\n      } &quot;setLatAnswer&quot;;\r\n    } &quot;setLat&quot;;\r\n    srcGeocodItem.item as srcLongItem where (linkId = '7651448032665') then {\r\n      srcLongItem.answer as srcLongAnswer then {\r\n        srcLongAnswer.value : decimal as srcLongValue -&gt; newAddress.longitude = srcLongValue &quot;SetLongValue&quot;;\r\n      } &quot;setLongAnswer&quot;;\r\n    } &quot;setLong&quot;;\r\n    srcGeocodItem.item as srcGeocodDateItem where (linkId = '1185653257776') then {\r\n      srcGeocodDateItem.answer as srcGeocodDateAnswer then {\r\n        srcGeocodDateAnswer.value : date as srcGeocodDateValue &quot;SetGeocodDateValue&quot;;\r\n      } &quot;setGeocodDateAnswer&quot;;\r\n    } &quot;setGeocodDate&quot;;\r\n  } &quot;navigationToGeocod&quot;;\r\n  srcEnvItem.item as srcIrisItem where (linkId = '7621032273792') then {\r\n    srcIrisItem.answer as srcIrisAnswer then {\r\n      srcIrisAnswer.value : Coding as srcIrisValue &quot;SetIrisValue&quot;;\r\n    } &quot;setIrisAnswer&quot;;\r\n    srcIrisItem.item as srcIrisDateItem where (linkId = '4999580038872') then {\r\n      srcIrisDateItem.answer as srcIrisDateAnswer then {\r\n        srcIrisDateAnswer.value : date as srcIrisDateValue &quot;SetIrisDateValue&quot;;\r\n      } &quot;setIrisDateAnswer&quot;;\r\n    } &quot;setIrisDate&quot;;\r\n  } &quot;setIris&quot;;\r\n}\r\n\r\ngroup PMSIDiag(source srcSubjectId, source srcPMSIDiagItem, target newDiag : DiagTable) {\r\n  srcPMSIDiagItem -&gt; newDiag.patientNi as newDiagPatient then {\r\n    srcPMSIDiagItem -&gt; newDiagPatient.reference = ('PatientCore/' + %srcSubjectId.toString()) &quot;setDiagPatientRef&quot;;\r\n  } &quot;setDiagPatient&quot;;\r\n  srcPMSIDiagItem.item as srcPMSIDiagDateItem where (linkId = '7114466839467') then {\r\n    srcPMSIDiagDateItem.answer as srcPMSIDiagDateAnswer then {\r\n      srcPMSIDiagDateAnswer.value : date as srcPMSIDiagDateValue &quot;SetPMSIDiagDateValue&quot;;\r\n    } &quot;SetPMSIDiagDateAnswer&quot;;\r\n  } &quot;SetPMSIDiagDate&quot;;\r\n  srcPMSIDiagItem.item as srcPMSIDiagTypeItem where (linkId = '6427586743735') then {\r\n    srcPMSIDiagTypeItem.answer as srcPMSIDiagTypeAnswer then {\r\n      srcPMSIDiagTypeAnswer.value : Coding as srcPMSIDiagTypeValueCoding -&gt; newDiag.codeType = (%srcPMSIDiagTypeValueCoding.display) &quot;SetPMSIDiagTypeValue&quot;;\r\n    } &quot;SetPMSIDiagTypeAnswer&quot;;\r\n  } &quot;SetPMSIDiagType&quot;;\r\n  srcPMSIDiagItem.item as srcPMSIDiagCodeItem where (linkId = '5505101189372') then {\r\n    srcPMSIDiagCodeItem.answer as srcPMSIDiagCodeAnswer then {\r\n      srcPMSIDiagCodeAnswer.value : Coding as srcPMSIDiagCodeValueCoding -&gt; newDiag.code = (%srcPMSIDiagCodeValueCoding.code) &quot;SetPMSIDiagCodeValue&quot;;\r\n    } &quot;SetPMSIDiagCodeAnswer&quot;;\r\n  } &quot;SetPMSIDiagCode&quot;;\r\n}\r\n\r\ngroup PMSIActe(source srcSubjectId, source srcPMSIActeItem, target newActe : ActeTable) {\r\n  srcPMSIActeItem -&gt; newActe.patientNi as newActePatient then {\r\n    srcPMSIActeItem -&gt; newActePatient.reference = ('PatientCore/' + %srcSubjectId.toString()) &quot;setActePatientRef&quot;;\r\n  } &quot;setActePatient&quot;;\r\n  srcPMSIActeItem.item as srcPMSIActeDateRecItem where (linkId = '9436509453137') then {\r\n    srcPMSIActeDateRecItem.answer as srcPMSIActeDateRecAnswer then {\r\n      srcPMSIActeDateRecAnswer.value : date as srcPMSIActeDateRecValue &quot;SetPMSIActeDateRecValue&quot;;\r\n    } &quot;SetPMSIActeDateRecAnswer&quot;;\r\n  } &quot;SetPMSIActeDateRec&quot;;\r\n  srcPMSIActeItem.item as srcPMSIActeDateItem where (linkId = '5066866286682') then {\r\n    srcPMSIActeDateItem.answer as srcPMSIActeDateAnswer then {\r\n      srcPMSIActeDateAnswer.value : dateTime as srcPMSIActeDateValue -&gt; newActe.dateStart = srcPMSIActeDateValue, newActe.dateEnd = srcPMSIActeDateValue &quot;SetPMSIActeDateValue&quot;;\r\n    } &quot;SetPMSIActeDateAnswer&quot;;\r\n  } &quot;SetPMSIActeDate&quot;;\r\n  srcPMSIActeItem.item as srcPMSIActeCodeItem where (linkId = '7758110033600') then {\r\n    srcPMSIActeCodeItem.answer as srcPMSIActeCodeAnswer then {\r\n      srcPMSIActeCodeAnswer.value : Coding as srcPMSIActeCodeValueCoding -&gt; newActe.code = (%srcPMSIActeCodeValueCoding.code) &quot;SetPMSIActeCodeValue&quot;;\r\n    } &quot;SetPMSIActeCodeAnswer&quot;;\r\n  } &quot;SetPMSIActeCode&quot;;\r\n}\r\n\r\n</pre></div>",
+      "status" : "generated"
+    },
+    "title" : "Alignement de l'expression de besoin vers le modèle physique du DPI dans le cadre de l'usage Core",
+    "url" : "https://aphp.github.io/IG-fhir-dm/StructureMap/CoreBusiness2Physical"
+  },
+  "contentType" : "application/fhir+json;charset=UTF-8",
   "status" : 200
 }

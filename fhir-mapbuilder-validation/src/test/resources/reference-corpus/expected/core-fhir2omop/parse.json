@@ -1,5 +1,98 @@
 {
-  "body" : "structureMap is parsed!",
-  "contentType" : "text/plain;charset=UTF-8",
+  "body" : {
+    "description" : "Cette ressource présente les spécifications de l'alignement entre les ressources FHIR vers les tables correspodantes du CDM OMOP.",
+    "group" : [ {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "src",
+        "type" : "Bundle"
+      }, {
+        "mode" : "target",
+        "name" : "tgtBundle",
+        "type" : "LogicalBundle"
+      } ],
+      "name" : "Bundle",
+      "rule" : [ {
+        "name" : "setId",
+        "source" : [ {
+          "context" : "src"
+        } ],
+        "target" : [ {
+          "context" : "tgtBundle",
+          "contextType" : "variable",
+          "element" : "logicalId",
+          "transform" : "uuid"
+        } ]
+      }, {
+        "name" : "setType",
+        "source" : [ {
+          "context" : "src"
+        } ],
+        "target" : [ {
+          "context" : "tgtBundle",
+          "contextType" : "variable",
+          "element" : "type",
+          "parameter" : [ {
+            "valueString" : "transaction"
+          } ],
+          "transform" : "copy"
+        } ]
+      }, {
+        "name" : "entryLoop4Patient",
+        "rule" : [ {
+          "dependent" : [ {
+            "name" : "Patient",
+            "variable" : [ "srcPatient", "tgtBundle" ]
+          } ],
+          "name" : "addPatient",
+          "source" : [ {
+            "context" : "srcEntry",
+            "element" : "resource",
+            "variable" : "srcResource"
+          } ],
+          "target" : [ {
+            "contextType" : "variable",
+            "parameter" : [ {
+              "valueString" : "%srcResource.as(FHIR.Patient)"
+            } ],
+            "transform" : "evaluate",
+            "variable" : "srcPatient"
+          } ]
+        } ],
+        "source" : [ {
+          "condition" : "srcEntry.resource.is(FHIR.Patient)",
+          "context" : "src",
+          "element" : "entry",
+          "variable" : "srcEntry"
+        } ]
+      } ],
+      "typeMode" : "types"
+    } ],
+    "id" : "CoreFHIR2OMOP",
+    "import" : [ "https://aphp.github.io/IG-fhir-dm/StructureMap/CoreFHIRPatient2OMOP" ],
+    "name" : "CoreFHIR2OMOP",
+    "resourceType" : "StructureMap",
+    "status" : "draft",
+    "structure" : [ {
+      "alias" : "Bundle",
+      "mode" : "source",
+      "url" : "http://hl7.org/fhir/StructureDefinition/Bundle"
+    }, {
+      "alias" : "Patient",
+      "mode" : "source",
+      "url" : "http://hl7.org/fhir/StructureDefinition/Patient"
+    }, {
+      "alias" : "LogicalBundle",
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/logical-bundle"
+    } ],
+    "text" : {
+      "div" : "<div xmlns=\"http://www.w3.org/1999/xhtml\"><pre>/// url = 'https://aphp.github.io/IG-fhir-dm/StructureMap/CoreFHIR2OMOP'\r\n/// name = 'CoreFHIR2OMOP'\r\n/// title = 'FHIR resources to Tables CDM OMOP'\r\n/// status = 'draft'\r\n/// description = 'Cette ressource présente les spécifications de l\\'alignement entre les ressources FHIR vers les tables correspodantes du CDM OMOP.'\r\n\r\nuses &quot;http://hl7.org/fhir/StructureDefinition/Bundle&quot; alias Bundle as source\r\nuses &quot;http://hl7.org/fhir/StructureDefinition/Patient&quot; alias Patient as source\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/logical-bundle&quot; alias LogicalBundle as target\r\n\r\nimports &quot;https://aphp.github.io/IG-fhir-dm/StructureMap/CoreFHIRPatient2OMOP&quot;\r\n\r\ngroup Bundle(source src : Bundle, target tgtBundle : LogicalBundle) &lt;&lt;types&gt;&gt; {\r\n  src -&gt; tgtBundle.logicalId = uuid() &quot;setId&quot;;\r\n  src -&gt; tgtBundle.type = 'transaction' &quot;setType&quot;;\r\n  src.entry as srcEntry where (srcEntry.resource.is(FHIR.Patient)) then {\r\n    srcEntry.resource as srcResource -&gt; (%srcResource.as(FHIR.Patient)) as srcPatient then Patient(srcPatient, tgtBundle) &quot;addPatient&quot;;\r\n  } &quot;entryLoop4Patient&quot;;\r\n}\r\n\r\n</pre></div>",
+      "status" : "generated"
+    },
+    "title" : "FHIR resources to Tables CDM OMOP",
+    "url" : "https://aphp.github.io/IG-fhir-dm/StructureMap/CoreFHIR2OMOP"
+  },
+  "contentType" : "application/fhir+json;charset=UTF-8",
   "status" : 200
 }

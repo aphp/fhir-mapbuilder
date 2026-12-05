@@ -1,5 +1,185 @@
 {
-  "body" : "structureMap is parsed!",
-  "contentType" : "text/plain;charset=UTF-8",
+  "body" : {
+    "description" : "Mapping FHIR Patient resource to OMOP Person",
+    "group" : [ {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "src",
+        "type" : "Patient"
+      }, {
+        "mode" : "target",
+        "name" : "tgt",
+        "type" : "PersonTable"
+      } ],
+      "name" : "Person",
+      "rule" : [ {
+        "name" : "id",
+        "source" : [ {
+          "context" : "src",
+          "element" : "id",
+          "variable" : "srcId"
+        } ],
+        "target" : [ {
+          "context" : "tgt",
+          "contextType" : "variable",
+          "element" : "not_a_column",
+          "parameter" : [ {
+            "valueId" : "srcId"
+          } ],
+          "transform" : "copy"
+        } ]
+      }, {
+        "name" : "gender",
+        "rule" : [ {
+          "name" : "refConcept",
+          "rule" : [ {
+            "name" : "ref",
+            "source" : [ {
+              "context" : "srcGender"
+            } ],
+            "target" : [ {
+              "contextType" : "variable",
+              "parameter" : [ {
+                "valueId" : "srcGender"
+              }, {
+                "valueString" : "https://aphp.github.io/IG-fhir-dm/ConceptMap/hl7-gender-to-ohdsi-gender"
+              }, {
+                "valueString" : "code"
+              } ],
+              "transform" : "translate",
+              "variable" : "genderCode"
+            }, {
+              "context" : "tgtReference",
+              "contextType" : "variable",
+              "element" : "reference",
+              "parameter" : [ {
+                "valueString" : "Concept/"
+              }, {
+                "valueId" : "genderCode"
+              } ],
+              "transform" : "append"
+            } ]
+          } ],
+          "source" : [ {
+            "context" : "srcGender"
+          } ],
+          "target" : [ {
+            "context" : "tgt",
+            "contextType" : "variable",
+            "element" : "gender_concept_id",
+            "parameter" : [ {
+              "valueString" : "Reference"
+            } ],
+            "transform" : "create",
+            "variable" : "tgtReference"
+          } ]
+        }, {
+          "name" : "sourceGender",
+          "source" : [ {
+            "context" : "srcGender"
+          } ],
+          "target" : [ {
+            "context" : "tgt",
+            "contextType" : "variable",
+            "element" : "gender_source_value",
+            "parameter" : [ {
+              "valueId" : "srcGender"
+            } ],
+            "transform" : "copy"
+          } ]
+        } ],
+        "source" : [ {
+          "context" : "src",
+          "element" : "gender",
+          "variable" : "srcGender"
+        } ]
+      }, {
+        "name" : "birthDate",
+        "rule" : [ {
+          "name" : "dateTime",
+          "source" : [ {
+            "context" : "srcBirthDate"
+          } ],
+          "target" : [ {
+            "context" : "tgt",
+            "contextType" : "variable",
+            "element" : "birth_datetime",
+            "parameter" : [ {
+              "valueId" : "srcBirthDate"
+            } ],
+            "transform" : "copy"
+          } ]
+        }, {
+          "name" : "year",
+          "source" : [ {
+            "context" : "srcBirthDate"
+          } ],
+          "target" : [ {
+            "context" : "tgt",
+            "contextType" : "variable",
+            "element" : "year_of_birth",
+            "parameter" : [ {
+              "valueString" : "%srcBirthDate.toString().substring(0, 4).toInteger()"
+            } ],
+            "transform" : "evaluate"
+          } ]
+        }, {
+          "name" : "month",
+          "source" : [ {
+            "context" : "srcBirthDate"
+          } ],
+          "target" : [ {
+            "context" : "tgt",
+            "contextType" : "variable",
+            "element" : "month_of_birth",
+            "parameter" : [ {
+              "valueString" : "%srcBirthDate.toString().substring(5, 2).toInteger()"
+            } ],
+            "transform" : "evaluate"
+          } ]
+        }, {
+          "name" : "day",
+          "source" : [ {
+            "context" : "srcBirthDate"
+          } ],
+          "target" : [ {
+            "context" : "tgt",
+            "contextType" : "variable",
+            "element" : "day_of_birth",
+            "parameter" : [ {
+              "valueString" : "%srcBirthDate.toString().substring(8, 2).toInteger()"
+            } ],
+            "transform" : "evaluate"
+          } ]
+        } ],
+        "source" : [ {
+          "context" : "src",
+          "element" : "birthDate",
+          "variable" : "srcBirthDate"
+        } ]
+      } ],
+      "typeMode" : "none"
+    } ],
+    "id" : "CoreFHIR2OMOPPerson",
+    "name" : "CoreFHIR2OMOPPerson",
+    "resourceType" : "StructureMap",
+    "status" : "draft",
+    "structure" : [ {
+      "alias" : "Patient",
+      "mode" : "source",
+      "url" : "http://hl7.org/fhir/StructureDefinition/Patient"
+    }, {
+      "alias" : "PersonTable",
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-person"
+    } ],
+    "text" : {
+      "div" : "<div xmlns=\"http://www.w3.org/1999/xhtml\"><pre>/// url = 'https://aphp.github.io/IG-fhir-dm/StructureMap/CoreFHIR2OMOPPerson'\r\n/// name = 'CoreFHIR2OMOPPerson'\r\n/// title = 'Mapping FHIR Patient resource to OMOP Person'\r\n/// status = 'draft'\r\n\r\nuses &quot;http://hl7.org/fhir/StructureDefinition/Patient&quot; alias Patient as source\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-person&quot; alias PersonTable as target\r\n\r\ngroup Person(source src : Patient, target tgt : PersonTable) {\r\n  src.id as srcId -&gt; tgt.not_a_column = srcId;\r\n  src.gender as srcGender then {\r\n    srcGender -&gt; tgt.gender_concept_id = create('Reference') as tgtReference then {\r\n      srcGender -&gt; translate(srcGender, 'https://aphp.github.io/IG-fhir-dm/ConceptMap/hl7-gender-to-ohdsi-gender', 'code') as genderCode, tgtReference.reference = append('Concept/', genderCode) &quot;ref&quot;;\r\n    } &quot;refConcept&quot;;\r\n    srcGender -&gt; tgt.gender_source_value = srcGender &quot;sourceGender&quot;;\r\n  };\r\n  src.birthDate as srcBirthDate then {\r\n    srcBirthDate -&gt; tgt.birth_datetime = srcBirthDate &quot;dateTime&quot;;\r\n    srcBirthDate -&gt; tgt.year_of_birth = (%srcBirthDate.toString().substring(0, 4).toInteger()) &quot;year&quot;;\r\n    srcBirthDate -&gt; tgt.month_of_birth = (%srcBirthDate.toString().substring(5, 2).toInteger()) &quot;month&quot;;\r\n    srcBirthDate -&gt; tgt.day_of_birth = (%srcBirthDate.toString().substring(8, 2).toInteger()) &quot;day&quot;;\r\n  };\r\n}\r\n\r\n</pre></div>",
+      "status" : "generated"
+    },
+    "title" : "Mapping FHIR Patient resource to OMOP Person",
+    "url" : "https://aphp.github.io/IG-fhir-dm/StructureMap/CoreFHIR2OMOPPerson"
+  },
+  "contentType" : "application/fhir+json;charset=UTF-8",
   "status" : 200
 }

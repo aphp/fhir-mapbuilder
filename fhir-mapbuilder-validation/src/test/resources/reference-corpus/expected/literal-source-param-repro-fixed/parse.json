@@ -1,5 +1,82 @@
 {
-  "body" : "structureMap is parsed!",
-  "contentType" : "text/plain;charset=UTF-8",
+  "body" : {
+    "description" : "Control case: identical to LiteralSourceParamReproFails except the unused literal-valued `source` parameter is removed. Binds successfully -- isolates the literal `source` argument, not something else about the two-group call shape, as the cause of the bind-time failure.",
+    "group" : [ {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "src",
+        "type" : "SrcPatient"
+      }, {
+        "mode" : "target",
+        "name" : "tgt",
+        "type" : "TgtPatient"
+      } ],
+      "name" : "Caller",
+      "rule" : [ {
+        "dependent" : [ {
+          "name" : "Callee",
+          "variable" : [ "src", "tgt" ]
+        } ],
+        "name" : "callcallee",
+        "source" : [ {
+          "context" : "src"
+        } ],
+        "target" : [ {
+          "context" : "tgt",
+          "contextType" : "variable"
+        } ]
+      } ],
+      "typeMode" : "none"
+    }, {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "src",
+        "type" : "SrcPatient"
+      }, {
+        "mode" : "target",
+        "name" : "tgt",
+        "type" : "TgtPatient"
+      } ],
+      "name" : "Callee",
+      "rule" : [ {
+        "name" : "copyid",
+        "source" : [ {
+          "context" : "src",
+          "element" : "id",
+          "variable" : "srcId"
+        } ],
+        "target" : [ {
+          "context" : "tgt",
+          "contextType" : "variable",
+          "element" : "id",
+          "parameter" : [ {
+            "valueId" : "srcId"
+          } ],
+          "transform" : "copy"
+        } ]
+      } ],
+      "typeMode" : "none"
+    } ],
+    "id" : "LiteralSourceParamReproFixed",
+    "name" : "LiteralSourceParamReproFixed",
+    "resourceType" : "StructureMap",
+    "status" : "active",
+    "structure" : [ {
+      "alias" : "SrcPatient",
+      "mode" : "source",
+      "url" : "http://hl7.org/fhir/StructureDefinition/Patient"
+    }, {
+      "alias" : "TgtPatient",
+      "mode" : "target",
+      "url" : "http://hl7.org/fhir/StructureDefinition/Patient"
+    } ],
+    "text" : {
+      "div" : "<div xmlns=\"http://www.w3.org/1999/xhtml\"><pre>/// url = 'http://example.org/StructureMap/LiteralSourceParamReproFixed'\r\n/// name = 'LiteralSourceParamReproFixed'\r\n/// title = 'Literal source parameter repro (control, fixed)'\r\n/// status = 'active'\r\n/// description = 'Control case: identical to LiteralSourceParamReproFails except the unused literal-valued `source` parameter is removed. Binds successfully -- isolates the literal `source` argument, not something else about the two-group call shape, as the cause of the bind-time failure.'\r\n\r\nuses &quot;http://hl7.org/fhir/StructureDefinition/Patient&quot; alias SrcPatient as source\r\nuses &quot;http://hl7.org/fhir/StructureDefinition/Patient&quot; alias TgtPatient as target\r\n\r\ngroup Caller(source src : SrcPatient, target tgt : TgtPatient) {\r\n  src -&gt; tgt then Callee(src, tgt) &quot;callcallee&quot;;\r\n}\r\n\r\ngroup Callee(source src : SrcPatient, target tgt : TgtPatient) {\r\n  src.id as srcId -&gt; tgt.id = srcId &quot;copyid&quot;;\r\n}\r\n\r\n</pre></div>",
+      "status" : "generated"
+    },
+    "title" : "Literal source parameter repro (control, fixed)",
+    "url" : "http://example.org/StructureMap/LiteralSourceParamReproFixed"
+  },
+  "contentType" : "application/fhir+json;charset=UTF-8",
   "status" : 200
 }

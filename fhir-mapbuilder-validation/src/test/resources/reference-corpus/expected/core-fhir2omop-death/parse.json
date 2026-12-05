@@ -1,5 +1,77 @@
 {
-  "body" : "structureMap is parsed!",
-  "contentType" : "text/plain;charset=UTF-8",
+  "body" : {
+    "description" : "Mapping FHIR Patient resource to OMOP Death",
+    "group" : [ {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "src",
+        "type" : "Patient"
+      }, {
+        "mode" : "target",
+        "name" : "tgt",
+        "type" : "DeathTable"
+      } ],
+      "name" : "Death",
+      "rule" : [ {
+        "name" : "SetDeathDate",
+        "rule" : [ {
+          "name" : "setDeathDT",
+          "source" : [ {
+            "context" : "srcDeceased"
+          } ],
+          "target" : [ {
+            "context" : "tgt",
+            "contextType" : "variable",
+            "element" : "death_datetime",
+            "parameter" : [ {
+              "valueId" : "srcDeceased"
+            } ],
+            "transform" : "copy"
+          } ]
+        }, {
+          "name" : "setDeathD",
+          "source" : [ {
+            "context" : "srcDeceased"
+          } ],
+          "target" : [ {
+            "context" : "tgt",
+            "contextType" : "variable",
+            "element" : "death_date",
+            "parameter" : [ {
+              "valueString" : "%srcDeceased.toString().substring(0, 10)"
+            } ],
+            "transform" : "evaluate"
+          } ]
+        } ],
+        "source" : [ {
+          "context" : "src",
+          "element" : "deceased",
+          "type" : "dateTime",
+          "variable" : "srcDeceased"
+        } ]
+      } ],
+      "typeMode" : "none"
+    } ],
+    "id" : "CoreFHIR2OMOPDeath",
+    "name" : "CoreFHIR2OMOPDeath",
+    "resourceType" : "StructureMap",
+    "status" : "draft",
+    "structure" : [ {
+      "alias" : "Patient",
+      "mode" : "source",
+      "url" : "http://hl7.org/fhir/StructureDefinition/Patient"
+    }, {
+      "alias" : "DeathTable",
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-death"
+    } ],
+    "text" : {
+      "div" : "<div xmlns=\"http://www.w3.org/1999/xhtml\"><pre>/// url = 'https://aphp.github.io/IG-fhir-dm/StructureMap/CoreFHIR2OMOPDeath'\r\n/// name = 'CoreFHIR2OMOPDeath'\r\n/// title = 'Mapping FHIR Patient resource to OMOP Death'\r\n/// status = 'draft'\r\n\r\nuses &quot;http://hl7.org/fhir/StructureDefinition/Patient&quot; alias Patient as source\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-death&quot; alias DeathTable as target\r\n\r\ngroup Death(source src : Patient, target tgt : DeathTable) {\r\n  src.deceased : dateTime as srcDeceased then {\r\n    srcDeceased -&gt; tgt.death_datetime = srcDeceased &quot;setDeathDT&quot;;\r\n    srcDeceased -&gt; tgt.death_date = (%srcDeceased.toString().substring(0, 10)) &quot;setDeathD&quot;;\r\n  } &quot;SetDeathDate&quot;;\r\n}\r\n\r\n</pre></div>",
+      "status" : "generated"
+    },
+    "title" : "Mapping FHIR Patient resource to OMOP Death",
+    "url" : "https://aphp.github.io/IG-fhir-dm/StructureMap/CoreFHIR2OMOPDeath"
+  },
+  "contentType" : "application/fhir+json;charset=UTF-8",
   "status" : 200
 }
