@@ -5,7 +5,7 @@
  */
 import type { DiagramError, Scene, ScenePlace } from "./MapDiagramScene";
 import type { Disposable, ParsedListener } from "./MapParse";
-import { tokenRangeEndingAt, type SourceRange, type SourceReference } from "./SourceLocator";
+import { syntaxErrorOf, tokenEndingAt, type SourceRange, type SourceReference } from "./SourceLocator";
 import type { Result, ServerProblem, StructureMapJson } from "./ValidationServer";
 
 /** The seam between the session and what paints it: the webview panel, or a recording fake. */
@@ -196,27 +196,7 @@ export class MapDiagramSession {
     }
 }
 
-// The token of a syntax error: the parser's column marks where it ends, as for the diagnostics
-function tokenEndingAt(text: string, line: number, column: number): SourceRange | undefined {
-    const lines = text.split("\n");
-    if (line < 1 || line > lines.length) {
-        return undefined;
-    }
-    const lineStart = lines.slice(0, line - 1).reduce((offset, previous) => offset + previous.length + 1, 0);
-    const { start, end } = tokenRangeEndingAt(lines[line - 1].replace(/\r$/, ""), column);
-    return { start: lineStart + start, end: lineStart + end };
-}
-
 // The parser's own message and position when the server reports a syntax error (ADR 0008), else the failure's message
 function errorOf(failure: { message: string; problem?: ServerProblem }): DiagramError {
-    const problem = failure.problem;
-    if (problem?.type !== "fml-syntax") {
-        return { message: failure.message };
-    }
-    const error: DiagramError = { message: problem.detail };
-    if (problem.line !== undefined && problem.column !== undefined) {
-        error.line = problem.line;
-        error.column = problem.column;
-    }
-    return error;
+    return syntaxErrorOf(failure.problem) ?? { message: failure.message };
 }

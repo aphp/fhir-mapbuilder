@@ -1,6 +1,6 @@
 import { readFileSync } from "fs";
 import { Diagnostic, DiagnosticCollection, DiagnosticSeverity, Range, Uri } from "vscode";
-import { tokenRangeEndingAt } from "./SourceLocator";
+import { syntaxErrorOf, tokenRangeEndingAt } from "./SourceLocator";
 import { Result } from "./ValidationServer";
 
 const SOURCE = "FHIR MapBuilder";
@@ -20,17 +20,17 @@ export class FmlDiagnostics {
             this.collection.delete(uri); // the map parsed
             return;
         }
-        const problem = result.problem;
-        if (problem?.type !== "fml-syntax") {
+        const error = syntaxErrorOf(result.problem);
+        if (error === undefined) {
             return;
         }
-        if (problem.line === undefined || problem.column === undefined) {
+        if (error.line === undefined || error.column === undefined) {
             this.collection.delete(uri); // a syntax error without a place to show it: the toast says it
             return;
         }
-        const line = problem.line - 1;
-        const { start, end } = tokenRangeEndingAt(readLine(filePath, line), problem.column);
-        const diagnostic = new Diagnostic(new Range(line, start, line, end), problem.detail, DiagnosticSeverity.Error);
+        const line = error.line - 1;
+        const { start, end } = tokenRangeEndingAt(readLine(filePath, line), error.column);
+        const diagnostic = new Diagnostic(new Range(line, start, line, end), error.message, DiagnosticSeverity.Error);
         diagnostic.source = SOURCE;
         this.collection.set(uri, [diagnostic]);
     }
