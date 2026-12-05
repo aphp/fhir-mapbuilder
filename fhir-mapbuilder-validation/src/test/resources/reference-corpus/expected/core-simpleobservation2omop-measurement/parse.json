@@ -1,5 +1,343 @@
 {
-  "body" : "structureMap is parsed!",
-  "contentType" : "text/plain;charset=UTF-8",
+  "body" : {
+    "description" : "Mapping simple Observation laboratory resources to Measurement OMOP Domain",
+    "group" : [ {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "src",
+        "type" : "LabObs"
+      }, {
+        "mode" : "target",
+        "name" : "tgt",
+        "type" : "MeasurementTable"
+      } ],
+      "name" : "SimpleObservation",
+      "rule" : [ {
+        "name" : "setSubject",
+        "source" : [ {
+          "context" : "src",
+          "element" : "subject",
+          "variable" : "srcSubject"
+        } ],
+        "target" : [ {
+          "context" : "tgt",
+          "contextType" : "variable",
+          "element" : "person_id",
+          "parameter" : [ {
+            "valueId" : "srcSubject"
+          } ],
+          "transform" : "copy"
+        } ]
+      }, {
+        "name" : "createMeasurementConcept",
+        "rule" : [ {
+          "name" : "setMeasurementConcept",
+          "source" : [ {
+            "context" : "srcCode",
+            "element" : "coding",
+            "variable" : "srcCoding"
+          } ],
+          "target" : [ {
+            "contextType" : "variable",
+            "parameter" : [ {
+              "valueId" : "srcCoding"
+            }, {
+              "valueString" : "https://aphp.github.io/IG-fhir-dm/ConceptMap/LabAnalyses"
+            }, {
+              "valueString" : "code"
+            } ],
+            "transform" : "translate",
+            "variable" : "measurementCode"
+          }, {
+            "context" : "tgtReference",
+            "contextType" : "variable",
+            "element" : "reference",
+            "parameter" : [ {
+              "valueString" : "Concept/"
+            }, {
+              "valueId" : "measurementCode"
+            } ],
+            "transform" : "append"
+          } ]
+        } ],
+        "source" : [ {
+          "context" : "src",
+          "element" : "code",
+          "variable" : "srcCode"
+        } ],
+        "target" : [ {
+          "context" : "tgt",
+          "contextType" : "variable",
+          "element" : "measurement_concept_id",
+          "parameter" : [ {
+            "valueString" : "Reference"
+          } ],
+          "transform" : "create",
+          "variable" : "tgtReference"
+        } ]
+      }, {
+        "name" : "SetDate",
+        "rule" : [ {
+          "name" : "setDateTime",
+          "source" : [ {
+            "context" : "srcDateTime"
+          } ],
+          "target" : [ {
+            "context" : "tgt",
+            "contextType" : "variable",
+            "element" : "measurement_datetime",
+            "parameter" : [ {
+              "valueId" : "srcDateTime"
+            } ],
+            "transform" : "copy"
+          } ]
+        }, {
+          "name" : "setDateNotTime",
+          "source" : [ {
+            "context" : "srcDateTime"
+          } ],
+          "target" : [ {
+            "context" : "tgt",
+            "contextType" : "variable",
+            "element" : "measurement_date",
+            "parameter" : [ {
+              "valueString" : "%srcDateTime.toString().substring(0, 10)"
+            } ],
+            "transform" : "evaluate"
+          } ]
+        } ],
+        "source" : [ {
+          "context" : "src",
+          "element" : "effective",
+          "type" : "dateTime",
+          "variable" : "srcDateTime"
+        } ]
+      }, {
+        "name" : "SetValue",
+        "rule" : [ {
+          "name" : "setResultValue",
+          "source" : [ {
+            "context" : "srcValueQuantity",
+            "element" : "value",
+            "variable" : "srcResultValue"
+          } ],
+          "target" : [ {
+            "context" : "tgt",
+            "contextType" : "variable",
+            "element" : "value_as_number",
+            "parameter" : [ {
+              "valueId" : "srcResultValue"
+            } ],
+            "transform" : "copy"
+          } ]
+        }, {
+          "name" : "createComparatorConcept",
+          "rule" : [ {
+            "name" : "setComparatorConcept",
+            "source" : [ {
+              "context" : "srcValueQuantity",
+              "element" : "comparator",
+              "variable" : "srcValueComparator"
+            } ],
+            "target" : [ {
+              "contextType" : "variable",
+              "parameter" : [ {
+                "valueId" : "srcValueComparator"
+              }, {
+                "valueString" : "https://aphp.github.io/IG-fhir-dm/ConceptMap/LabComparator"
+              }, {
+                "valueString" : "code"
+              } ],
+              "transform" : "translate",
+              "variable" : "comparatorCode"
+            }, {
+              "context" : "tgtReference",
+              "contextType" : "variable",
+              "element" : "reference",
+              "parameter" : [ {
+                "valueString" : "Concept/"
+              }, {
+                "valueId" : "comparatorCode"
+              } ],
+              "transform" : "append"
+            } ]
+          } ],
+          "source" : [ {
+            "context" : "srcValueQuantity"
+          } ],
+          "target" : [ {
+            "context" : "tgt",
+            "contextType" : "variable",
+            "element" : "operator_concept_id",
+            "parameter" : [ {
+              "valueString" : "Reference"
+            } ],
+            "transform" : "create",
+            "variable" : "tgtReference"
+          } ]
+        }, {
+          "name" : "setUnitConcept",
+          "rule" : [ {
+            "name" : "createUnitConcept",
+            "source" : [ {
+              "context" : "srcValueQuantity",
+              "element" : "code",
+              "variable" : "srcValueCode"
+            } ],
+            "target" : [ {
+              "contextType" : "variable",
+              "parameter" : [ {
+                "valueId" : "srcValueCode"
+              }, {
+                "valueString" : "https://aphp.github.io/IG-fhir-dm/ConceptMap/LabUnit"
+              }, {
+                "valueString" : "code"
+              } ],
+              "transform" : "translate",
+              "variable" : "unitCode"
+            }, {
+              "context" : "tgtReference",
+              "contextType" : "variable",
+              "element" : "reference",
+              "parameter" : [ {
+                "valueString" : "Concept/"
+              }, {
+                "valueId" : "unitCode"
+              } ],
+              "transform" : "append"
+            } ]
+          } ],
+          "source" : [ {
+            "context" : "srcValueQuantity"
+          } ],
+          "target" : [ {
+            "context" : "tgt",
+            "contextType" : "variable",
+            "element" : "unit_concept_id",
+            "parameter" : [ {
+              "valueString" : "Reference"
+            } ],
+            "transform" : "create",
+            "variable" : "tgtReference"
+          } ]
+        }, {
+          "name" : "setUnitSourceValue",
+          "source" : [ {
+            "context" : "srcValueQuantity",
+            "element" : "code",
+            "variable" : "srcValueCode"
+          } ],
+          "target" : [ {
+            "context" : "tgt",
+            "contextType" : "variable",
+            "element" : "unit_source_value",
+            "parameter" : [ {
+              "valueId" : "srcValueCode"
+            } ],
+            "transform" : "copy"
+          } ]
+        } ],
+        "source" : [ {
+          "context" : "src",
+          "element" : "value",
+          "type" : "Quantity",
+          "variable" : "srcValueQuantity"
+        } ]
+      }, {
+        "name" : "setRange",
+        "rule" : [ {
+          "name" : "setRangeLow0",
+          "rule" : [ {
+            "name" : "setRangeLow1",
+            "source" : [ {
+              "context" : "srcRangeLow",
+              "element" : "value",
+              "variable" : "srcRangeLowValue"
+            } ],
+            "target" : [ {
+              "context" : "tgt",
+              "contextType" : "variable",
+              "element" : "range_low",
+              "parameter" : [ {
+                "valueId" : "srcRangeLowValue"
+              } ],
+              "transform" : "copy"
+            } ]
+          } ],
+          "source" : [ {
+            "context" : "srcRange",
+            "element" : "low",
+            "variable" : "srcRangeLow"
+          } ]
+        }, {
+          "name" : "setRangeHigh0",
+          "rule" : [ {
+            "name" : "setRangeHigh1",
+            "source" : [ {
+              "context" : "srcRangeHigh",
+              "element" : "value",
+              "variable" : "srcRangeHighValue"
+            } ],
+            "target" : [ {
+              "context" : "tgt",
+              "contextType" : "variable",
+              "element" : "range_high",
+              "parameter" : [ {
+                "valueId" : "srcRangeHighValue"
+              } ],
+              "transform" : "copy"
+            } ]
+          } ],
+          "source" : [ {
+            "context" : "srcRange",
+            "element" : "high",
+            "variable" : "srcRangeHigh"
+          } ]
+        } ],
+        "source" : [ {
+          "context" : "src",
+          "element" : "referenceRange",
+          "variable" : "srcRange"
+        } ]
+      }, {
+        "name" : "setPerformer",
+        "source" : [ {
+          "context" : "src",
+          "element" : "performer",
+          "variable" : "srcPerformer"
+        } ],
+        "target" : [ {
+          "context" : "tgt",
+          "contextType" : "variable",
+          "element" : "provider_id",
+          "parameter" : [ {
+            "valueId" : "srcPerformer"
+          } ],
+          "transform" : "copy"
+        } ]
+      } ],
+      "typeMode" : "none"
+    } ],
+    "id" : "CoreSimpleObservation2OMOPMeasurement",
+    "name" : "CoreSimpleObservation2OMOPMeasurement",
+    "resourceType" : "StructureMap",
+    "status" : "draft",
+    "structure" : [ {
+      "alias" : "LabObs",
+      "mode" : "source",
+      "url" : "http://hl7.org/fhir/StructureDefinition/Observation"
+    }, {
+      "alias" : "MeasurementTable",
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-measurement"
+    } ],
+    "text" : {
+      "div" : "<div xmlns=\"http://www.w3.org/1999/xhtml\"><pre>/// url = 'https://aphp.github.io/IG-fhir-dm/StructureMap/CoreSimpleObservation2OMOPMeasurement'\r\n/// name = 'CoreSimpleObservation2OMOPMeasurement'\r\n/// title = 'Mapping simple Observation laboratory resources to Measurement OMOP Domain'\r\n/// status = 'draft'\r\n\r\nuses &quot;http://hl7.org/fhir/StructureDefinition/Observation&quot; alias LabObs as source\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-measurement&quot; alias MeasurementTable as target\r\n\r\ngroup SimpleObservation(source src : LabObs, target tgt : MeasurementTable) {\r\n  src.subject as srcSubject -&gt; tgt.person_id = srcSubject &quot;setSubject&quot;; // reference impropre dans le monde OMOP mais permet d'illustrer l'information qui doit être utilisée pour retrouver la bonne OMOPPerson\r\n  src.code as srcCode -&gt; tgt.measurement_concept_id = create('Reference') as tgtReference then {\r\n    srcCode.coding as srcCoding -&gt; translate(srcCoding, 'https://aphp.github.io/IG-fhir-dm/ConceptMap/LabAnalyses', 'code') as measurementCode, tgtReference.reference = append('Concept/', measurementCode) &quot;setMeasurementConcept&quot;;\r\n  } &quot;createMeasurementConcept&quot;;\r\n  src.effective : dateTime as srcDateTime then {\r\n    srcDateTime -&gt; tgt.measurement_datetime = srcDateTime &quot;setDateTime&quot;;\r\n    srcDateTime -&gt; tgt.measurement_date = (%srcDateTime.toString().substring(0, 10)) &quot;setDateNotTime&quot;;\r\n  } &quot;SetDate&quot;;\r\n  src.value : Quantity as srcValueQuantity then {\r\n    srcValueQuantity.value as srcResultValue -&gt; tgt.value_as_number = srcResultValue &quot;setResultValue&quot;;\r\n    srcValueQuantity -&gt; tgt.operator_concept_id = create('Reference') as tgtReference then {\r\n      srcValueQuantity.comparator as srcValueComparator -&gt; translate(srcValueComparator, 'https://aphp.github.io/IG-fhir-dm/ConceptMap/LabComparator', 'code') as comparatorCode, tgtReference.reference = append('Concept/', comparatorCode) &quot;setComparatorConcept&quot;;\r\n    } &quot;createComparatorConcept&quot;;\r\n    srcValueQuantity -&gt; tgt.unit_concept_id = create('Reference') as tgtReference then {\r\n      srcValueQuantity.code as srcValueCode -&gt; translate(srcValueCode, 'https://aphp.github.io/IG-fhir-dm/ConceptMap/LabUnit', 'code') as unitCode, tgtReference.reference = append('Concept/', unitCode) &quot;createUnitConcept&quot;;\r\n    } &quot;setUnitConcept&quot;;\r\n    srcValueQuantity.code as srcValueCode -&gt; tgt.unit_source_value = srcValueCode &quot;setUnitSourceValue&quot;;\r\n  } &quot;SetValue&quot;;\r\n  src.referenceRange as srcRange then {\r\n    srcRange.low as srcRangeLow then {\r\n      srcRangeLow.value as srcRangeLowValue -&gt; tgt.range_low = srcRangeLowValue &quot;setRangeLow1&quot;;\r\n    } &quot;setRangeLow0&quot;;\r\n    srcRange.high as srcRangeHigh then {\r\n      srcRangeHigh.value as srcRangeHighValue -&gt; tgt.range_high = srcRangeHighValue &quot;setRangeHigh1&quot;;\r\n    } &quot;setRangeHigh0&quot;;\r\n  } &quot;setRange&quot;;\r\n  src.performer as srcPerformer -&gt; tgt.provider_id = srcPerformer &quot;setPerformer&quot;; // reference impropre dans le monde OMOP mais permet d'illustrer l'information qui doit être utilisée pour retrouver le bon OMOPProvider\r\n}\r\n\r\n</pre></div>",
+      "status" : "generated"
+    },
+    "title" : "Mapping simple Observation laboratory resources to Measurement OMOP Domain",
+    "url" : "https://aphp.github.io/IG-fhir-dm/StructureMap/CoreSimpleObservation2OMOPMeasurement"
+  },
+  "contentType" : "application/fhir+json;charset=UTF-8",
   "status" : 200
 }

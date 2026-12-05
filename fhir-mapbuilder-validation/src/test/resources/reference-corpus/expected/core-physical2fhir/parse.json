@@ -1,5 +1,1736 @@
 {
-  "body" : "structureMap is parsed!",
-  "contentType" : "text/plain;charset=UTF-8",
+  "body" : {
+    "description" : "Alignement de l'usage Core du modèle physique du DPI vers les ressources FHIR",
+    "group" : [ {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "srcDataSet",
+        "type" : "DataSet"
+      }, {
+        "mode" : "target",
+        "name" : "tgtBundle",
+        "type" : "FHIRBundle"
+      } ],
+      "name" : "dataSet",
+      "rule" : [ {
+        "name" : "setId",
+        "source" : [ {
+          "context" : "srcDataSet"
+        } ],
+        "target" : [ {
+          "context" : "tgtBundle",
+          "contextType" : "variable",
+          "element" : "id",
+          "transform" : "uuid"
+        } ]
+      }, {
+        "name" : "setType",
+        "source" : [ {
+          "context" : "srcDataSet"
+        } ],
+        "target" : [ {
+          "context" : "tgtBundle",
+          "contextType" : "variable",
+          "element" : "type",
+          "parameter" : [ {
+            "valueString" : "transaction"
+          } ],
+          "transform" : "copy"
+        } ]
+      }, {
+        "name" : "createPatient",
+        "rule" : [ {
+          "dependent" : [ {
+            "name" : "patient",
+            "variable" : [ "srcPatient", "newPatient" ]
+          } ],
+          "name" : "setPatient",
+          "source" : [ {
+            "context" : "srcPatient"
+          } ]
+        }, {
+          "dependent" : [ {
+            "name" : "setEntryRequestAndFullUrl",
+            "variable" : [ "newPatient", "tgtPatientEntry" ]
+          } ],
+          "name" : "setRequestAndFullUrl",
+          "source" : [ {
+            "context" : "srcPatient"
+          } ]
+        }, {
+          "dependent" : [ {
+            "name" : "patientAddress",
+            "variable" : [ "srcAddress", "newPatient" ]
+          } ],
+          "name" : "addPatientAddress",
+          "source" : [ {
+            "condition" : "patientNi.reference = ('PatientCore/' + %srcPatient.patientNi.toString())",
+            "context" : "srcDataSet",
+            "element" : "address",
+            "variable" : "srcAddress"
+          } ]
+        }, {
+          "name" : "createEncounter",
+          "rule" : [ {
+            "dependent" : [ {
+              "name" : "encounter",
+              "variable" : [ "srcSejour", "newPatient", "newEncounter" ]
+            } ],
+            "name" : "setEncounter",
+            "source" : [ {
+              "context" : "srcSejour"
+            } ]
+          }, {
+            "dependent" : [ {
+              "name" : "setEntryRequestAndFullUrl",
+              "variable" : [ "newEncounter", "tgtEncounterEntry" ]
+            } ],
+            "name" : "setRequestAndFullUrl",
+            "source" : [ {
+              "context" : "srcSejour"
+            } ]
+          }, {
+            "name" : "createProcedure",
+            "rule" : [ {
+              "dependent" : [ {
+                "name" : "procedure",
+                "variable" : [ "srcActe", "newPatient", "newEncounter", "newProcedure" ]
+              } ],
+              "name" : "setProcedure",
+              "source" : [ {
+                "context" : "srcActe"
+              } ]
+            }, {
+              "dependent" : [ {
+                "name" : "setEntryRequestAndFullUrl",
+                "variable" : [ "newProcedure", "tgtProcedureEntry" ]
+              } ],
+              "name" : "setRequestAndFullUrl",
+              "source" : [ {
+                "context" : "srcActe"
+              } ]
+            } ],
+            "source" : [ {
+              "condition" : "sejourNi.reference = ('SejourCore/' + %srcSejour.sejourNi.toString())",
+              "context" : "srcDataSet",
+              "element" : "acte",
+              "variable" : "srcActe"
+            } ],
+            "target" : [ {
+              "context" : "tgtBundle",
+              "contextType" : "variable",
+              "element" : "entry",
+              "variable" : "tgtProcedureEntry"
+            }, {
+              "context" : "tgtProcedureEntry",
+              "contextType" : "variable",
+              "element" : "resource",
+              "parameter" : [ {
+                "valueString" : "Procedure"
+              } ],
+              "transform" : "create",
+              "variable" : "newProcedure"
+            } ]
+          }, {
+            "name" : "createProcedure",
+            "rule" : [ {
+              "dependent" : [ {
+                "name" : "condition",
+                "variable" : [ "srcDiag", "newPatient", "newEncounter", "newCondition" ]
+              } ],
+              "name" : "setCondition",
+              "source" : [ {
+                "context" : "srcDiag"
+              } ]
+            }, {
+              "dependent" : [ {
+                "name" : "setEntryRequestAndFullUrl",
+                "variable" : [ "newCondition", "tgtConditionEntry" ]
+              } ],
+              "name" : "setRequestAndFullUrl",
+              "source" : [ {
+                "context" : "srcDiag"
+              } ]
+            } ],
+            "source" : [ {
+              "condition" : "sejourNi.reference = ('SejourCore/' + %srcSejour.sejourNi.toString())",
+              "context" : "srcDataSet",
+              "element" : "diag",
+              "variable" : "srcDiag"
+            } ],
+            "target" : [ {
+              "context" : "tgtBundle",
+              "contextType" : "variable",
+              "element" : "entry",
+              "variable" : "tgtConditionEntry"
+            }, {
+              "context" : "tgtConditionEntry",
+              "contextType" : "variable",
+              "element" : "resource",
+              "parameter" : [ {
+                "valueString" : "Condition"
+              } ],
+              "transform" : "create",
+              "variable" : "newCondition"
+            } ]
+          }, {
+            "name" : "createObservation",
+            "rule" : [ {
+              "dependent" : [ {
+                "name" : "observationBiol",
+                "variable" : [ "srcBiology", "newPatient", "newEncounter", "newObservation" ]
+              } ],
+              "name" : "setBiology",
+              "source" : [ {
+                "context" : "srcBiology"
+              } ]
+            }, {
+              "dependent" : [ {
+                "name" : "setEntryRequestAndFullUrl",
+                "variable" : [ "newObservation", "tgtBiologyEntry" ]
+              } ],
+              "name" : "setRequestAndFullUrl",
+              "source" : [ {
+                "context" : "srcBiology"
+              } ]
+            } ],
+            "source" : [ {
+              "condition" : "sejourNi.reference = ('SejourCore/' + %srcSejour.sejourNi.toString())",
+              "context" : "srcDataSet",
+              "element" : "biology",
+              "variable" : "srcBiology"
+            } ],
+            "target" : [ {
+              "context" : "tgtBundle",
+              "contextType" : "variable",
+              "element" : "entry",
+              "variable" : "tgtBiologyEntry"
+            }, {
+              "context" : "tgtBiologyEntry",
+              "contextType" : "variable",
+              "element" : "resource",
+              "parameter" : [ {
+                "valueString" : "Observation"
+              } ],
+              "transform" : "create",
+              "variable" : "newObservation"
+            } ]
+          } ],
+          "source" : [ {
+            "condition" : "patientNi.reference = ('PatientCore/' + %srcPatient.patientNi.toString())",
+            "context" : "srcDataSet",
+            "element" : "sejour",
+            "variable" : "srcSejour"
+          } ],
+          "target" : [ {
+            "context" : "tgtBundle",
+            "contextType" : "variable",
+            "element" : "entry",
+            "variable" : "tgtEncounterEntry"
+          }, {
+            "context" : "tgtEncounterEntry",
+            "contextType" : "variable",
+            "element" : "resource",
+            "parameter" : [ {
+              "valueString" : "Encounter"
+            } ],
+            "transform" : "create",
+            "variable" : "newEncounter"
+          } ]
+        } ],
+        "source" : [ {
+          "context" : "srcDataSet",
+          "element" : "patient",
+          "variable" : "srcPatient"
+        } ],
+        "target" : [ {
+          "context" : "tgtBundle",
+          "contextType" : "variable",
+          "element" : "entry",
+          "variable" : "tgtPatientEntry"
+        }, {
+          "context" : "tgtPatientEntry",
+          "contextType" : "variable",
+          "element" : "resource",
+          "parameter" : [ {
+            "valueString" : "Patient"
+          } ],
+          "transform" : "create",
+          "variable" : "newPatient"
+        } ]
+      } ],
+      "typeMode" : "types"
+    }, {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "srcPatient",
+        "type" : "PatientTable"
+      }, {
+        "mode" : "target",
+        "name" : "tgtPatient",
+        "type" : "FHIRPatient"
+      } ],
+      "name" : "patient",
+      "rule" : [ {
+        "name" : "setId",
+        "source" : [ {
+          "context" : "srcPatient"
+        } ],
+        "target" : [ {
+          "context" : "tgtPatient",
+          "contextType" : "variable",
+          "element" : "id",
+          "transform" : "uuid"
+        } ]
+      }, {
+        "dependent" : [ {
+          "name" : "setPatientMeta",
+          "variable" : [ "srcNi", "tgtMeta" ]
+        } ],
+        "name" : "setMeta",
+        "source" : [ {
+          "context" : "srcPatient",
+          "element" : "patientNi",
+          "variable" : "srcNi"
+        } ],
+        "target" : [ {
+          "context" : "tgtPatient",
+          "contextType" : "variable",
+          "element" : "meta",
+          "variable" : "tgtMeta"
+        } ]
+      }, {
+        "dependent" : [ {
+          "name" : "setHumainName",
+          "variable" : [ "srcPatient", "tgtPatientName" ]
+        } ],
+        "name" : "setHumainName",
+        "source" : [ {
+          "context" : "srcPatient"
+        } ],
+        "target" : [ {
+          "context" : "tgtPatient",
+          "contextType" : "variable",
+          "element" : "name",
+          "variable" : "tgtPatientName"
+        } ]
+      }, {
+        "dependent" : [ {
+          "name" : "setHumainNir",
+          "variable" : [ "srcPatient", "tgtPatientIdentifier" ]
+        } ],
+        "name" : "setHumainNir",
+        "source" : [ {
+          "context" : "srcPatient"
+        } ],
+        "target" : [ {
+          "context" : "tgtPatient",
+          "contextType" : "variable",
+          "element" : "identifier",
+          "variable" : "tgtPatientIdentifier"
+        } ]
+      }, {
+        "name" : "setGender",
+        "source" : [ {
+          "context" : "srcPatient",
+          "element" : "gender",
+          "variable" : "srcPatientGender"
+        } ],
+        "target" : [ {
+          "context" : "tgtPatient",
+          "contextType" : "variable",
+          "element" : "gender",
+          "parameter" : [ {
+            "valueId" : "srcPatientGender"
+          }, {
+            "valueString" : "https://aphp.github.io/IG-fhir-dm/ConceptMap/dpi-gender-2-hl7-gender"
+          }, {
+            "valueString" : "code"
+          } ],
+          "transform" : "translate"
+        } ]
+      }, {
+        "name" : "setBirthDate",
+        "source" : [ {
+          "context" : "srcPatient",
+          "element" : "birthDate",
+          "variable" : "srcPatientBirthDate"
+        } ],
+        "target" : [ {
+          "context" : "tgtPatient",
+          "contextType" : "variable",
+          "element" : "birthDate",
+          "parameter" : [ {
+            "valueId" : "srcPatientBirthDate"
+          } ],
+          "transform" : "copy"
+        } ]
+      } ],
+      "typeMode" : "none"
+    }, {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "srcNi"
+      }, {
+        "mode" : "target",
+        "name" : "tgtMeta",
+        "type" : "FHIRMeta"
+      } ],
+      "name" : "setPatientMeta",
+      "rule" : [ {
+        "name" : "setSource",
+        "source" : [ {
+          "context" : "srcNi"
+        } ],
+        "target" : [ {
+          "context" : "tgtMeta",
+          "contextType" : "variable",
+          "element" : "source",
+          "parameter" : [ {
+            "valueString" : "'https://aphp.fr/fhir/Endpoint/dpi/PatientTable' + '/' + %srcNi.toString()"
+          } ],
+          "transform" : "evaluate"
+        } ]
+      } ],
+      "typeMode" : "none"
+    }, {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "srcPatient",
+        "type" : "PatientTable"
+      }, {
+        "mode" : "target",
+        "name" : "tgtPatientName"
+      } ],
+      "name" : "setHumainName",
+      "rule" : [ {
+        "name" : "setUse",
+        "source" : [ {
+          "context" : "srcPatient"
+        } ],
+        "target" : [ {
+          "context" : "tgtPatientName",
+          "contextType" : "variable",
+          "element" : "use",
+          "parameter" : [ {
+            "valueString" : "usual"
+          } ],
+          "transform" : "copy"
+        } ]
+      }, {
+        "documentation" : "srcPatient -> tgtPatientName.text = (%srcPatient.firstName + ' ' + %srcPatient.name) \"setText\";\r\nsrcPatient.name as srcPatientName -> tgtPatientName.family = srcPatientName \"setName\";\r\nsrcPatient.firstName as srcPatientFirstName -> tgtPatientName.given = srcPatientFirstName \"setFirstName\";\r\nles trois lignes précédentes marchent dans matchbox mais génèrent une erreur au QA. La solution ci dessous marche dans matchbox et ne génère pas d'erreur au QA.",
+        "name" : "setName",
+        "rule" : [ {
+          "name" : "setFirstNameAndText",
+          "source" : [ {
+            "context" : "srcPatient",
+            "element" : "firstName",
+            "variable" : "srcPatientFirstName"
+          } ],
+          "target" : [ {
+            "context" : "tgtPatientName",
+            "contextType" : "variable",
+            "element" : "given",
+            "parameter" : [ {
+              "valueId" : "srcPatientFirstName"
+            } ],
+            "transform" : "copy"
+          }, {
+            "context" : "tgtPatientName",
+            "contextType" : "variable",
+            "element" : "text",
+            "parameter" : [ {
+              "valueString" : "%srcPatientFirstName + ' ' + %srcPatientName"
+            } ],
+            "transform" : "evaluate"
+          } ]
+        } ],
+        "source" : [ {
+          "context" : "srcPatient",
+          "element" : "name",
+          "variable" : "srcPatientName"
+        } ],
+        "target" : [ {
+          "context" : "tgtPatientName",
+          "contextType" : "variable",
+          "element" : "family",
+          "parameter" : [ {
+            "valueId" : "srcPatientName"
+          } ],
+          "transform" : "copy"
+        } ]
+      } ],
+      "typeMode" : "none"
+    }, {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "srcPatient",
+        "type" : "PatientTable"
+      }, {
+        "mode" : "target",
+        "name" : "tgtPatientIdentifier"
+      } ],
+      "name" : "setHumainNir",
+      "rule" : [ {
+        "name" : "setNir",
+        "source" : [ {
+          "context" : "srcPatient",
+          "element" : "nir",
+          "variable" : "srcPatientNir"
+        } ],
+        "target" : [ {
+          "context" : "tgtPatientIdentifier",
+          "contextType" : "variable",
+          "element" : "use",
+          "parameter" : [ {
+            "valueString" : "official"
+          } ],
+          "transform" : "copy"
+        }, {
+          "context" : "tgtPatientIdentifier",
+          "contextType" : "variable",
+          "element" : "type",
+          "parameter" : [ {
+            "valueString" : "https://hl7.fr/ig/fhir/core/CodeSystem/fr-core-cs-v2-0203"
+          }, {
+            "valueString" : "INS-NIR"
+          } ],
+          "transform" : "cc"
+        }, {
+          "context" : "tgtPatientIdentifier",
+          "contextType" : "variable",
+          "element" : "system",
+          "parameter" : [ {
+            "valueString" : "urn:oid:1.2.250.1.213.1.4.8"
+          } ],
+          "transform" : "copy"
+        }, {
+          "context" : "tgtPatientIdentifier",
+          "contextType" : "variable",
+          "element" : "value",
+          "parameter" : [ {
+            "valueId" : "srcPatientNir"
+          } ],
+          "transform" : "copy"
+        } ]
+      } ],
+      "typeMode" : "none"
+    }, {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "srcAddress",
+        "type" : "AddressTable"
+      }, {
+        "mode" : "target",
+        "name" : "tgtPatient",
+        "type" : "FHIRPatient"
+      } ],
+      "name" : "patientAddress",
+      "rule" : [ {
+        "name" : "setAddress",
+        "rule" : [ {
+          "name" : "setZip",
+          "source" : [ {
+            "context" : "srcAddress",
+            "element" : "zipCode",
+            "variable" : "srczip"
+          } ],
+          "target" : [ {
+            "context" : "newAddress",
+            "contextType" : "variable",
+            "element" : "postalCode",
+            "parameter" : [ {
+              "valueId" : "srczip"
+            } ],
+            "transform" : "copy"
+          } ]
+        }, {
+          "name" : "setCity",
+          "source" : [ {
+            "context" : "srcAddress",
+            "element" : "city",
+            "variable" : "srcCity"
+          } ],
+          "target" : [ {
+            "context" : "newAddress",
+            "contextType" : "variable",
+            "element" : "city",
+            "parameter" : [ {
+              "valueId" : "srcCity"
+            } ],
+            "transform" : "copy"
+          } ]
+        }, {
+          "name" : "setCountry",
+          "source" : [ {
+            "context" : "srcAddress",
+            "element" : "country",
+            "variable" : "srcCountry"
+          } ],
+          "target" : [ {
+            "context" : "newAddress",
+            "contextType" : "variable",
+            "element" : "country",
+            "parameter" : [ {
+              "valueId" : "srcCountry"
+            } ],
+            "transform" : "copy"
+          } ]
+        }, {
+          "name" : "setText",
+          "source" : [ {
+            "context" : "srcAddress",
+            "element" : "address",
+            "variable" : "srcAddressText"
+          } ],
+          "target" : [ {
+            "context" : "newAddress",
+            "contextType" : "variable",
+            "element" : "text",
+            "parameter" : [ {
+              "valueId" : "srcAddressText"
+            } ],
+            "transform" : "copy"
+          } ]
+        }, {
+          "name" : "setUseHome",
+          "source" : [ {
+            "condition" : "current = true",
+            "context" : "srcAddress"
+          } ],
+          "target" : [ {
+            "context" : "newAddress",
+            "contextType" : "variable",
+            "element" : "use",
+            "parameter" : [ {
+              "valueString" : "home"
+            } ],
+            "transform" : "copy"
+          } ]
+        }, {
+          "name" : "setUseOld",
+          "source" : [ {
+            "condition" : "current = false",
+            "context" : "srcAddress"
+          } ],
+          "target" : [ {
+            "context" : "newAddress",
+            "contextType" : "variable",
+            "element" : "use",
+            "parameter" : [ {
+              "valueString" : "old"
+            } ],
+            "transform" : "copy"
+          } ]
+        }, {
+          "name" : "setCoordinatesExtension",
+          "rule" : [ {
+            "name" : "setflext",
+            "rule" : [ {
+              "name" : "setLatExt",
+              "rule" : [ {
+                "name" : "setLat",
+                "source" : [ {
+                  "context" : "srcLat"
+                } ],
+                "target" : [ {
+                  "context" : "latExtension",
+                  "contextType" : "variable",
+                  "element" : "url",
+                  "parameter" : [ {
+                    "valueString" : "'latitude'"
+                  } ],
+                  "transform" : "evaluate"
+                }, {
+                  "context" : "latExtension",
+                  "contextType" : "variable",
+                  "element" : "value",
+                  "parameter" : [ {
+                    "valueId" : "srcLat"
+                  } ],
+                  "transform" : "copy"
+                } ]
+              } ],
+              "source" : [ {
+                "context" : "srcAddress",
+                "element" : "latitude",
+                "variable" : "srcLat"
+              } ],
+              "target" : [ {
+                "context" : "firstLevelExtension",
+                "contextType" : "variable",
+                "element" : "extension",
+                "parameter" : [ {
+                  "valueString" : "Extension"
+                } ],
+                "transform" : "create",
+                "variable" : "latExtension"
+              } ]
+            }, {
+              "name" : "setLongExt",
+              "rule" : [ {
+                "name" : "setLong",
+                "source" : [ {
+                  "context" : "srcLong"
+                } ],
+                "target" : [ {
+                  "context" : "longExtension",
+                  "contextType" : "variable",
+                  "element" : "url",
+                  "parameter" : [ {
+                    "valueString" : "'longitude'"
+                  } ],
+                  "transform" : "evaluate"
+                }, {
+                  "context" : "longExtension",
+                  "contextType" : "variable",
+                  "element" : "value",
+                  "parameter" : [ {
+                    "valueId" : "srcLong"
+                  } ],
+                  "transform" : "copy"
+                } ]
+              } ],
+              "source" : [ {
+                "context" : "srcAddress",
+                "element" : "longitude",
+                "variable" : "srcLong"
+              } ],
+              "target" : [ {
+                "context" : "firstLevelExtension",
+                "contextType" : "variable",
+                "element" : "extension",
+                "parameter" : [ {
+                  "valueString" : "Extension"
+                } ],
+                "transform" : "create",
+                "variable" : "longExtension"
+              } ]
+            } ],
+            "source" : [ {
+              "context" : "srcAddress"
+            } ],
+            "target" : [ {
+              "context" : "firstLevelExtension",
+              "contextType" : "variable",
+              "element" : "url",
+              "parameter" : [ {
+                "valueString" : "'http://hl7.org/fhir/StructureDefinition/geolocation'"
+              } ],
+              "transform" : "evaluate"
+            } ]
+          } ],
+          "source" : [ {
+            "condition" : "latitude.exists() or longitude.exists()",
+            "context" : "srcAddress"
+          } ],
+          "target" : [ {
+            "context" : "newAddress",
+            "contextType" : "variable",
+            "element" : "extension",
+            "parameter" : [ {
+              "valueString" : "Extension"
+            } ],
+            "transform" : "create",
+            "variable" : "firstLevelExtension"
+          } ]
+        } ],
+        "source" : [ {
+          "context" : "srcAddress"
+        } ],
+        "target" : [ {
+          "context" : "tgtPatient",
+          "contextType" : "variable",
+          "element" : "address",
+          "parameter" : [ {
+            "valueString" : "Address"
+          } ],
+          "transform" : "create",
+          "variable" : "newAddress"
+        } ]
+      } ],
+      "typeMode" : "none"
+    }, {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "srcSejour",
+        "type" : "SejourTable"
+      }, {
+        "mode" : "source",
+        "name" : "srcPatient",
+        "type" : "FHIRPatient"
+      }, {
+        "mode" : "target",
+        "name" : "tgtEncounter",
+        "type" : "FHIREncounter"
+      } ],
+      "name" : "encounter",
+      "rule" : [ {
+        "name" : "setId",
+        "source" : [ {
+          "context" : "srcSejour"
+        } ],
+        "target" : [ {
+          "context" : "tgtEncounter",
+          "contextType" : "variable",
+          "element" : "id",
+          "transform" : "uuid"
+        } ]
+      }, {
+        "dependent" : [ {
+          "name" : "setEncounterMeta",
+          "variable" : [ "srcNi", "tgtMeta" ]
+        } ],
+        "name" : "setMeta",
+        "source" : [ {
+          "context" : "srcSejour",
+          "element" : "sejourNi",
+          "variable" : "srcNi"
+        } ],
+        "target" : [ {
+          "context" : "tgtEncounter",
+          "contextType" : "variable",
+          "element" : "meta",
+          "variable" : "tgtMeta"
+        } ]
+      }, {
+        "name" : "setStatus",
+        "source" : [ {
+          "context" : "srcSejour"
+        } ],
+        "target" : [ {
+          "context" : "tgtEncounter",
+          "contextType" : "variable",
+          "element" : "status",
+          "parameter" : [ {
+            "valueString" : "finished"
+          } ],
+          "transform" : "copy"
+        } ]
+      }, {
+        "name" : "setEncounterClass",
+        "source" : [ {
+          "context" : "srcSejour",
+          "element" : "sejourType",
+          "variable" : "srcSejourType"
+        } ],
+        "target" : [ {
+          "context" : "tgtEncounter",
+          "contextType" : "variable",
+          "element" : "class",
+          "parameter" : [ {
+            "valueId" : "srcSejourType"
+          }, {
+            "valueString" : "https://aphp.github.io/IG-fhir-dm/ConceptMap/dpi-encounter-type-2-semantic-layer-encounter-class"
+          }, {
+            "valueString" : "Coding"
+          } ],
+          "transform" : "translate"
+        } ]
+      }, {
+        "dependent" : [ {
+          "name" : "setSubjectReference",
+          "variable" : [ "patientId", "newSubject" ]
+        } ],
+        "name" : "setSubjectReference",
+        "source" : [ {
+          "context" : "srcPatient",
+          "element" : "id",
+          "variable" : "patientId"
+        } ],
+        "target" : [ {
+          "context" : "tgtEncounter",
+          "contextType" : "variable",
+          "element" : "subject",
+          "parameter" : [ {
+            "valueString" : "Reference"
+          } ],
+          "transform" : "create",
+          "variable" : "newSubject"
+        } ]
+      }, {
+        "name" : "patientNi",
+        "source" : [ {
+          "context" : "srcSejour",
+          "element" : "patientNi"
+        } ]
+      }, {
+        "name" : "setPeriod",
+        "rule" : [ {
+          "name" : "setStart",
+          "source" : [ {
+            "context" : "srcSejour",
+            "element" : "sejourStart",
+            "variable" : "srcPeriodStart"
+          } ],
+          "target" : [ {
+            "context" : "newActualPeriod",
+            "contextType" : "variable",
+            "element" : "start",
+            "parameter" : [ {
+              "valueId" : "srcPeriodStart"
+            } ],
+            "transform" : "copy"
+          } ]
+        }, {
+          "name" : "setEnd",
+          "source" : [ {
+            "context" : "srcSejour",
+            "element" : "sejourEnd",
+            "variable" : "srcPeriodEnd"
+          } ],
+          "target" : [ {
+            "context" : "newActualPeriod",
+            "contextType" : "variable",
+            "element" : "end",
+            "parameter" : [ {
+              "valueId" : "srcPeriodEnd"
+            } ],
+            "transform" : "copy"
+          } ]
+        } ],
+        "source" : [ {
+          "context" : "srcSejour"
+        } ],
+        "target" : [ {
+          "context" : "tgtEncounter",
+          "contextType" : "variable",
+          "element" : "period",
+          "parameter" : [ {
+            "valueString" : "Period"
+          } ],
+          "transform" : "create",
+          "variable" : "newActualPeriod"
+        } ]
+      } ],
+      "typeMode" : "none"
+    }, {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "srcNi"
+      }, {
+        "mode" : "target",
+        "name" : "tgtMeta",
+        "type" : "FHIRMeta"
+      } ],
+      "name" : "setEncounterMeta",
+      "rule" : [ {
+        "name" : "setSource",
+        "source" : [ {
+          "context" : "srcNi"
+        } ],
+        "target" : [ {
+          "context" : "tgtMeta",
+          "contextType" : "variable",
+          "element" : "source",
+          "parameter" : [ {
+            "valueString" : "'https://aphp.fr/fhir/Endpoint/dpi/SejourTable' + '/' + %srcNi.toString()"
+          } ],
+          "transform" : "evaluate"
+        } ]
+      } ],
+      "typeMode" : "none"
+    }, {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "srcPatientId"
+      }, {
+        "mode" : "target",
+        "name" : "newSubject"
+      } ],
+      "name" : "setSubjectReference",
+      "rule" : [ {
+        "name" : "setReference",
+        "source" : [ {
+          "context" : "srcPatientId"
+        } ],
+        "target" : [ {
+          "context" : "newSubject",
+          "contextType" : "variable",
+          "element" : "reference",
+          "parameter" : [ {
+            "valueString" : "'Patient/' + %srcPatientId.toString()"
+          } ],
+          "transform" : "evaluate"
+        } ]
+      } ],
+      "typeMode" : "none"
+    }, {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "srcActe",
+        "type" : "ActeTable"
+      }, {
+        "mode" : "source",
+        "name" : "srcPatient",
+        "type" : "FHIRPatient"
+      }, {
+        "mode" : "source",
+        "name" : "srcEncounter",
+        "type" : "FHIREncounter"
+      }, {
+        "mode" : "target",
+        "name" : "tgtProcedure",
+        "type" : "FHIRProcedure"
+      } ],
+      "name" : "procedure",
+      "rule" : [ {
+        "name" : "setId",
+        "source" : [ {
+          "context" : "srcActe"
+        } ],
+        "target" : [ {
+          "context" : "tgtProcedure",
+          "contextType" : "variable",
+          "element" : "id",
+          "transform" : "uuid"
+        } ]
+      }, {
+        "dependent" : [ {
+          "name" : "setProcedureMeta",
+          "variable" : [ "srcNi", "tgtMeta" ]
+        } ],
+        "name" : "setMeta",
+        "source" : [ {
+          "context" : "srcActe",
+          "element" : "acteNi",
+          "variable" : "srcNi"
+        } ],
+        "target" : [ {
+          "context" : "tgtProcedure",
+          "contextType" : "variable",
+          "element" : "meta",
+          "variable" : "tgtMeta"
+        } ]
+      }, {
+        "dependent" : [ {
+          "name" : "setSubjectReference",
+          "variable" : [ "patientId", "newSubject" ]
+        } ],
+        "name" : "setSubjectReference",
+        "source" : [ {
+          "context" : "srcPatient",
+          "element" : "id",
+          "variable" : "patientId"
+        } ],
+        "target" : [ {
+          "context" : "tgtProcedure",
+          "contextType" : "variable",
+          "element" : "subject",
+          "parameter" : [ {
+            "valueString" : "Reference"
+          } ],
+          "transform" : "create",
+          "variable" : "newSubject"
+        } ]
+      }, {
+        "dependent" : [ {
+          "name" : "setEncounterReference",
+          "variable" : [ "encounterId", "newEncounter" ]
+        } ],
+        "name" : "setEncounterReference",
+        "source" : [ {
+          "context" : "srcEncounter",
+          "element" : "id",
+          "variable" : "encounterId"
+        } ],
+        "target" : [ {
+          "context" : "tgtProcedure",
+          "contextType" : "variable",
+          "element" : "encounter",
+          "parameter" : [ {
+            "valueString" : "Reference"
+          } ],
+          "transform" : "create",
+          "variable" : "newEncounter"
+        } ]
+      }, {
+        "name" : "setStatus",
+        "source" : [ {
+          "context" : "srcActe"
+        } ],
+        "target" : [ {
+          "context" : "tgtProcedure",
+          "contextType" : "variable",
+          "element" : "status",
+          "parameter" : [ {
+            "valueString" : "completed"
+          } ],
+          "transform" : "copy"
+        } ]
+      }, {
+        "name" : "setDate",
+        "rule" : [ {
+          "name" : "setActeStart",
+          "source" : [ {
+            "context" : "srcActe",
+            "element" : "dateStart",
+            "variable" : "srcActeStart"
+          } ],
+          "target" : [ {
+            "context" : "tgtProcedurePeriod",
+            "contextType" : "variable",
+            "element" : "start",
+            "parameter" : [ {
+              "valueId" : "srcActeStart"
+            } ],
+            "transform" : "copy"
+          } ]
+        }, {
+          "name" : "setActeEnd",
+          "source" : [ {
+            "context" : "srcActe",
+            "element" : "dateEnd",
+            "variable" : "srcActeEnd"
+          } ],
+          "target" : [ {
+            "context" : "tgtProcedurePeriod",
+            "contextType" : "variable",
+            "element" : "end",
+            "parameter" : [ {
+              "valueId" : "srcActeEnd"
+            } ],
+            "transform" : "copy"
+          } ]
+        } ],
+        "source" : [ {
+          "condition" : "dateStart.exists() or dateEnd.exists",
+          "context" : "srcActe"
+        } ],
+        "target" : [ {
+          "context" : "tgtProcedure",
+          "contextType" : "variable",
+          "element" : "performed",
+          "parameter" : [ {
+            "valueString" : "Period"
+          } ],
+          "transform" : "create",
+          "variable" : "tgtProcedurePeriod"
+        } ]
+      }, {
+        "name" : "setCode",
+        "source" : [ {
+          "context" : "srcActe",
+          "element" : "code",
+          "variable" : "acteCode"
+        } ],
+        "target" : [ {
+          "context" : "tgtProcedure",
+          "contextType" : "variable",
+          "element" : "code",
+          "parameter" : [ {
+            "valueString" : "https://smt.esante.gouv.fr/terminologie-ccam"
+          }, {
+            "valueId" : "acteCode"
+          } ],
+          "transform" : "cc"
+        } ]
+      } ],
+      "typeMode" : "none"
+    }, {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "srcNi"
+      }, {
+        "mode" : "target",
+        "name" : "tgtMeta",
+        "type" : "FHIRMeta"
+      } ],
+      "name" : "setProcedureMeta",
+      "rule" : [ {
+        "name" : "setSource",
+        "source" : [ {
+          "context" : "srcNi"
+        } ],
+        "target" : [ {
+          "context" : "tgtMeta",
+          "contextType" : "variable",
+          "element" : "source",
+          "parameter" : [ {
+            "valueString" : "'https://aphp.fr/fhir/Endpoint/dpi/ActeTable' + '/' + %srcNi.toString()"
+          } ],
+          "transform" : "evaluate"
+        } ]
+      } ],
+      "typeMode" : "none"
+    }, {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "srcEncounterId"
+      }, {
+        "mode" : "target",
+        "name" : "newEncounter"
+      } ],
+      "name" : "setEncounterReference",
+      "rule" : [ {
+        "name" : "setReference",
+        "source" : [ {
+          "context" : "srcEncounterId"
+        } ],
+        "target" : [ {
+          "context" : "newEncounter",
+          "contextType" : "variable",
+          "element" : "reference",
+          "parameter" : [ {
+            "valueString" : "'Encounter/' + %srcEncounterId.toString()"
+          } ],
+          "transform" : "evaluate"
+        } ]
+      } ],
+      "typeMode" : "none"
+    }, {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "srcDiag",
+        "type" : "DiagTable"
+      }, {
+        "mode" : "source",
+        "name" : "srcPatient",
+        "type" : "FHIRPatient"
+      }, {
+        "mode" : "source",
+        "name" : "srcEncounter",
+        "type" : "FHIREncounter"
+      }, {
+        "mode" : "target",
+        "name" : "tgtCondition",
+        "type" : "FHIRCondition"
+      } ],
+      "name" : "condition",
+      "rule" : [ {
+        "name" : "setId",
+        "source" : [ {
+          "context" : "srcDiag"
+        } ],
+        "target" : [ {
+          "context" : "tgtCondition",
+          "contextType" : "variable",
+          "element" : "id",
+          "transform" : "uuid"
+        } ]
+      }, {
+        "dependent" : [ {
+          "name" : "setConditionMeta",
+          "variable" : [ "srcNi", "tgtMeta" ]
+        } ],
+        "name" : "setMeta",
+        "source" : [ {
+          "context" : "srcDiag",
+          "element" : "diagNi",
+          "variable" : "srcNi"
+        } ],
+        "target" : [ {
+          "context" : "tgtCondition",
+          "contextType" : "variable",
+          "element" : "meta",
+          "variable" : "tgtMeta"
+        } ]
+      }, {
+        "dependent" : [ {
+          "name" : "setSubjectReference",
+          "variable" : [ "patientId", "newSubject" ]
+        } ],
+        "name" : "setSubjectReference",
+        "source" : [ {
+          "context" : "srcPatient",
+          "element" : "id",
+          "variable" : "patientId"
+        } ],
+        "target" : [ {
+          "context" : "tgtCondition",
+          "contextType" : "variable",
+          "element" : "subject",
+          "parameter" : [ {
+            "valueString" : "Reference"
+          } ],
+          "transform" : "create",
+          "variable" : "newSubject"
+        } ]
+      }, {
+        "dependent" : [ {
+          "name" : "setEncounterReference",
+          "variable" : [ "encounterId", "newEncounter" ]
+        } ],
+        "name" : "setEncounterReference",
+        "source" : [ {
+          "context" : "srcEncounter",
+          "element" : "id",
+          "variable" : "encounterId"
+        } ],
+        "target" : [ {
+          "context" : "tgtCondition",
+          "contextType" : "variable",
+          "element" : "encounter",
+          "parameter" : [ {
+            "valueString" : "Reference"
+          } ],
+          "transform" : "create",
+          "variable" : "newEncounter"
+        } ]
+      }, {
+        "name" : "setVerificationStatus",
+        "source" : [ {
+          "context" : "srcDiag"
+        } ],
+        "target" : [ {
+          "context" : "tgtCondition",
+          "contextType" : "variable",
+          "element" : "verificationStatus",
+          "parameter" : [ {
+            "valueString" : "confirmed"
+          } ],
+          "transform" : "copy"
+        } ]
+      }, {
+        "name" : "setCategory",
+        "source" : [ {
+          "context" : "srcDiag"
+        } ],
+        "target" : [ {
+          "context" : "tgtCondition",
+          "contextType" : "variable",
+          "element" : "category",
+          "parameter" : [ {
+            "valueString" : "http://terminology.hl7.org/CodeSystem/condition-category"
+          }, {
+            "valueString" : "encounter-diagnosis"
+          } ],
+          "transform" : "cc"
+        } ]
+      }, {
+        "name" : "setCode",
+        "source" : [ {
+          "context" : "srcDiag",
+          "element" : "code",
+          "variable" : "diagCode"
+        } ],
+        "target" : [ {
+          "context" : "tgtCondition",
+          "contextType" : "variable",
+          "element" : "code",
+          "parameter" : [ {
+            "valueString" : "http://hl7.org/fhir/sid/icd-10"
+          }, {
+            "valueId" : "diagCode"
+          } ],
+          "transform" : "cc"
+        } ]
+      } ],
+      "typeMode" : "none"
+    }, {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "srcNi"
+      }, {
+        "mode" : "target",
+        "name" : "tgtMeta",
+        "type" : "FHIRMeta"
+      } ],
+      "name" : "setConditionMeta",
+      "rule" : [ {
+        "name" : "setSource",
+        "source" : [ {
+          "context" : "srcNi"
+        } ],
+        "target" : [ {
+          "context" : "tgtMeta",
+          "contextType" : "variable",
+          "element" : "source",
+          "parameter" : [ {
+            "valueString" : "'https://aphp.fr/fhir/Endpoint/dpi/DiagTable' + '/' + %srcNi.toString()"
+          } ],
+          "transform" : "evaluate"
+        } ]
+      } ],
+      "typeMode" : "none"
+    }, {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "srcBiology",
+        "type" : "BiologyTable"
+      }, {
+        "mode" : "source",
+        "name" : "srcPatient",
+        "type" : "FHIRPatient"
+      }, {
+        "mode" : "source",
+        "name" : "srcEncounter",
+        "type" : "FHIREncounter"
+      }, {
+        "mode" : "target",
+        "name" : "tgtObservation",
+        "type" : "FHIRObservation"
+      } ],
+      "name" : "observationBiol",
+      "rule" : [ {
+        "name" : "setId",
+        "source" : [ {
+          "context" : "srcBiology"
+        } ],
+        "target" : [ {
+          "context" : "tgtObservation",
+          "contextType" : "variable",
+          "element" : "id",
+          "transform" : "uuid"
+        } ]
+      }, {
+        "dependent" : [ {
+          "name" : "setBiologyMeta",
+          "variable" : [ "srcNi", "tgtMeta" ]
+        } ],
+        "name" : "setMeta",
+        "source" : [ {
+          "context" : "srcBiology",
+          "element" : "biologyNi",
+          "variable" : "srcNi"
+        } ],
+        "target" : [ {
+          "context" : "tgtObservation",
+          "contextType" : "variable",
+          "element" : "meta",
+          "variable" : "tgtMeta"
+        } ]
+      }, {
+        "dependent" : [ {
+          "name" : "setSubjectReference",
+          "variable" : [ "patientId", "newSubject" ]
+        } ],
+        "name" : "setSubjectReference",
+        "source" : [ {
+          "context" : "srcPatient",
+          "element" : "id",
+          "variable" : "patientId"
+        } ],
+        "target" : [ {
+          "context" : "tgtObservation",
+          "contextType" : "variable",
+          "element" : "subject",
+          "parameter" : [ {
+            "valueString" : "Reference"
+          } ],
+          "transform" : "create",
+          "variable" : "newSubject"
+        } ]
+      }, {
+        "dependent" : [ {
+          "name" : "setEncounterReference",
+          "variable" : [ "encounterId", "newEncounter" ]
+        } ],
+        "name" : "setEncounterReference",
+        "source" : [ {
+          "context" : "srcEncounter",
+          "element" : "id",
+          "variable" : "encounterId"
+        } ],
+        "target" : [ {
+          "context" : "tgtObservation",
+          "contextType" : "variable",
+          "element" : "encounter",
+          "parameter" : [ {
+            "valueString" : "Reference"
+          } ],
+          "transform" : "create",
+          "variable" : "newEncounter"
+        } ]
+      }, {
+        "name" : "setStatus",
+        "source" : [ {
+          "context" : "srcBiology"
+        } ],
+        "target" : [ {
+          "context" : "tgtObservation",
+          "contextType" : "variable",
+          "element" : "status",
+          "parameter" : [ {
+            "valueString" : "final"
+          } ],
+          "transform" : "copy"
+        } ]
+      }, {
+        "name" : "setCategory",
+        "source" : [ {
+          "context" : "srcBiology"
+        } ],
+        "target" : [ {
+          "context" : "tgtObservation",
+          "contextType" : "variable",
+          "element" : "category",
+          "parameter" : [ {
+            "valueString" : "http://terminology.hl7.org/CodeSystem/observation-category"
+          }, {
+            "valueString" : "vital-signs"
+          } ],
+          "transform" : "cc"
+        } ]
+      }, {
+        "name" : "setDate",
+        "source" : [ {
+          "context" : "srcBiology",
+          "element" : "biologyDatePrel",
+          "variable" : "biologyDatePrel"
+        } ],
+        "target" : [ {
+          "context" : "tgtObservation",
+          "contextType" : "variable",
+          "element" : "effective",
+          "parameter" : [ {
+            "valueId" : "biologyDatePrel"
+          } ],
+          "transform" : "copy"
+        } ]
+      }, {
+        "name" : "setCode",
+        "source" : [ {
+          "context" : "srcBiology",
+          "element" : "biologyCode",
+          "variable" : "biologyCode"
+        } ],
+        "target" : [ {
+          "context" : "tgtObservation",
+          "contextType" : "variable",
+          "element" : "code",
+          "parameter" : [ {
+            "valueString" : "http://loinc.org"
+          }, {
+            "valueId" : "biologyCode"
+          } ],
+          "transform" : "cc"
+        } ]
+      }, {
+        "name" : "setQuantity",
+        "rule" : [ {
+          "name" : "setValue",
+          "source" : [ {
+            "context" : "srcBiology",
+            "element" : "biologyValue",
+            "variable" : "biologyValue"
+          } ],
+          "target" : [ {
+            "context" : "tgtObsQuantity",
+            "contextType" : "variable",
+            "element" : "value",
+            "parameter" : [ {
+              "valueId" : "biologyValue"
+            } ],
+            "transform" : "copy"
+          } ]
+        }, {
+          "name" : "setUnit",
+          "source" : [ {
+            "context" : "srcBiology",
+            "element" : "biologyUnit",
+            "variable" : "biologyUnit"
+          } ],
+          "target" : [ {
+            "context" : "tgtObsQuantity",
+            "contextType" : "variable",
+            "element" : "code",
+            "parameter" : [ {
+              "valueId" : "biologyUnit"
+            } ],
+            "transform" : "copy"
+          }, {
+            "context" : "tgtObsQuantity",
+            "contextType" : "variable",
+            "element" : "unit",
+            "parameter" : [ {
+              "valueId" : "biologyUnit"
+            } ],
+            "transform" : "copy"
+          }, {
+            "context" : "tgtObsQuantity",
+            "contextType" : "variable",
+            "element" : "system",
+            "parameter" : [ {
+              "valueString" : "http://unitsofmeasure.org"
+            } ],
+            "transform" : "copy"
+          } ]
+        } ],
+        "source" : [ {
+          "context" : "srcBiology",
+          "element" : "biologyValue"
+        } ],
+        "target" : [ {
+          "context" : "tgtObservation",
+          "contextType" : "variable",
+          "element" : "value",
+          "parameter" : [ {
+            "valueString" : "Quantity"
+          } ],
+          "transform" : "create",
+          "variable" : "tgtObsQuantity"
+        } ]
+      } ],
+      "typeMode" : "none"
+    }, {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "srcNi"
+      }, {
+        "mode" : "target",
+        "name" : "tgtMeta",
+        "type" : "FHIRMeta"
+      } ],
+      "name" : "setBiologyMeta",
+      "rule" : [ {
+        "name" : "setSource",
+        "source" : [ {
+          "context" : "srcNi"
+        } ],
+        "target" : [ {
+          "context" : "tgtMeta",
+          "contextType" : "variable",
+          "element" : "source",
+          "parameter" : [ {
+            "valueString" : "'https://aphp.fr/fhir/Endpoint/dpi/BiologyTable' + '/' + %srcNi.toString()"
+          } ],
+          "transform" : "evaluate"
+        } ]
+      } ],
+      "typeMode" : "none"
+    }, {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "newRes"
+      }, {
+        "mode" : "target",
+        "name" : "tgtEntry"
+      } ],
+      "name" : "setEntryRequestAndFullUrl",
+      "rule" : [ {
+        "name" : "setResourceType",
+        "rule" : [ {
+          "name" : "setFullUrl",
+          "source" : [ {
+            "context" : "newResId"
+          } ],
+          "target" : [ {
+            "context" : "tgtEntry",
+            "contextType" : "variable",
+            "element" : "fullUrl",
+            "parameter" : [ {
+              "valueString" : "'https://aphp.fr/' + %newRes.type().name + '/' + %newResId"
+            } ],
+            "transform" : "evaluate"
+          } ]
+        }, {
+          "name" : "setRequest",
+          "source" : [ {
+            "context" : "newResId"
+          } ],
+          "target" : [ {
+            "context" : "tgtEntry",
+            "contextType" : "variable",
+            "element" : "request",
+            "variable" : "tgtEntryRequest"
+          }, {
+            "context" : "tgtEntryRequest",
+            "contextType" : "variable",
+            "element" : "method",
+            "parameter" : [ {
+              "valueString" : "POST"
+            } ],
+            "transform" : "copy"
+          }, {
+            "context" : "tgtEntryRequest",
+            "contextType" : "variable",
+            "element" : "url",
+            "parameter" : [ {
+              "valueString" : "%newRes.type().name + '/' + %newResId"
+            } ],
+            "transform" : "evaluate"
+          } ]
+        } ],
+        "source" : [ {
+          "context" : "newRes",
+          "element" : "id",
+          "variable" : "newResId"
+        } ]
+      } ],
+      "typeMode" : "none"
+    } ],
+    "id" : "CorePhysical2FHIR",
+    "name" : "CorePhysical2FHIR",
+    "resourceType" : "StructureMap",
+    "status" : "draft",
+    "structure" : [ {
+      "alias" : "DataSet",
+      "documentation" : "Alignement entre le modèle physique du DPI et les ressources FHIR de l'usage Core",
+      "mode" : "source",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreDataSet"
+    }, {
+      "alias" : "PatientTable",
+      "mode" : "source",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CorePatient"
+    }, {
+      "alias" : "SejourTable",
+      "mode" : "source",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreSejour"
+    }, {
+      "alias" : "BiologyTable",
+      "mode" : "source",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreBiology"
+    }, {
+      "alias" : "ClinicalTable",
+      "mode" : "source",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreClinical"
+    }, {
+      "alias" : "DiagTable",
+      "mode" : "source",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreDiag"
+    }, {
+      "alias" : "ActeTable",
+      "mode" : "source",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreActe"
+    }, {
+      "alias" : "AddressTable",
+      "mode" : "source",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreAddress"
+    }, {
+      "alias" : "MedicationAdmTable",
+      "mode" : "source",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreMedicationAdm"
+    }, {
+      "alias" : "MedicationPreTable",
+      "mode" : "source",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreMedicationPre"
+    }, {
+      "alias" : "FHIRBundle",
+      "mode" : "target",
+      "url" : "http://hl7.org/fhir/StructureDefinition/Bundle"
+    }, {
+      "alias" : "FHIRPatient",
+      "mode" : "target",
+      "url" : "http://hl7.org/fhir/StructureDefinition/Patient"
+    }, {
+      "alias" : "FHIREncounter",
+      "mode" : "target",
+      "url" : "http://hl7.org/fhir/StructureDefinition/Encounter"
+    }, {
+      "alias" : "FHIRObservation",
+      "mode" : "target",
+      "url" : "http://hl7.org/fhir/StructureDefinition/Observation"
+    }, {
+      "alias" : "FHIRMeta",
+      "mode" : "target",
+      "url" : "http://hl7.org/fhir/StructureDefinition/Meta"
+    }, {
+      "alias" : "FHIRProcedure",
+      "mode" : "target",
+      "url" : "http://hl7.org/fhir/StructureDefinition/Procedure"
+    }, {
+      "alias" : "FHIRCondition",
+      "mode" : "target",
+      "url" : "http://hl7.org/fhir/StructureDefinition/Condition"
+    } ],
+    "text" : {
+      "div" : "<div xmlns=\"http://www.w3.org/1999/xhtml\"><pre>/// url = 'https://aphp.github.io/IG-fhir-dm/StructureMap/CorePhysical2FHIR'\r\n/// name = 'CorePhysical2FHIR'\r\n/// title = 'Alignement de l\\'usage Core du modèle physique du DPI vers les ressources FHIR'\r\n/// status = 'draft'\r\n\r\n// Alignement entre le modèle physique du DPI et les ressources FHIR de l'usage Core\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreDataSet&quot; alias DataSet as source\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/CorePatient&quot; alias PatientTable as source\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreSejour&quot; alias SejourTable as source\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreBiology&quot; alias BiologyTable as source\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreClinical&quot; alias ClinicalTable as source\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreDiag&quot; alias DiagTable as source\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreActe&quot; alias ActeTable as source\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreAddress&quot; alias AddressTable as source\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreMedicationAdm&quot; alias MedicationAdmTable as source\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreMedicationPre&quot; alias MedicationPreTable as source\r\nuses &quot;http://hl7.org/fhir/StructureDefinition/Bundle&quot; alias FHIRBundle as target\r\nuses &quot;http://hl7.org/fhir/StructureDefinition/Patient&quot; alias FHIRPatient as target\r\nuses &quot;http://hl7.org/fhir/StructureDefinition/Encounter&quot; alias FHIREncounter as target\r\nuses &quot;http://hl7.org/fhir/StructureDefinition/Observation&quot; alias FHIRObservation as target\r\nuses &quot;http://hl7.org/fhir/StructureDefinition/Meta&quot; alias FHIRMeta as target\r\nuses &quot;http://hl7.org/fhir/StructureDefinition/Procedure&quot; alias FHIRProcedure as target\r\nuses &quot;http://hl7.org/fhir/StructureDefinition/Condition&quot; alias FHIRCondition as target\r\n\r\ngroup dataSet(source srcDataSet : DataSet, target tgtBundle : FHIRBundle) &lt;&lt;types&gt;&gt; {\r\n  srcDataSet -&gt; tgtBundle.id = uuid() &quot;setId&quot;;\r\n  srcDataSet -&gt; tgtBundle.type = 'transaction' &quot;setType&quot;;\r\n  srcDataSet.patient as srcPatient -&gt; tgtBundle.entry as tgtPatientEntry, tgtPatientEntry.resource = create('Patient') as newPatient then {\r\n    srcPatient then patient(srcPatient, newPatient) &quot;setPatient&quot;;\r\n    srcPatient then setEntryRequestAndFullUrl(newPatient, tgtPatientEntry) &quot;setRequestAndFullUrl&quot;;\r\n    srcDataSet.address as srcAddress where (patientNi.reference = ('PatientCore/' + %srcPatient.patientNi.toString())) then patientAddress(srcAddress, newPatient) &quot;addPatientAddress&quot;;\r\n    srcDataSet.sejour as srcSejour where (patientNi.reference = ('PatientCore/' + %srcPatient.patientNi.toString())) -&gt; tgtBundle.entry as tgtEncounterEntry, tgtEncounterEntry.resource = create('Encounter') as newEncounter then {\r\n      srcSejour then encounter(srcSejour, newPatient, newEncounter) &quot;setEncounter&quot;;\r\n      srcSejour then setEntryRequestAndFullUrl(newEncounter, tgtEncounterEntry) &quot;setRequestAndFullUrl&quot;;\r\n      srcDataSet.acte as srcActe where (sejourNi.reference = ('SejourCore/' + %srcSejour.sejourNi.toString())) -&gt; tgtBundle.entry as tgtProcedureEntry, tgtProcedureEntry.resource = create('Procedure') as newProcedure then {\r\n        srcActe then procedure(srcActe, newPatient, newEncounter, newProcedure) &quot;setProcedure&quot;;\r\n        srcActe then setEntryRequestAndFullUrl(newProcedure, tgtProcedureEntry) &quot;setRequestAndFullUrl&quot;;\r\n      } &quot;createProcedure&quot;;\r\n      srcDataSet.diag as srcDiag where (sejourNi.reference = ('SejourCore/' + %srcSejour.sejourNi.toString())) -&gt; tgtBundle.entry as tgtConditionEntry, tgtConditionEntry.resource = create('Condition') as newCondition then {\r\n        srcDiag then condition(srcDiag, newPatient, newEncounter, newCondition) &quot;setCondition&quot;;\r\n        srcDiag then setEntryRequestAndFullUrl(newCondition, tgtConditionEntry) &quot;setRequestAndFullUrl&quot;;\r\n      } &quot;createProcedure&quot;;\r\n      srcDataSet.biology as srcBiology where (sejourNi.reference = ('SejourCore/' + %srcSejour.sejourNi.toString())) -&gt; tgtBundle.entry as tgtBiologyEntry, tgtBiologyEntry.resource = create('Observation') as newObservation then {\r\n        srcBiology then observationBiol(srcBiology, newPatient, newEncounter, newObservation) &quot;setBiology&quot;;\r\n        srcBiology then setEntryRequestAndFullUrl(newObservation, tgtBiologyEntry) &quot;setRequestAndFullUrl&quot;;\r\n      } &quot;createObservation&quot;;\r\n    } &quot;createEncounter&quot;;\r\n  } &quot;createPatient&quot;;\r\n}\r\n\r\ngroup patient(source srcPatient : PatientTable, target tgtPatient : FHIRPatient) {\r\n  srcPatient -&gt; tgtPatient.id = uuid() &quot;setId&quot;;\r\n  srcPatient.patientNi as srcNi -&gt; tgtPatient.meta as tgtMeta then setPatientMeta(srcNi, tgtMeta) &quot;setMeta&quot;; // copie la valeur du champ patientNi de la table Patient dans l'élément id de la ressource FHIR Patient\r\n  srcPatient -&gt; tgtPatient.name as tgtPatientName then setHumainName(srcPatient, tgtPatientName) &quot;setHumainName&quot;;\r\n  srcPatient -&gt; tgtPatient.identifier as tgtPatientIdentifier then setHumainNir(srcPatient, tgtPatientIdentifier) &quot;setHumainNir&quot;;\r\n  srcPatient.gender as srcPatientGender -&gt; tgtPatient.gender = translate(srcPatientGender, 'https://aphp.github.io/IG-fhir-dm/ConceptMap/dpi-gender-2-hl7-gender', 'code') &quot;setGender&quot;; // traduit la valeur du champ gender de la table Patient dans l'élément gender de la ressource FHIR Patient\r\n  srcPatient.birthDate as srcPatientBirthDate -&gt; tgtPatient.birthDate = srcPatientBirthDate &quot;setBirthDate&quot;; // copie la valeur du champ birthDate de la table Patient dans l'élément birthDate de la ressource FHIR Patient\r\n}\r\n\r\ngroup setPatientMeta(source srcNi, target tgtMeta : FHIRMeta) {\r\n  srcNi -&gt; tgtMeta.source = ('https://aphp.fr/fhir/Endpoint/dpi/PatientTable' + '/' + %srcNi.toString()) &quot;setSource&quot;;\r\n}\r\n\r\ngroup setHumainName(source srcPatient : PatientTable, target tgtPatientName) {\r\n  srcPatient -&gt; tgtPatientName.use = 'usual' &quot;setUse&quot;;\r\n  // srcPatient -&gt; tgtPatientName.text = (%srcPatient.firstName + ' ' + %srcPatient.name) &quot;setText&quot;;\r\n  // srcPatient.name as srcPatientName -&gt; tgtPatientName.family = srcPatientName &quot;setName&quot;;\r\n  // srcPatient.firstName as srcPatientFirstName -&gt; tgtPatientName.given = srcPatientFirstName &quot;setFirstName&quot;;\r\n  // les trois lignes précédentes marchent dans matchbox mais génèrent une erreur au QA. La solution ci dessous marche dans matchbox et ne génère pas d'erreur au QA.\r\n  srcPatient.name as srcPatientName -&gt; tgtPatientName.family = srcPatientName then {\r\n    srcPatient.firstName as srcPatientFirstName -&gt; tgtPatientName.given = srcPatientFirstName, tgtPatientName.text = (%srcPatientFirstName + ' ' + %srcPatientName) &quot;setFirstNameAndText&quot;;\r\n  } &quot;setName&quot;;\r\n}\r\n\r\ngroup setHumainNir(source srcPatient : PatientTable, target tgtPatientIdentifier) {\r\n  srcPatient.nir as srcPatientNir -&gt; tgtPatientIdentifier.use = 'official', tgtPatientIdentifier.type = cc('https://hl7.fr/ig/fhir/core/CodeSystem/fr-core-cs-v2-0203', 'INS-NIR'), tgtPatientIdentifier.system = 'urn:oid:1.2.250.1.213.1.4.8', tgtPatientIdentifier.value = srcPatientNir &quot;setNir&quot;;\r\n}\r\n\r\ngroup patientAddress(source srcAddress : AddressTable, target tgtPatient : FHIRPatient) {\r\n  srcAddress -&gt; tgtPatient.address = create('Address') as newAddress then {\r\n    srcAddress.zipCode as srczip -&gt; newAddress.postalCode = srczip &quot;setZip&quot;;\r\n    srcAddress.city as srcCity -&gt; newAddress.city = srcCity &quot;setCity&quot;;\r\n    srcAddress.country as srcCountry -&gt; newAddress.country = srcCountry &quot;setCountry&quot;;\r\n    srcAddress.address as srcAddressText -&gt; newAddress.text = srcAddressText &quot;setText&quot;;\r\n    srcAddress where (current = true) -&gt; newAddress.use = 'home' &quot;setUseHome&quot;;\r\n    srcAddress where (current = false) -&gt; newAddress.use = 'old' &quot;setUseOld&quot;;\r\n    srcAddress where (latitude.exists() or longitude.exists()) -&gt; newAddress.extension = create('Extension') as firstLevelExtension then {\r\n      srcAddress -&gt; firstLevelExtension.url = ('http://hl7.org/fhir/StructureDefinition/geolocation') then {\r\n        srcAddress.latitude as srcLat -&gt; firstLevelExtension.extension = create('Extension') as latExtension then {\r\n          srcLat -&gt; latExtension.url = ('latitude'), latExtension.value = srcLat &quot;setLat&quot;;\r\n        } &quot;setLatExt&quot;;\r\n        srcAddress.longitude as srcLong -&gt; firstLevelExtension.extension = create('Extension') as longExtension then {\r\n          srcLong -&gt; longExtension.url = ('longitude'), longExtension.value = srcLong &quot;setLong&quot;;\r\n        } &quot;setLongExt&quot;;\r\n      } &quot;setflext&quot;;\r\n    } &quot;setCoordinatesExtension&quot;;\r\n  } &quot;setAddress&quot;;\r\n}\r\n\r\ngroup encounter(source srcSejour : SejourTable, source srcPatient : FHIRPatient, target tgtEncounter : FHIREncounter) {\r\n  srcSejour -&gt; tgtEncounter.id = uuid() &quot;setId&quot;;\r\n  srcSejour.sejourNi as srcNi -&gt; tgtEncounter.meta as tgtMeta then setEncounterMeta(srcNi, tgtMeta) &quot;setMeta&quot;; // copie la valeur du champ patientNi de la table Patient dans l'élément id de la ressource FHIR Patient\r\n  srcSejour -&gt; tgtEncounter.status = 'finished' &quot;setStatus&quot;;\r\n  srcSejour.sejourType as srcSejourType -&gt; tgtEncounter.class = translate(srcSejourType, 'https://aphp.github.io/IG-fhir-dm/ConceptMap/dpi-encounter-type-2-semantic-layer-encounter-class', 'Coding') &quot;setEncounterClass&quot;;\r\n  srcPatient.id as patientId -&gt; tgtEncounter.subject = create('Reference') as newSubject then setSubjectReference(patientId, newSubject) &quot;setSubjectReference&quot;;\r\n  srcSejour.patientNi; // fk vers le patient à conserver pour la construction auto du périmètre final\r\n  srcSejour -&gt; tgtEncounter.period = create('Period') as newActualPeriod then {\r\n    srcSejour.sejourStart as srcPeriodStart -&gt; newActualPeriod.start = srcPeriodStart &quot;setStart&quot;;\r\n    srcSejour.sejourEnd as srcPeriodEnd -&gt; newActualPeriod.end = srcPeriodEnd &quot;setEnd&quot;;\r\n  } &quot;setPeriod&quot;;\r\n}\r\n\r\ngroup setEncounterMeta(source srcNi, target tgtMeta : FHIRMeta) {\r\n  srcNi -&gt; tgtMeta.source = ('https://aphp.fr/fhir/Endpoint/dpi/SejourTable' + '/' + %srcNi.toString()) &quot;setSource&quot;;\r\n}\r\n\r\ngroup setSubjectReference(source srcPatientId, target newSubject) {\r\n  srcPatientId -&gt; newSubject.reference = ('Patient/' + %srcPatientId.toString()) &quot;setReference&quot;;\r\n}\r\n\r\ngroup procedure(source srcActe : ActeTable, source srcPatient : FHIRPatient, source srcEncounter : FHIREncounter, target tgtProcedure : FHIRProcedure) {\r\n  srcActe -&gt; tgtProcedure.id = uuid() &quot;setId&quot;;\r\n  srcActe.acteNi as srcNi -&gt; tgtProcedure.meta as tgtMeta then setProcedureMeta(srcNi, tgtMeta) &quot;setMeta&quot;;\r\n  srcPatient.id as patientId -&gt; tgtProcedure.subject = create('Reference') as newSubject then setSubjectReference(patientId, newSubject) &quot;setSubjectReference&quot;;\r\n  srcEncounter.id as encounterId -&gt; tgtProcedure.encounter = create('Reference') as newEncounter then setEncounterReference(encounterId, newEncounter) &quot;setEncounterReference&quot;;\r\n  srcActe -&gt; tgtProcedure.status = 'completed' &quot;setStatus&quot;;\r\n  srcActe where (dateStart.exists() or dateEnd.exists) -&gt; tgtProcedure.performed = create('Period') as tgtProcedurePeriod then {\r\n    srcActe.dateStart as srcActeStart -&gt; tgtProcedurePeriod.start = srcActeStart &quot;setActeStart&quot;;\r\n    srcActe.dateEnd as srcActeEnd -&gt; tgtProcedurePeriod.end = srcActeEnd &quot;setActeEnd&quot;;\r\n  } &quot;setDate&quot;;\r\n  srcActe.code as acteCode -&gt; tgtProcedure.code = cc('https://smt.esante.gouv.fr/terminologie-ccam', acteCode) &quot;setCode&quot;; // C'est le code de la CCAM facturante\r\n}\r\n\r\ngroup setProcedureMeta(source srcNi, target tgtMeta : FHIRMeta) {\r\n  srcNi -&gt; tgtMeta.source = ('https://aphp.fr/fhir/Endpoint/dpi/ActeTable' + '/' + %srcNi.toString()) &quot;setSource&quot;;\r\n}\r\n\r\ngroup setEncounterReference(source srcEncounterId, target newEncounter) {\r\n  srcEncounterId -&gt; newEncounter.reference = ('Encounter/' + %srcEncounterId.toString()) &quot;setReference&quot;;\r\n}\r\n\r\ngroup condition(source srcDiag : DiagTable, source srcPatient : FHIRPatient, source srcEncounter : FHIREncounter, target tgtCondition : FHIRCondition) {\r\n  srcDiag -&gt; tgtCondition.id = uuid() &quot;setId&quot;;\r\n  srcDiag.diagNi as srcNi -&gt; tgtCondition.meta as tgtMeta then setConditionMeta(srcNi, tgtMeta) &quot;setMeta&quot;;\r\n  srcPatient.id as patientId -&gt; tgtCondition.subject = create('Reference') as newSubject then setSubjectReference(patientId, newSubject) &quot;setSubjectReference&quot;;\r\n  srcEncounter.id as encounterId -&gt; tgtCondition.encounter = create('Reference') as newEncounter then setEncounterReference(encounterId, newEncounter) &quot;setEncounterReference&quot;;\r\n  srcDiag -&gt; tgtCondition.verificationStatus = 'confirmed' &quot;setVerificationStatus&quot;;\r\n  srcDiag -&gt; tgtCondition.category = cc('http://terminology.hl7.org/CodeSystem/condition-category', 'encounter-diagnosis') &quot;setCategory&quot;;\r\n  srcDiag.code as diagCode -&gt; tgtCondition.code = cc('http://hl7.org/fhir/sid/icd-10', diagCode) &quot;setCode&quot;;\r\n}\r\n\r\ngroup setConditionMeta(source srcNi, target tgtMeta : FHIRMeta) {\r\n  srcNi -&gt; tgtMeta.source = ('https://aphp.fr/fhir/Endpoint/dpi/DiagTable' + '/' + %srcNi.toString()) &quot;setSource&quot;;\r\n}\r\n\r\ngroup observationBiol(source srcBiology : BiologyTable, source srcPatient : FHIRPatient, source srcEncounter : FHIREncounter, target tgtObservation : FHIRObservation) {\r\n  srcBiology -&gt; tgtObservation.id = uuid() &quot;setId&quot;;\r\n  srcBiology.biologyNi as srcNi -&gt; tgtObservation.meta as tgtMeta then setBiologyMeta(srcNi, tgtMeta) &quot;setMeta&quot;;\r\n  srcPatient.id as patientId -&gt; tgtObservation.subject = create('Reference') as newSubject then setSubjectReference(patientId, newSubject) &quot;setSubjectReference&quot;;\r\n  srcEncounter.id as encounterId -&gt; tgtObservation.encounter = create('Reference') as newEncounter then setEncounterReference(encounterId, newEncounter) &quot;setEncounterReference&quot;;\r\n  srcBiology -&gt; tgtObservation.status = 'final' &quot;setStatus&quot;;\r\n  srcBiology -&gt; tgtObservation.category = cc('http://terminology.hl7.org/CodeSystem/observation-category', 'vital-signs') &quot;setCategory&quot;;\r\n  srcBiology.biologyDatePrel as biologyDatePrel -&gt; tgtObservation.effective = biologyDatePrel &quot;setDate&quot;;\r\n  srcBiology.biologyCode as biologyCode -&gt; tgtObservation.code = cc('http://loinc.org', biologyCode) &quot;setCode&quot;;\r\n  srcBiology.biologyValue -&gt; tgtObservation.value = create('Quantity') as tgtObsQuantity then {\r\n    srcBiology.biologyValue as biologyValue -&gt; tgtObsQuantity.value = biologyValue &quot;setValue&quot;;\r\n    srcBiology.biologyUnit as biologyUnit -&gt; tgtObsQuantity.code = biologyUnit, tgtObsQuantity.unit = biologyUnit, tgtObsQuantity.system = 'http://unitsofmeasure.org' &quot;setUnit&quot;;\r\n  } &quot;setQuantity&quot;;\r\n}\r\n\r\ngroup setBiologyMeta(source srcNi, target tgtMeta : FHIRMeta) {\r\n  srcNi -&gt; tgtMeta.source = ('https://aphp.fr/fhir/Endpoint/dpi/BiologyTable' + '/' + %srcNi.toString()) &quot;setSource&quot;;\r\n}\r\n\r\ngroup setEntryRequestAndFullUrl(source newRes, target tgtEntry) {\r\n  newRes.id as newResId then {\r\n    newResId -&gt; tgtEntry.fullUrl = ('https://aphp.fr/' + %newRes.type().name + '/' + %newResId) &quot;setFullUrl&quot;;\r\n    newResId -&gt; tgtEntry.request as tgtEntryRequest, tgtEntryRequest.method = 'POST', tgtEntryRequest.url = (%newRes.type().name + '/' + %newResId) &quot;setRequest&quot;;\r\n  } &quot;setResourceType&quot;;\r\n}\r\n\r\n</pre></div>",
+      "status" : "generated"
+    },
+    "title" : "Alignement de l'usage Core du modèle physique du DPI vers les ressources FHIR",
+    "url" : "https://aphp.github.io/IG-fhir-dm/StructureMap/CorePhysical2FHIR"
+  },
+  "contentType" : "application/fhir+json;charset=UTF-8",
   "status" : 200
 }

@@ -1,5 +1,144 @@
 {
-  "body" : "structureMap is parsed!",
-  "contentType" : "text/plain;charset=UTF-8",
+  "body" : {
+    "description" : "Cette ressource présente les spécifications de l'alignement entre la ressource `Patient` vers les tables correspodantes du CDM OMOP.",
+    "group" : [ {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "src",
+        "type" : "Patient"
+      }, {
+        "mode" : "target",
+        "name" : "tgtBundle",
+        "type" : "LogicalBundle"
+      } ],
+      "name" : "Patient",
+      "rule" : [ {
+        "name" : "newEntry",
+        "rule" : [ {
+          "name" : "createPerson",
+          "rule" : [ {
+            "dependent" : [ {
+              "name" : "Person",
+              "variable" : [ "src", "newPerson" ]
+            } ],
+            "name" : "transformPerson",
+            "source" : [ {
+              "context" : "src"
+            } ]
+          } ],
+          "source" : [ {
+            "context" : "src"
+          } ],
+          "target" : [ {
+            "context" : "newEntry",
+            "contextType" : "variable",
+            "element" : "person",
+            "parameter" : [ {
+              "valueString" : "PersonTable"
+            } ],
+            "transform" : "create",
+            "variable" : "newPerson"
+          } ]
+        }, {
+          "name" : "createLocation",
+          "rule" : [ {
+            "dependent" : [ {
+              "name" : "Location",
+              "variable" : [ "srcAddress", "newLocation" ]
+            } ],
+            "name" : "transformLocation",
+            "source" : [ {
+              "context" : "srcAddress"
+            } ]
+          } ],
+          "source" : [ {
+            "condition" : "(use = 'home') and period.end.empty()",
+            "context" : "src",
+            "element" : "address",
+            "variable" : "srcAddress"
+          } ],
+          "target" : [ {
+            "context" : "newEntry",
+            "contextType" : "variable",
+            "element" : "location",
+            "parameter" : [ {
+              "valueString" : "LocationTable"
+            } ],
+            "transform" : "create",
+            "variable" : "newLocation"
+          } ]
+        }, {
+          "name" : "createDeath",
+          "rule" : [ {
+            "dependent" : [ {
+              "name" : "Death",
+              "variable" : [ "src", "newDeath" ]
+            } ],
+            "name" : "transformDeath",
+            "source" : [ {
+              "context" : "src"
+            } ]
+          } ],
+          "source" : [ {
+            "condition" : "deceased.is(System.DateTime) or deceased.is(System.Boolean)",
+            "context" : "src"
+          } ],
+          "target" : [ {
+            "context" : "newEntry",
+            "contextType" : "variable",
+            "element" : "death",
+            "parameter" : [ {
+              "valueString" : "DeathTable"
+            } ],
+            "transform" : "create",
+            "variable" : "newDeath"
+          } ]
+        } ],
+        "source" : [ {
+          "context" : "src"
+        } ],
+        "target" : [ {
+          "context" : "tgtBundle",
+          "contextType" : "variable",
+          "element" : "entry",
+          "variable" : "newEntry"
+        } ]
+      } ],
+      "typeMode" : "types"
+    } ],
+    "id" : "CoreFHIRPatient2OMOP",
+    "import" : [ "https://aphp.github.io/IG-fhir-dm/StructureMap/CoreFHIR2OMOPPerson", "https://aphp.github.io/IG-fhir-dm/StructureMap/CoreFHIR2OMOPLocation", "https://aphp.github.io/IG-fhir-dm/StructureMap/CoreFHIR2OMOPDeath" ],
+    "name" : "CoreFHIRPatient2OMOP",
+    "resourceType" : "StructureMap",
+    "status" : "draft",
+    "structure" : [ {
+      "alias" : "Patient",
+      "mode" : "source",
+      "url" : "http://hl7.org/fhir/StructureDefinition/Patient"
+    }, {
+      "alias" : "LogicalBundle",
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/logical-bundle"
+    }, {
+      "alias" : "PersonTable",
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-person"
+    }, {
+      "alias" : "LocationTable",
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-location"
+    }, {
+      "alias" : "DeathTable",
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-death"
+    } ],
+    "text" : {
+      "div" : "<div xmlns=\"http://www.w3.org/1999/xhtml\"><pre>/// url = 'https://aphp.github.io/IG-fhir-dm/StructureMap/CoreFHIRPatient2OMOP'\r\n/// name = 'CoreFHIRPatient2OMOP'\r\n/// title = 'FHIR Patient resource to Tables CDM OMOP'\r\n/// status = 'draft'\r\n/// description = 'Cette ressource présente les spécifications de l\\'alignement entre la ressource `Patient` vers les tables correspodantes du CDM OMOP.'\r\n\r\nuses &quot;http://hl7.org/fhir/StructureDefinition/Patient&quot; alias Patient as source\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/logical-bundle&quot; alias LogicalBundle as target\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-person&quot; alias PersonTable as target\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-location&quot; alias LocationTable as target\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-death&quot; alias DeathTable as target\r\n\r\nimports &quot;https://aphp.github.io/IG-fhir-dm/StructureMap/CoreFHIR2OMOPPerson&quot;\r\nimports &quot;https://aphp.github.io/IG-fhir-dm/StructureMap/CoreFHIR2OMOPLocation&quot;\r\nimports &quot;https://aphp.github.io/IG-fhir-dm/StructureMap/CoreFHIR2OMOPDeath&quot;\r\n\r\ngroup Patient(source src : Patient, target tgtBundle : LogicalBundle) &lt;&lt;types&gt;&gt; {\r\n  src -&gt; tgtBundle.entry as newEntry then {\r\n    src -&gt; newEntry.person = create('PersonTable') as newPerson then {\r\n      src then Person(src, newPerson) &quot;transformPerson&quot;;\r\n    } &quot;createPerson&quot;;\r\n    src.address as srcAddress where ((use = 'home') and period.end.empty()) -&gt; newEntry.location = create('LocationTable') as newLocation then {\r\n      srcAddress then Location(srcAddress, newLocation) &quot;transformLocation&quot;;\r\n    } &quot;createLocation&quot;;\r\n    src where (deceased.is(System.DateTime) or deceased.is(System.Boolean)) -&gt; newEntry.death = create('DeathTable') as newDeath then {\r\n      src then Death(src, newDeath) &quot;transformDeath&quot;;\r\n    } &quot;createDeath&quot;;\r\n  } &quot;newEntry&quot;;\r\n}\r\n\r\n</pre></div>",
+      "status" : "generated"
+    },
+    "title" : "FHIR Patient resource to Tables CDM OMOP",
+    "url" : "https://aphp.github.io/IG-fhir-dm/StructureMap/CoreFHIRPatient2OMOP"
+  },
+  "contentType" : "application/fhir+json;charset=UTF-8",
   "status" : 200
 }

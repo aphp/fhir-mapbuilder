@@ -1,5 +1,183 @@
 {
-  "body" : "structureMap is parsed!",
-  "contentType" : "text/plain;charset=UTF-8",
+  "body" : {
+    "description" : "Mapping Patient resource to Location OMOP Domain",
+    "group" : [ {
+      "input" : [ {
+        "mode" : "source",
+        "name" : "src",
+        "type" : "Address"
+      }, {
+        "mode" : "target",
+        "name" : "tgt",
+        "type" : "LocationTable"
+      } ],
+      "name" : "Location",
+      "rule" : [ {
+        "name" : "setLineOne",
+        "source" : [ {
+          "context" : "src",
+          "element" : "line",
+          "listMode" : "first",
+          "variable" : "srcLine1"
+        } ],
+        "target" : [ {
+          "context" : "tgt",
+          "contextType" : "variable",
+          "element" : "address_1",
+          "parameter" : [ {
+            "valueId" : "srcLine1"
+          } ],
+          "transform" : "copy"
+        } ]
+      }, {
+        "name" : "setLineTwo",
+        "source" : [ {
+          "context" : "src",
+          "element" : "line",
+          "listMode" : "not_first",
+          "variable" : "srcLine2"
+        } ],
+        "target" : [ {
+          "context" : "tgt",
+          "contextType" : "variable",
+          "element" : "address_2",
+          "parameter" : [ {
+            "valueId" : "srcLine2"
+          } ],
+          "transform" : "copy"
+        } ]
+      }, {
+        "name" : "setCity",
+        "source" : [ {
+          "context" : "src",
+          "element" : "city",
+          "variable" : "srcCity"
+        } ],
+        "target" : [ {
+          "context" : "tgt",
+          "contextType" : "variable",
+          "element" : "city",
+          "parameter" : [ {
+            "valueId" : "srcCity"
+          } ],
+          "transform" : "copy"
+        } ]
+      }, {
+        "name" : "setZip",
+        "source" : [ {
+          "context" : "src",
+          "element" : "postalCode",
+          "variable" : "srcZip"
+        } ],
+        "target" : [ {
+          "context" : "tgt",
+          "contextType" : "variable",
+          "element" : "zip",
+          "parameter" : [ {
+            "valueId" : "srcZip"
+          } ],
+          "transform" : "copy"
+        } ]
+      }, {
+        "name" : "setCountry",
+        "source" : [ {
+          "context" : "src",
+          "element" : "country",
+          "variable" : "srcCountry"
+        } ],
+        "target" : [ {
+          "context" : "tgt",
+          "contextType" : "variable",
+          "element" : "country_source_value",
+          "parameter" : [ {
+            "valueId" : "srcCountry"
+          } ],
+          "transform" : "copy"
+        } ]
+      }, {
+        "name" : "setVerbatim",
+        "source" : [ {
+          "context" : "src",
+          "element" : "text",
+          "variable" : "srcText"
+        } ],
+        "target" : [ {
+          "context" : "tgt",
+          "contextType" : "variable",
+          "element" : "location_source_value",
+          "parameter" : [ {
+            "valueId" : "srcText"
+          }, {
+            "valueInteger" : 50
+          } ],
+          "transform" : "truncate"
+        } ]
+      }, {
+        "name" : "setGeolocation",
+        "rule" : [ {
+          "name" : "setLatitude",
+          "source" : [ {
+            "condition" : "url = 'latitude'",
+            "context" : "geolocation",
+            "element" : "extension",
+            "variable" : "latitude"
+          } ],
+          "target" : [ {
+            "context" : "tgt",
+            "contextType" : "variable",
+            "element" : "latitude",
+            "parameter" : [ {
+              "valueString" : "%latitude.value"
+            } ],
+            "transform" : "evaluate"
+          } ]
+        }, {
+          "name" : "setLongitude",
+          "source" : [ {
+            "condition" : "url = 'longitude'",
+            "context" : "geolocation",
+            "element" : "extension",
+            "variable" : "longitude"
+          } ],
+          "target" : [ {
+            "context" : "tgt",
+            "contextType" : "variable",
+            "element" : "longitude",
+            "parameter" : [ {
+              "valueString" : "%longitude.value"
+            } ],
+            "transform" : "evaluate"
+          } ]
+        } ],
+        "source" : [ {
+          "condition" : "url = 'http://hl7.org/fhir/StructureDefinition/geolocation'",
+          "context" : "src",
+          "element" : "extension",
+          "variable" : "geolocation"
+        } ]
+      } ],
+      "typeMode" : "none"
+    } ],
+    "id" : "CoreFHIR2OMOPLocation",
+    "name" : "CoreFHIR2OMOPLocation",
+    "resourceType" : "StructureMap",
+    "status" : "draft",
+    "structure" : [ {
+      "alias" : "Address",
+      "mode" : "source",
+      "url" : "http://hl7.org/fhir/StructureDefinition/Address"
+    }, {
+      "alias" : "LocationTable",
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-location"
+    } ],
+    "text" : {
+      "div" : "<div xmlns=\"http://www.w3.org/1999/xhtml\"><pre>/// url = 'https://aphp.github.io/IG-fhir-dm/StructureMap/CoreFHIR2OMOPLocation'\r\n/// name = 'CoreFHIR2OMOPLocation'\r\n/// title = 'Mapping Patient resource to Location OMOP Domain'\r\n/// status = 'draft'\r\n\r\nuses &quot;http://hl7.org/fhir/StructureDefinition/Address&quot; alias Address as source\r\nuses &quot;https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-location&quot; alias LocationTable as target\r\n\r\ngroup Location(source src : Address, target tgt : LocationTable) {\r\n  src.line first as srcLine1 -&gt; tgt.address_1 = srcLine1 &quot;setLineOne&quot;;\r\n  src.line not_first as srcLine2 -&gt; tgt.address_2 = srcLine2 &quot;setLineTwo&quot;;\r\n  src.city as srcCity -&gt; tgt.city = srcCity &quot;setCity&quot;;\r\n  src.postalCode as srcZip -&gt; tgt.zip = srcZip &quot;setZip&quot;;\r\n  src.country as srcCountry -&gt; tgt.country_source_value = srcCountry &quot;setCountry&quot;;\r\n  src.text as srcText -&gt; tgt.location_source_value = truncate(srcText, 50) &quot;setVerbatim&quot;;\r\n  src.extension as geolocation where (url = 'http://hl7.org/fhir/StructureDefinition/geolocation') then {\r\n    geolocation.extension as latitude where (url = 'latitude') -&gt; tgt.latitude = (%latitude.value) &quot;setLatitude&quot;;\r\n    geolocation.extension as longitude where (url = 'longitude') -&gt; tgt.longitude = (%longitude.value) &quot;setLongitude&quot;;\r\n  } &quot;setGeolocation&quot;;\r\n}\r\n\r\n</pre></div>",
+      "status" : "generated"
+    },
+    "title" : "Mapping Patient resource to Location OMOP Domain",
+    "url" : "https://aphp.github.io/IG-fhir-dm/StructureMap/CoreFHIR2OMOPLocation"
+  },
+  "contentType" : "application/fhir+json;charset=UTF-8",
   "status" : 200
 }
