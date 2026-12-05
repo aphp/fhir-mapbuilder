@@ -21,8 +21,9 @@ export default defineConfig({
 	coverage: {
 		reporter: ['text-summary', 'lcov'],
 		output: './coverage',
-		// `src/webview/**` : script DOM de la webview du diagramme (#314), chargé
-		// par le navigateur seulement ; vérifié par captures et à la main.
+		// `src/webview/**` (2026-12-05) : script DOM de la webview du diagramme
+		// (#314), chargé par le navigateur seulement ; vérifié par captures et à
+		// la main. Même exclusion pour c8 (`test:unit`), raison dans codecov.yml.
 		exclude: ['**/node_modules/**', '**/test/**', '**/src/webview/**'],
 		// `includeAll` : chaque fichier de `srcDir` (`src`, défini sur l'entrée
 		// `tests` ci-dessus) apparaît dans le lcov même s'il n'est chargé par
