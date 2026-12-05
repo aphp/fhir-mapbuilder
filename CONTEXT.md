@@ -27,3 +27,15 @@ _Avoid_: Incorrect output, false positive
 **Reference corpus**:
 The StructureMaps and inputs, with the outputs captured on a known engine version, against which a change of engine or platform is checked for wrong results.
 _Avoid_: Golden files, snapshot tests, fixtures
+
+**Map diagram**:
+The read-only graphical view of a StructureMap, shown beside its FML file; the FML text stays the only thing the user edits.
+_Avoid_: Visual editor, graph, preview
+
+**Group overview**:
+The part of a map diagram that shows the map's groups and which group calls which.
+_Avoid_: Map graph, call graph
+
+**Group diagram**:
+The part of a map diagram that shows, inside one group, how data flows from its variables through its rules to other variables and to the groups it calls.
+_Avoid_: Rule graph, flow chart
