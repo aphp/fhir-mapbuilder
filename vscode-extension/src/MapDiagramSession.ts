@@ -67,8 +67,8 @@ export interface SessionDependencies {
     /** The source locator (#316). */
     locate(fmlText: string, reference: SourceReference): SourceRange | undefined;
     editors: FmlEditors;
-    /** Asks where to save the SVG of the diagram of `file`, then saves it. */
-    saveSvg(svg: string, file: string): Promise<void>;
+    /** Asks where to save the SVG of the diagram shown, then saves it. */
+    saveSvg(svg: string, place: ScenePlace): Promise<void>;
 }
 
 export class MapDiagramSession {
@@ -77,6 +77,8 @@ export class MapDiagramSession {
     private group: string | undefined;
     // The latest map of the file that parsed, undefined while it does not parse
     private structureMap: StructureMapJson | undefined;
+    // The diagram the view shows, undefined while it shows an error or nothing yet
+    private shown: ScenePlace | undefined;
     // The number of the latest render: only its scene or error reaches the view
     private renders = 0;
     private readonly subscriptions: Disposable[];
@@ -91,7 +93,12 @@ export class MapDiagramSession {
                     void this.show(file, result);
                 }
             }),
-            deps.editors.onDidChangeActiveFile((file) => this.open(file)),
+            // The view taking the focus is not reported: the session stays on its file
+            deps.editors.onDidChangeActiveFile((file) => {
+                if (file !== this.file) {
+                    this.open(file);
+                }
+            }),
         ];
         view.onOpenGroup((name) => {
             if (this.file !== undefined && this.structureMap !== undefined) {
@@ -102,8 +109,8 @@ export class MapDiagramSession {
         view.onReveal((reference) => void this.reveal((text) => deps.locate(text, reference)));
         view.onRevealPosition((line, column) => void this.reveal((text) => tokenEndingAt(text, line, column)));
         view.onExportSvg((svg) => {
-            if (this.file !== undefined) {
-                void deps.saveSvg(svg, this.file);
+            if (this.shown !== undefined) {
+                void deps.saveSvg(svg, this.shown);
             }
         });
     }
@@ -133,6 +140,7 @@ export class MapDiagramSession {
         if (file !== this.file) {
             this.file = file;
             this.group = undefined;
+            this.shown = undefined;
         }
         const latest = this.deps.mapParse.latest(file);
         if (latest) {
@@ -151,6 +159,7 @@ export class MapDiagramSession {
             // No stale diagram: the error replaces it, and a click can no longer open a group of the old map
             this.structureMap = undefined;
             this.renders++;
+            this.shown = undefined;
             this.view.showError(errorOf(result), file);
         }
     }
@@ -172,9 +181,11 @@ export class MapDiagramSession {
             return;
         }
         if ("error" in shown) {
+            this.shown = undefined;
             this.view.showError(shown.error, file);
         } else {
             this.group = shown.place.group;
+            this.shown = shown.place;
             this.view.showScene(shown.scene, shown.place);
         }
     }
