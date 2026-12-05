@@ -193,7 +193,8 @@ class Draft {
 
 /**
  * The group overview: a box per group of the map and per group it calls from an imported map (greyed, not
- * clickable), and an edge per calling group and called group: dashed when the engine picks the group by types.
+ * clickable), and an edge per calling group and called group: dashed when the engine picks the group by types, drawn
+ * only when the rule's source declares its type.
  */
 export async function buildOverview(structureMap: StructureMapJson): Promise<Scene> {
     const draft = new Draft();
@@ -219,11 +220,13 @@ export async function buildOverview(structureMap: StructureMapJson): Promise<Sce
                 const called = boxOf(name);
                 draft.edge(caller, draft.port(called, "", "west"), called.greyed ? "greyed" : "solid");
             }
-            if (callsByTypes(rule)) {
-                const type = rule.source![0].type;
+            // Only a declared source type tells which groups the engine may pick: without one, no edge. The
+            // `<<types>>` groups of imported maps are unknown, so implicit calls to them are never drawn.
+            const type = rule.source?.[0]?.type;
+            if (type !== undefined && callsByTypes(rule)) {
                 for (const candidate of byTypes) {
                     const source = candidate.input?.find((input) => input.mode === "source");
-                    if (type === undefined || source?.type === type) {
+                    if (source?.type === type) {
                         draft.edge(caller, draft.port(boxOf(candidate.name), "", "west"), "dashed");
                     }
                 }

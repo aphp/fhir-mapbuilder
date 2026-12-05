@@ -18,14 +18,14 @@ const EXPECTED = path.resolve(
 
 interface Rule {
     name: string;
-    source?: { context: string; element?: string; variable?: string }[];
+    source?: { context: string; element?: string; type?: string; variable?: string }[];
     target?: { context?: string; element?: string; variable?: string }[];
     rule?: Rule[];
     dependent?: { name: string }[];
 }
 interface Group {
     name: string;
-    input?: { name: string }[];
+    input?: { name: string; mode: string; type?: string }[];
     rule?: Rule[];
 }
 
@@ -96,6 +96,23 @@ suite("MapDiagram on the reference corpus", function () {
                     (rule.rule ?? []).forEach(visit);
                 };
                 (group.rule ?? []).forEach(visit);
+            }
+            // An implicit call is drawn only to a group whose source type a rule of the caller declares
+            for (const edge of scene.edges.filter((candidate) => candidate.style === "dashed")) {
+                const [caller, called] = [edge.from, edge.to].map(
+                    (portId) => groupsOf(structureMap).find((group) => group.name === ownerOf(scene, portId).label)!,
+                );
+                const calledType = (called.input ?? []).find((input) => input.mode === "source")?.type;
+                const declared: (string | undefined)[] = [];
+                const collect = (rule: Rule) => {
+                    declared.push(...(rule.source ?? []).map((source) => source.type));
+                    (rule.rule ?? []).forEach(collect);
+                };
+                (caller.rule ?? []).forEach(collect);
+                assert.ok(
+                    calledType !== undefined && declared.includes(calledType),
+                    `${caller.name} ⇢ ${called.name}: no rule declares the type ${calledType}`,
+                );
             }
         });
 
