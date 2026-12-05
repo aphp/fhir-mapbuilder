@@ -9,6 +9,7 @@ import fr.aphp.mapbuilder.config.ApiTokenFilter;
 import fr.aphp.mapbuilder.service.MatchBoxService;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.hl7.fhir.r4.model.StructureMap;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mockito;
@@ -55,6 +56,8 @@ class ApiTokenAuthenticationTest {
 
     @Test
     void api_returns200_whenTokenIsCorrect() throws Exception {
+        Mockito.when(matchBoxService.parse("map.fml")).thenReturn(new StructureMap());
+
         mockMvc.perform(get("/api/matchbox/parse").param("source", "map.fml").header(HEADER, "secret-token"))
                 .andExpect(status().isOk());
     }
@@ -87,8 +90,10 @@ class ApiTokenAuthenticationTest {
 
     @Test
     void generatedToken_isLoggedOnce_andAuthenticatesRequests(CapturedOutput output) throws Exception {
+        MatchBoxService service = Mockito.mock(MatchBoxService.class);
+        Mockito.when(service.parse("map.fml")).thenReturn(new StructureMap());
         MockMvc standalone = MockMvcBuilders.standaloneSetup(
-                        new MatchBoxController(Mockito.mock(MatchBoxService.class)),
+                        new MatchBoxController(service),
                         new ShutdownController(Mockito.mock(ConfigurableApplicationContext.class)))
                 .addFilters(new ApiTokenFilter(""))
                 .build();

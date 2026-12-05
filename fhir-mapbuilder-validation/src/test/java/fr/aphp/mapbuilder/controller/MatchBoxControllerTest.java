@@ -131,10 +131,25 @@ class MatchBoxControllerTest {
     // ---- /api/matchbox/parse --------------------------------------------------
 
     @Test
-    void parse_returns200_whenServiceSucceeds() throws Exception {
+    void parse_answersTheStructureMapAsFhirJson_whenServiceSucceeds() throws Exception {
+        StructureMap map = new StructureMap();
+        map.setUrl("http://example.org/StructureMap/tiny");
+        map.addGroup().setName("Tiny");
+        when(matchBoxService.parse(anyString())).thenReturn(map);
+
         mockMvc.perform(get("/api/matchbox/parse").param("source", "map.fml"))
                 .andExpect(status().isOk())
-                .andExpect(content().string("structureMap is parsed!"));
+                .andExpect(content().contentType("application/fhir+json;charset=UTF-8"))
+                .andExpect(jsonPath("$.resourceType").value("StructureMap"))
+                .andExpect(jsonPath("$.url").value("http://example.org/StructureMap/tiny"))
+                .andExpect(jsonPath("$.group[0].name").value("Tiny"));
+    }
+
+    @Test
+    void parse_answers500WithAnInternalProblem_whenParseReturnsNull() throws Exception {
+        when(matchBoxService.parse(anyString())).thenReturn(null);
+
+        expectInternalProblem(mockMvc.perform(get("/api/matchbox/parse").param("source", "map.fml")));
     }
 
     @Test

@@ -8,7 +8,10 @@ import fr.aphp.mapbuilder.model.ValidationError;
 import fr.aphp.mapbuilder.packages.PackageLoad;
 import fr.aphp.mapbuilder.service.MatchBoxService;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import org.hl7.fhir.r4.formats.JsonParser;
 import org.hl7.fhir.r4.model.StructureMap;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -19,6 +22,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/matchbox")
 public class MatchBoxController {
+    private static final MediaType FHIR_JSON = new MediaType("application", "fhir+json", StandardCharsets.UTF_8);
+
     private final MatchBoxService matchBoxService;
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(MatchBoxController.class);
 
@@ -43,14 +48,21 @@ public class MatchBoxController {
         return ResponseEntity.ok("Validation and transformation are OK");
     }
 
+    /**
+     * The StructureMap the engine built from the FML, as FHIR JSON (#312): the extension publishes it to the map
+     * diagram. Parsing also registers the map in the engine, so the extension calls it once per change.
+     */
     @GetMapping("/parse")
     public ResponseEntity<String> parse(@RequestParam String source)
             throws ParsingError, FileUnreadableError, IOException {
 
         log.info("Get Parsing Request, source:{}", source);
 
-        matchBoxService.parse(source);
-        return ResponseEntity.ok("structureMap is parsed!");
+        StructureMap structureMap = matchBoxService.parse(source);
+        if (structureMap == null) {
+            throw new IllegalStateException("StructureMap is null!");
+        }
+        return ResponseEntity.ok().contentType(FHIR_JSON).body(new JsonParser().composeString(structureMap));
     }
 
     /** The IG package and its dependencies (ADR 0009): a dependency that cannot be loaded is reported, not failed. */
