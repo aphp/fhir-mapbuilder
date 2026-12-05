@@ -234,6 +234,7 @@ suite("extension activation", () => {
 
             assert.deepStrictEqual(registered.sort(), [
                 "fhirMapBuilder.InsertTemplate",
+                "fhirMapBuilder.ShowMapDiagram",
                 "fhirMapBuilder.Validation",
                 "fhirMapBuilder.ValidationAfterLoadingPackage",
                 "fhirMapBuilder.ValidationWithDefaultFiles",
@@ -362,5 +363,41 @@ suite("extension activation", () => {
             assert.ok(handler, `${id} is registered`);
             return handler;
         }
+    });
+
+    suite("the map diagram command (#314)", () => {
+        let handlers: Map<string, (uri?: Uri) => void>;
+        let createPanel: sinon.SinonStub;
+        setup(() => {
+            handlers = new Map();
+            sinon.stub(commands, "registerCommand").callsFake((id: unknown, handler: unknown) => {
+                handlers.set(id as string, handler as (uri?: Uri) => void);
+                return { dispose: () => {} };
+            });
+            createPanel = sinon.stub(window, "createWebviewPanel").throws(new Error("panel opened"));
+        });
+
+        test("warns and opens nothing without an FML file", async () => {
+            const warn = sinon.stub(window, "showWarningMessage").resolves(undefined);
+            await activate(contextWithSecrets("t").context);
+            window.activeTextEditor = { document: { uri: Uri.file("/ws/a.json"), languageId: "json" } as never };
+
+            handlers.get("fhirMapBuilder.ShowMapDiagram")!();
+
+            assert.match(warn.firstCall.args[0] as string, /Open an FML file/);
+            assert.strictEqual(createPanel.called, false);
+        });
+
+        test("opens the panel on the file of the editor title menu, or of the active FML editor", async () => {
+            const { context } = contextWithSecrets("t");
+            Object.assign(context, { extensionUri: Uri.file("/ext") });
+            await activate(context);
+            const show = handlers.get("fhirMapBuilder.ShowMapDiagram")!;
+
+            assert.throws(() => show(Uri.file("/ws/a.fml")), /panel opened/);
+            window.activeTextEditor = { document: { uri: Uri.file("/ws/b.fml"), languageId: "fml" } as never };
+            assert.throws(() => show(), /panel opened/);
+            assert.strictEqual(createPanel.callCount, 2);
+        });
     });
 });

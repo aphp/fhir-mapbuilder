@@ -12,8 +12,9 @@ export type HostMessage =
     | { type: "scene"; scene: Scene; place: ScenePlace; title: string }
     | { type: "error"; error: DiagramError; title: string };
 
-/** From the webview to the panel. */
+/** From the webview to the panel; `ready` once its script listens, after each (re)load. */
 export type ViewMessage =
+    | { type: "ready" }
     | { type: "reveal"; reference: SourceReference }
     | { type: "revealPosition"; line: number; column: number }
     | { type: "openGroup"; name?: string }

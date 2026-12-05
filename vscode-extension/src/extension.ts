@@ -8,6 +8,8 @@ import { FhirDefinition } from "./FhirDefinition";
 import { FmlDiagnostics } from "./FmlDiagnostics";
 import { FmlValidation } from "./FmlValidation";
 import { MapBuilderWatcher } from "./MapBuilderWatcher";
+import { isFmlFile, MapDiagramPanel } from "./MapDiagramPanel";
+import type { MapParse } from "./MapParse";
 import { notifyTokenMismatch } from "./TokenMismatch";
 import { ValidationServer, ValidationServerConfig } from "./ValidationServer";
 import { axiosHttpClient, childProcessLauncher, outputChannelLogger } from "./ValidationServerAdapters";
@@ -61,6 +63,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<{
     watcher = new MapBuilderWatcher(detailsChannel, validationServer);
     // Every parse of a map, published once (#312): the diagnostics show its syntax error
     watcher.mapParse.onParsed((file, result) => diagnostics.update(file, result));
+    addMapDiagramCommand(watcher.mapParse, context);
 
     // Start at launch, without holding up the activation
     void validationServer.ensureRunning().then(async (result) => {
@@ -130,6 +133,21 @@ function addFMLTemplate(context: vscode.ExtensionContext) {
                 );
                 vscode.commands.executeCommand("editor.action.insertSnippet", { name: "Template" });
             }
+        }),
+    );
+}
+
+// From the editor title menu, which passes the file; from the palette or the keybinding, on the active editor
+function addMapDiagramCommand(mapParse: MapParse, context: vscode.ExtensionContext) {
+    context.subscriptions.push(
+        vscode.commands.registerCommand("fhirMapBuilder.ShowMapDiagram", (uri?: vscode.Uri) => {
+            const editor = vscode.window.activeTextEditor;
+            const file = uri?.fsPath ?? (editor && isFmlFile(editor.document) ? editor.document.uri.fsPath : undefined);
+            if (file === undefined) {
+                void vscode.window.showWarningMessage("Open an FML file to show its map diagram.");
+                return;
+            }
+            MapDiagramPanel.show(context.extensionUri, mapParse, file);
         }),
     );
 }
