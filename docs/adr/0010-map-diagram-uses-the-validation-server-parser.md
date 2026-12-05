@@ -41,8 +41,22 @@ diagram draws.
 - **Back to the source by name.** Without positions, a node leads to the text by
   searching for its group's name, or its rule's explicit name. A rule without a
   name leads to its group.
+  _Amended 2026-12-05:_ the parser invents a name for every rule written in the
+  simple syntax (`fixName`, the literal `vvv`), so in the StructureMap every
+  rule has a name and an explicit one cannot be told from a generated one. A
+  rule is therefore searched for only as a name **between double quotes**, the
+  syntax of an explicit name, and only inside its group's text; otherwise the
+  node leads to its group. One module, the source locator, holds this rule
+  (#316).
+- **One parse per change.** `/parse` also registers the map in the engine, so it
+  is not a pure read. The extension parses each file once per change and
+  publishes the result to the diagnostics and to the diagram; the diagram never
+  calls the server itself (#312). _Added 2026-12-05._
 - **Our own renderer.** A light webview: layout with elkjs, drawn in SVG,
-  coloured with VS Code's theme variables. termx-fml is a source of ideas for
+  coloured with VS Code's theme variables. _Amended 2026-12-05:_ elkjs runs in
+  the extension host, inside the map diagram module, which hands the webview a
+  laid-out scene; the webview only paints it, so the step from StructureMap to
+  layout is tested (#313). termx-fml is a source of ideas for
   the node model, not a dependency.
 
 ## Considered options
@@ -64,7 +78,9 @@ diagram draws.
 
 - The diagram needs the validation server, and a map that parses. A map being
   typed is not drawn until it is saved and parses.
-- Navigation to an unnamed rule is only as precise as its group.
+- Navigation to a rule without an explicit quoted name is only as precise as its
+  group.
+- elkjs is part of the extension's bundle, not only of the webview.
 - The diagram model depends on the StructureMap shape that Matchbox produces.
   At the Matchbox 5 migration (#248), check that `/parse` still returns the same
   structure.
