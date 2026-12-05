@@ -290,6 +290,35 @@ suite("MapDiagram group diagram", () => {
         assertWellFormed(scene);
     });
 
+    test("ends a rule's variables with the rule: a later rule sees the group's input again", async () => {
+        const shadowing = { name: "shadowing", source: [src("item", { variable: "i" })] };
+        const later = {
+            name: "later",
+            source: [{ context: "i", element: "other" }],
+            target: [tgt("x", { transform: "copy", parameter: [{ valueString: "x" }] })],
+        };
+        const inputs = [
+            { name: "src", mode: "source", type: "A" },
+            { name: "i", mode: "source", type: "I" },
+            { name: "tgt", mode: "target", type: "B" },
+        ];
+        const scene = await buildGroupDiagram(
+            map({ group: [group("Main", [shadowing, later], { input: inputs })] }),
+            "Main",
+        );
+
+        const laterBox = boxNamed(scene, "rule", "copy");
+        assert.strictEqual(
+            edgesJoining(
+                scene,
+                portOf(boxNamed(scene, "source", "i : I"), "i.other", "east"),
+                portOf(laterBox, "", "west"),
+            ).length,
+            1,
+        );
+        assert.deepStrictEqual(boxNamed(scene, "variable", "i").lines, []);
+    });
+
     test("draws a group call box per dependent, greyed when the group is imported", async () => {
         const rule = {
             name: "calls",
