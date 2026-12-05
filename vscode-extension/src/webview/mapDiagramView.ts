@@ -18,8 +18,12 @@ const overview = element<HTMLButtonElement>("overview");
 const message = element<HTMLDivElement>("message");
 const text = element<HTMLSpanElement>("text");
 const position = element<HTMLAnchorElement>("position");
+// Shown only with a diagram
+const diagramButtons = [element<HTMLButtonElement>("fit"), element<HTMLButtonElement>("export")];
 
 const MIN_ZOOM = 0.1;
+// A new diagram opens fitted, but never smaller than this, where its text stays readable: pan to see the rest
+const READABLE_ZOOM = 0.75;
 const MAX_ZOOM = 4;
 // A press that moves less than this is a click, not a pan
 const CLICK_SLOP = 4;
@@ -34,17 +38,18 @@ function applyView(): void {
     sceneHolder.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`;
 }
 
-function fit(): void {
+function fit(minimum = MIN_ZOOM): void {
     if (!scene) {
         return;
     }
     const zoom = Math.min(1, canvas.clientWidth / scene.width, canvas.clientHeight / scene.height);
-    view = { zoom: Math.max(zoom, MIN_ZOOM), x: 0, y: 0 };
+    view = { zoom: Math.max(zoom, minimum), x: 0, y: 0 };
     applyView();
 }
 
 function showMessage(textContent: string, isError: boolean): void {
     canvas.hidden = true;
+    diagramButtons.forEach((button) => (button.hidden = true));
     message.hidden = false;
     message.classList.toggle("error", isError);
     text.textContent = textContent;
@@ -68,12 +73,13 @@ window.addEventListener("message", (event: MessageEvent<HostMessage>) => {
     scene = shown;
     message.hidden = true;
     canvas.hidden = false;
+    diagramButtons.forEach((button) => (button.hidden = false));
     overview.hidden = data.place.group === undefined;
     sceneHolder.innerHTML = paintScene(shown, cssVariable);
     const place = JSON.stringify(data.place);
     if (place !== shownPlace) {
         shownPlace = place;
-        fit();
+        fit(READABLE_ZOOM);
     }
 });
 
@@ -84,7 +90,7 @@ position.addEventListener("click", (event) => {
     }
 });
 overview.addEventListener("click", () => post({ type: "openGroup" }));
-element("fit").addEventListener("click", fit);
+element("fit").addEventListener("click", () => fit());
 element("export").addEventListener("click", () => {
     if (scene) {
         // The theme's values now: the file leaves VS Code, where the variables mean nothing

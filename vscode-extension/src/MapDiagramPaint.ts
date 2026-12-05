@@ -107,7 +107,7 @@ function actions(box: Box): string {
     return open + reveal;
 }
 
-function paintBox(box: Box): string {
+function paintBox(box: Box, joined: Set<string>): string {
     const classes = ["box", box.kind, ...(box.greyed ? ["greyed"] : []), ...(actions(box) ? ["clickable"] : [])];
     const textX = box.x + TEXT.padding;
     const lineY = (line: number) => box.y + TEXT.padding / 2 + (line + 0.5) * TEXT.lineHeight;
@@ -115,7 +115,9 @@ function paintBox(box: Box): string {
         (text, line) =>
             `<text${line === 0 ? ` class="label"` : ""} x="${textX}" y="${lineY(line)}">${escape(text)}</text>`,
     );
-    const ports = box.ports.map((port) => `<circle class="port" cx="${port.x}" cy="${port.y}" r="2.5"/>`);
+    const ports = box.ports
+        .filter((port) => joined.has(port.id))
+        .map((port) => `<circle class="port" cx="${port.x}" cy="${port.y}" r="2.5"/>`);
     return (
         `<g class="${classes.join(" ")}"${actions(box)}>` +
         `<rect x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" rx="3"/>` +
@@ -127,6 +129,8 @@ function paintBox(box: Box): string {
 
 /** The SVG of a scene, self-contained: its style uses the theme values given. */
 export function paintScene(scene: Scene, theme: ThemeValue): string {
+    // A dot only where an edge leaves or arrives
+    const joined = new Set(scene.edges.flatMap((edge) => [edge.from, edge.to]));
     const edges = scene.edges.map((edge) => {
         const points = edge.points.map(({ x, y }) => `${x},${y}`).join(" ");
         const arrow = edge.style === "greyed" ? "arrow-greyed" : "arrow";
@@ -138,7 +142,7 @@ export function paintScene(scene: Scene, theme: ThemeValue): string {
         `<style>${style(theme)}</style>` +
         `<defs>${marker("arrow")}${marker("arrow-greyed")}</defs>` +
         `<g class="edges">${edges.join("")}</g>` +
-        `<g class="boxes">${scene.boxes.map(paintBox).join("")}</g>` +
+        `<g class="boxes">${scene.boxes.map((box) => paintBox(box, joined)).join("")}</g>` +
         `</svg>`
     );
 }
@@ -168,7 +172,7 @@ button { background: var(--vscode-button-secondaryBackground); color: var(--vsco
     border: none; padding: 3px 10px; border-radius: 2px; cursor: pointer; font: inherit; }
 button:hover { background: var(--vscode-button-secondaryHoverBackground); }
 button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
-button[hidden], #canvas[hidden], #message[hidden], #position[hidden] { display: none; }
+[hidden] { display: none !important; }
 #canvas { flex: 1; overflow: hidden; position: relative; cursor: grab; }
 #canvas.panning { cursor: grabbing; }
 #scene { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
@@ -183,8 +187,8 @@ a:hover { color: var(--vscode-textLink-activeForeground); }
 <div id="toolbar">
 <button id="overview" hidden title="Back to the group overview">&#8592; Overview</button>
 <span id="title"></span>
-<button id="fit" title="Fit the diagram to the view">Fit</button>
-<button id="export" title="Save the diagram as an SVG file">Export SVG</button>
+<button id="fit" hidden title="Fit the diagram to the view">Fit</button>
+<button id="export" hidden title="Save the diagram as an SVG file">Export SVG</button>
 </div>
 <div id="canvas" hidden><div id="scene"></div></div>
 <div id="message"><span id="text">Parsing the map&#8230;</span><br><a id="position" href="#" hidden></a></div>
