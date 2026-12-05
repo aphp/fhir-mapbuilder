@@ -3,9 +3,9 @@
  * scene out, through elkjs. It checks properties of the scene, never exact coordinates.
  */
 import * as assert from "assert";
-import { buildOverview } from "../../MapDiagram";
+import { buildGroupDiagram, buildOverview } from "../../MapDiagram";
 import type { StructureMapJson } from "../../ValidationServer";
-import { assertWellFormed, boxNamed, edgesBetween } from "./_scene";
+import { assertWellFormed, boxesOf, boxNamed, edgesBetween, edgesJoining, portOf } from "./_scene";
 
 function map(body: Record<string, unknown>): StructureMapJson {
     return { resourceType: "StructureMap", name: "Test", ...body };
@@ -141,5 +141,242 @@ suite("MapDiagram overview", () => {
 
         assert.deepStrictEqual(scene.edges, []);
         assert.deepStrictEqual(boxNamed(scene, "group", "Main").lines, ["source src : A", "target tgt : B"]);
+    });
+});
+
+const src = (element: string, more: Record<string, unknown> = {}) => ({ context: "src", element, ...more });
+const tgt = (element: string, more: Record<string, unknown> = {}) => ({
+    context: "tgt",
+    contextType: "variable",
+    element,
+    ...more,
+});
+
+/** A map of one group `Main(source src : A, target tgt : B)` with these rules, and a group `Child`. */
+function mainWith(...rules: unknown[]): StructureMapJson {
+    return map({ group: [group("Main", rules), group("Child")] });
+}
+
+suite("MapDiagram group diagram", () => {
+    test("joins a source path to the rule and the rule to a target path", async () => {
+        const rule = {
+            name: "setId",
+            source: [src("name", { variable: "n" })],
+            target: [tgt("identifier", { transform: "copy", parameter: [{ valueId: "n" }] })],
+        };
+        const scene = await buildGroupDiagram(mainWith(rule), "Main");
+
+        const source = boxNamed(scene, "source", "src : A");
+        const target = boxNamed(scene, "target", "tgt : B");
+        const copy = boxNamed(scene, "rule", "copy");
+        assert.deepStrictEqual(source.reference, { group: "Main" });
+        assert.deepStrictEqual(copy.reference, { group: "Main", rule: "setId" });
+        assert.deepStrictEqual(source.lines, ["src.name"]);
+        assert.deepStrictEqual(target.lines, ["tgt.identifier"]);
+        assert.strictEqual(edgesJoining(scene, portOf(source, "src.name", "east"), portOf(copy, "", "west")).length, 1);
+        assert.strictEqual(
+            edgesJoining(scene, portOf(copy, "", "east"), portOf(target, "tgt.identifier", "west")).length,
+            1,
+        );
+        // The variable the source introduces is the rule's output, clickable to the rule
+        const n = boxNamed(scene, "variable", "n");
+        assert.deepStrictEqual(n.reference, { group: "Main", rule: "setId" });
+        assert.strictEqual(edgesJoining(scene, portOf(copy, "", "east"), portOf(n, "n", "west")).length, 1);
+        assert.strictEqual(scene.edges.length, 3);
+        assertWellFormed(scene);
+    });
+
+    test("labels a rule by the transforms of all its targets and joins all its sources and targets", async () => {
+        const rule = {
+            name: "two",
+            source: [src("a"), { context: "other", element: "b" }],
+            target: [
+                tgt("x", { transform: "evaluate", parameter: [{ valueString: "1" }] }),
+                tgt("y", { transform: "copy", parameter: [{ valueString: "y" }] }),
+                { context: "out", element: "z", transform: "copy", parameter: [{ valueString: "z" }] },
+            ],
+        };
+        const structureMap = map({
+            group: [
+                group("Main", [rule], {
+                    input: [
+                        { name: "src", mode: "source", type: "A" },
+                        { name: "other", mode: "source" },
+                        { name: "tgt", mode: "target", type: "B" },
+                        { name: "out", mode: "target", type: "C" },
+                    ],
+                }),
+            ],
+        });
+        const scene = await buildGroupDiagram(structureMap, "Main");
+
+        const two = boxNamed(scene, "rule", "evaluate, copy");
+        assert.ok(two.lines.includes("two"), two.lines.join("|"));
+        const other = boxNamed(scene, "source", "other");
+        const out = boxNamed(scene, "target", "out : C");
+        assert.strictEqual(edgesBetween(scene, boxNamed(scene, "source", "src : A"), two).length, 1);
+        assert.strictEqual(edgesJoining(scene, portOf(other, "other.b", "east"), portOf(two, "", "west")).length, 1);
+        assert.deepStrictEqual(boxNamed(scene, "target", "tgt : B").lines, ["tgt.x", "tgt.y"]);
+        assert.strictEqual(edgesBetween(scene, two, boxNamed(scene, "target", "tgt : B")).length, 2);
+        assert.strictEqual(edgesJoining(scene, portOf(two, "", "east"), portOf(out, "out.z", "west")).length, 1);
+        assertWellFormed(scene);
+    });
+
+    test("shows the implicit copy shortcut as a copy, without the parser's variable", async () => {
+        const shortcut = {
+            name: "a",
+            source: [src("a", { variable: "vvv" })],
+            target: [tgt("a", { variable: "vvv", transform: "create" })],
+        };
+        const scene = await buildGroupDiagram(mainWith(shortcut), "Main");
+
+        const copy = boxNamed(scene, "rule", "copy");
+        assert.strictEqual(boxesOf(scene, "variable").length, 0);
+        assert.strictEqual(
+            edgesJoining(scene, portOf(boxNamed(scene, "source", "src : A"), "src.a", "east"), portOf(copy, "", "west"))
+                .length,
+            1,
+        );
+        assert.strictEqual(
+            edgesJoining(scene, portOf(copy, "", "east"), portOf(boxNamed(scene, "target", "tgt : B"), "tgt.a", "west"))
+                .length,
+            1,
+        );
+        assert.strictEqual(scene.edges.length, 2);
+    });
+
+    test("hangs nested rules off the variables their parent introduced, each in its own scope", async () => {
+        const nested = (name: string) => ({
+            name,
+            source: [{ context: "i", element: "code", variable: "vvv" }],
+            target: [{ context: "e", contextType: "variable", element: "code", variable: "vvv", transform: "create" }],
+        });
+        const parent = (name: string, child: string) => ({
+            name,
+            source: [src("item", { variable: "i" })],
+            target: [tgt("entry", { variable: "e" })],
+            rule: [nested(child)],
+        });
+        const scene = await buildGroupDiagram(
+            mainWith(parent("first", "firstCode"), parent("second", "secondCode")),
+            "Main",
+        );
+
+        for (const [name, child] of [
+            ["first", "firstCode"],
+            ["second", "secondCode"],
+        ]) {
+            const rule = scene.boxes.find((box) => box.kind === "rule" && box.reference?.rule === name)!;
+            const childRule = scene.boxes.find((box) => box.kind === "rule" && box.reference?.rule === child)!;
+            const [i, e] = ["i", "e"].map((variable) =>
+                scene.boxes.find(
+                    (box) => box.kind === "variable" && box.label === variable && box.reference?.rule === name,
+                )!,
+            );
+            assert.ok(rule && childRule && i && e, `${name} lost a box`);
+            assert.strictEqual(edgesJoining(scene, portOf(rule, "", "east"), portOf(i, "i", "west")).length, 1);
+            assert.strictEqual(edgesJoining(scene, portOf(rule, "", "east"), portOf(e, "e", "west")).length, 1);
+            assert.strictEqual(
+                edgesJoining(scene, portOf(i, "i.code", "east"), portOf(childRule, "", "west")).length,
+                1,
+            );
+            assert.strictEqual(
+                edgesJoining(scene, portOf(childRule, "", "east"), portOf(e, "e.code", "west")).length,
+                1,
+            );
+            // A target without transform creates its element
+            assert.strictEqual(rule.label, "create");
+        }
+        assertWellFormed(scene);
+    });
+
+    test("draws a group call box per dependent, greyed when the group is imported", async () => {
+        const rule = {
+            name: "calls",
+            source: [src("item", { variable: "i" })],
+            target: [tgt("entry", { variable: "e" })],
+            dependent: [
+                { name: "Child", variable: ["i", "e"] },
+                { name: "Elsewhere", variable: ["i"] },
+            ],
+        };
+        const scene = await buildGroupDiagram(mainWith(rule), "Main");
+
+        const rule_ = boxNamed(scene, "rule", "create");
+        const child = boxNamed(scene, "call", "Child");
+        const elsewhere = boxNamed(scene, "call", "Elsewhere");
+        assert.deepStrictEqual(child.lines, ["(i, e)"]);
+        assert.deepStrictEqual(child.reference, { group: "Child" });
+        assert.strictEqual(child.greyed, false);
+        assert.strictEqual(elsewhere.greyed, true);
+        assert.strictEqual(elsewhere.reference, undefined);
+        assert.deepStrictEqual(
+            edgesBetween(scene, rule_, child).map((edge) => edge.style),
+            ["solid"],
+        );
+        assert.deepStrictEqual(
+            edgesBetween(scene, rule_, elsewhere).map((edge) => edge.style),
+            ["greyed"],
+        );
+        assertWellFormed(scene);
+    });
+
+    test("annotates a rule box with its where, check and log, and its parameters", async () => {
+        const rule = {
+            name: "guarded",
+            source: [src("a", { variable: "a", condition: "a.exists()", check: "a.count() = 1", logMessage: "a" })],
+            target: [
+                tgt("x", { transform: "copy", parameter: [{ valueId: "a" }] }),
+                tgt("y", { transform: "truncate", parameter: [{ valueId: "a" }, { valueInteger: 3 }] }),
+            ],
+        };
+        const scene = await buildGroupDiagram(mainWith(rule), "Main");
+
+        assert.deepStrictEqual(boxNamed(scene, "rule", "copy, truncate").lines, [
+            "guarded",
+            "where a.exists()",
+            "check a.count() = 1",
+            "log a",
+            "copy(a)",
+            "truncate(a, 3)",
+        ]);
+    });
+
+    test("labels a rule without target by what follows, and draws a target without context as its variable", async () => {
+        const rule = {
+            name: "loop",
+            source: [src("item", { variable: "i" })],
+            rule: [
+                {
+                    name: "make",
+                    source: [{ context: "i" }],
+                    target: [
+                        {
+                            contextType: "variable",
+                            variable: "c",
+                            transform: "create",
+                            parameter: [{ valueString: "Coding" }],
+                        },
+                    ],
+                },
+            ],
+        };
+        const scene = await buildGroupDiagram(mainWith(rule), "Main");
+
+        const then = boxNamed(scene, "rule", "then");
+        const make = boxNamed(scene, "rule", "create");
+        const i = boxNamed(scene, "variable", "i");
+        assert.strictEqual(edgesJoining(scene, portOf(then, "", "east"), portOf(i, "i", "west")).length, 1);
+        // A whole variable is its own port
+        assert.strictEqual(edgesJoining(scene, portOf(i, "i", "east"), portOf(make, "", "west")).length, 1);
+        assert.strictEqual(
+            edgesJoining(scene, portOf(make, "", "east"), portOf(boxNamed(scene, "variable", "c"), "c", "west")).length,
+            1,
+        );
+        assertWellFormed(scene);
+    });
+
+    test("rejects a group the map does not have", async () => {
+        await assert.rejects(buildGroupDiagram(mainWith(), "Nope"), /Nope/);
     });
 });

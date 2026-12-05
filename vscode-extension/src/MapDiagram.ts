@@ -10,7 +10,11 @@ import type { StructureMapJson } from "./ValidationServer";
 
 // ---- The scene ----------------------------------------------------------------------------------------------------
 
-export type BoxKind = "group" | "rule" | "call";
+/**
+ * `group`: a group of the overview. `source`, `target`: an input of the group diagram's group. `variable`: a variable a
+ * rule introduces (`as n`). `rule`: a rule, labelled by its transforms. `call`: a group a rule calls (`then g(…)`).
+ */
+export type BoxKind = "group" | "source" | "target" | "variable" | "rule" | "call";
 
 /** Where an edge leaves (east) or reaches (west) a box. Coordinates are absolute, on the box's border. */
 export interface Port {
@@ -225,6 +229,143 @@ export async function buildOverview(structureMap: StructureMapJson): Promise<Sce
             }
         });
     }
+    return layout(draft);
+}
+
+/** Variables in scope: a rule's own, then its parent rules', then the group's inputs. */
+class Scope {
+    private readonly boxes = new Map<string, PlainBox>();
+
+    constructor(private readonly parent?: Scope) {}
+
+    find(name: string): PlainBox | undefined {
+        return this.boxes.get(name) ?? this.parent?.find(name);
+    }
+
+    add(name: string, box: PlainBox): void {
+        this.boxes.set(name, box);
+    }
+}
+
+/** `src.name` for an element of a variable, `src` for the variable itself. */
+function pathOf(context: string, element: string | undefined): string {
+    return element === undefined ? context : `${context}.${element}`;
+}
+
+function parameterText(parameter: Record<string, unknown>): string {
+    const [key, value] = Object.entries(parameter).find(([name]) => name.startsWith("value")) ?? ["", ""];
+    return key === "valueString" ? `'${String(value)}'` : String(value);
+}
+
+/** `src.a -> tgt.a;`, which the parser turns into a `create` between two `vvv` variables. */
+function isCopyShortcut(rule: SmRule): boolean {
+    const [source, target] = [rule.source?.[0], rule.target?.[0]];
+    return source?.variable === AUTO_VARIABLE && target?.variable === AUTO_VARIABLE && callsByTypes(rule);
+}
+
+function ruleLabel(rule: SmRule): string {
+    const transforms = (rule.target ?? []).map((target) =>
+        isCopyShortcut(rule) ? "copy" : (target.transform ?? "create"),
+    );
+    if (transforms.length > 0) {
+        return [...new Set(transforms)].join(", ");
+    }
+    return (rule.rule ?? []).length > 0 || explicitCalls(rule).length > 0 ? "then" : "rule";
+}
+
+function ruleLines(rule: SmRule): string[] {
+    const lines = rule.name === undefined ? [] : [rule.name];
+    for (const source of rule.source ?? []) {
+        if (source.condition !== undefined) {
+            lines.push(`where ${source.condition}`);
+        }
+        if (source.check !== undefined) {
+            lines.push(`check ${source.check}`);
+        }
+        if (source.logMessage !== undefined) {
+            lines.push(`log ${source.logMessage}`);
+        }
+    }
+    for (const target of rule.target ?? []) {
+        if ((target.parameter ?? []).length > 0) {
+            lines.push(`${target.transform ?? "create"}(${target.parameter!.map(parameterText).join(", ")})`);
+        }
+    }
+    return lines;
+}
+
+/**
+ * One group diagram: the group's inputs and the variables its rules introduce, each with the paths the map uses as
+ * ports; a box per rule, joined from its source paths and to its target paths and variables; a box per group a rule
+ * calls. Nested rules take their contexts from the variables of their parent rules, so the diagram stays flat.
+ */
+export async function buildGroupDiagram(structureMap: StructureMapJson, groupName: string): Promise<Scene> {
+    const groups = groupsOf(structureMap);
+    const group = groups.find((candidate) => candidate.name === groupName);
+    if (!group) {
+        throw new Error(`The map has no group ${groupName}`);
+    }
+    const local = new Set(groups.map((candidate) => candidate.name));
+    const draft = new Draft();
+    const scope = new Scope();
+    for (const input of group.input ?? []) {
+        const kind = input.mode === "target" ? "target" : "source";
+        const label = input.type ? `${input.name} : ${input.type}` : input.name;
+        scope.add(input.name, draft.box(kind, label, { reference: { group: group.name } }));
+    }
+
+    /** The port of a path of a variable in scope, the path becoming one of its lines. */
+    const pathPort = (inScope: Scope, context: string, element: string | undefined, side: Port["side"]) => {
+        const box = inScope.find(context);
+        if (!box) {
+            return undefined;
+        }
+        const path = pathOf(context, element);
+        if (element !== undefined && !box.lines.includes(path)) {
+            box.lines.push(path);
+        }
+        return draft.port(box, path, side);
+    };
+
+    const addRule = (rule: SmRule, parent: Scope) => {
+        const ruleScope = new Scope(parent);
+        const reference = rule.name === undefined ? { group: group.name } : { group: group.name, rule: rule.name };
+        const box = draft.box("rule", ruleLabel(rule), { lines: ruleLines(rule), reference });
+        const [into, out] = [draft.port(box, "", "west"), draft.port(box, "", "east")];
+        const introduce = (name: string | undefined, type: string | undefined) => {
+            if (name !== undefined && name !== AUTO_VARIABLE) {
+                const variable = draft.box("variable", type ? `${name} : ${type}` : name, { reference });
+                ruleScope.add(name, variable);
+                draft.edge(out, draft.port(variable, name, "west"), "solid");
+            }
+        };
+        for (const source of rule.source ?? []) {
+            const from = pathPort(ruleScope, source.context, source.element, "east");
+            if (from) {
+                draft.edge(from, into, "solid");
+            }
+            introduce(source.variable, source.type);
+        }
+        for (const target of rule.target ?? []) {
+            const to =
+                target.context === undefined ? undefined : pathPort(ruleScope, target.context, target.element, "west");
+            if (to) {
+                draft.edge(out, to, "solid");
+            }
+            introduce(target.variable, undefined);
+        }
+        for (const dependent of (rule.dependent ?? []).filter((candidate) => candidate.name !== DEFAULT_GROUP)) {
+            const imported = !local.has(dependent.name);
+            const call = draft.box("call", dependent.name, {
+                lines: [`(${(dependent.variable ?? []).join(", ")})`],
+                greyed: imported,
+                reference: imported ? undefined : { group: dependent.name },
+            });
+            draft.edge(out, draft.port(call, "", "west"), imported ? "greyed" : "solid");
+        }
+        (rule.rule ?? []).forEach((child) => addRule(child, ruleScope));
+    };
+    (group.rule ?? []).forEach((rule) => addRule(rule, scope));
     return layout(draft);
 }
 
