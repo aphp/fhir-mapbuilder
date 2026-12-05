@@ -3,7 +3,7 @@
  * where the offending token ends, and the diagnostic must cover that token.
  */
 import * as assert from "assert";
-import { tokenRangeEndingAt } from "../../FmlDiagnostics";
+import { tokenRangeEndingAt } from "../../SourceLocator";
 
 suite("tokenRangeEndingAt", () => {
     // Line 7 of the broken test map; the real lexer reports `Error @7, 18: Found "tgt" expecting ";"`
