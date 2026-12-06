@@ -5,9 +5,9 @@
 
 ### Features
 
+* known issue with matchbox-engine 5.0, the map QA can report a false ERROR "The target context ... is not known at this point" on a variable declared on the extension of a cast choice target ([hapifhir/org.hl7.fhir.core#2934](https://github.com/hapifhir/org.hl7.fhir.core/issues/2934)), and a misleading "type parameter for copy" warning on plain copies from an untyped source ([hapifhir/org.hl7.fhir.core#2935](https://github.com/hapifhir/org.hl7.fhir.core/issues/2935)) ([5daf774](https://github.com/aphp/fhir-mapbuilder/commit/5daf77429ef4ac8684c90ea725383c2e655daab8))
 * **extension:** draw a diagram box per transform, fed by parameters ([6f84559](https://github.com/aphp/fhir-mapbuilder/commit/6f845597930a34f37e2bace5d64015e6beb5ca8b))
 * **extension:** name map diagram boxes after the variables of the map ([253d965](https://github.com/aphp/fhir-mapbuilder/commit/253d96583bba2344ba2360130af7a72f63f6fcc6))
-* known issue with matchbox-engine 5.0, the map QA can report a false ERROR "The target context ... is not known at this point" on a variable declared on the extension of a cast choice target (hapifhir/org.hl7.fhir.core[#2934](https://github.com/aphp/fhir-mapbuilder/issues/2934)), and a misleading "type parameter for copy" warning on plain copies from an untyped source (hapifhir/org.hl7.fhir.core[#2935](https://github.com/aphp/fhir-mapbuilder/issues/2935)) ([5daf774](https://github.com/aphp/fhir-mapbuilder/commit/5daf77429ef4ac8684c90ea725383c2e655daab8))
 * run the validation server on matchbox-engine 5.0 ([5daf774](https://github.com/aphp/fhir-mapbuilder/commit/5daf77429ef4ac8684c90ea725383c2e655daab8)), closes [#248](https://github.com/aphp/fhir-mapbuilder/issues/248)
 
 
