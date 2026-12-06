@@ -1,5 +1,5 @@
 [ {
-  "col" : 2780,
+  "col" : 3170,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -16,7 +16,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 2929,
+  "col" : 3319,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -33,7 +33,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 3631,
+  "col" : 4021,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -50,7 +50,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 3376,
+  "col" : 3766,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -67,7 +67,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 3205,
+  "col" : 3595,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",

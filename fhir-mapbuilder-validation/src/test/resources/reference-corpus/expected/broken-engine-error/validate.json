@@ -1,6 +1,6 @@
 {
   "body" : {
-    "detail" : "Cannot set property not_a_column on omop-person",
+    "detail" : "Error setting not_a_column on omop-person for rule CoreFHIR2OMOPPerson|Person|id to value id=id[cas1-pat-01]: Cannot set property not_a_column on omop-person to a id",
     "status" : 422,
     "title" : "Transformation error",
     "type" : "urn:fhir-mapbuilder:problem:transformation"

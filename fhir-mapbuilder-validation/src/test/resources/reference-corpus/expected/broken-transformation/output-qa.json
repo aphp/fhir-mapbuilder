@@ -1,21 +1,4 @@
 [ {
-  "col" : 3122,
-  "count" : 0,
-  "criticalSignpost" : false,
-  "html" : "Transform translate not checked yet",
-  "ignorableError" : false,
-  "level" : "WARNING",
-  "line" : 1,
-  "location" : "StructureMap.group[0].rule[1].rule[0].rule[0].target[0]",
-  "matched" : false,
-  "message" : "Transform translate not checked yet",
-  "messageId" : "SM_TARGET_TRANSFORM_NOT_CHECKED",
-  "ruleDate" : "2023-03-01",
-  "signpost" : false,
-  "slicingHint" : false,
-  "source" : "InstanceValidator",
-  "type" : "INVALID"
-}, {
   "col" : 2885,
   "count" : 0,
   "criticalSignpost" : false,
@@ -50,7 +33,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 3344,
+  "col" : 3319,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -67,7 +50,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 3652,
+  "col" : 3627,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -84,7 +67,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 3847,
+  "col" : 3822,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -101,7 +84,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 4090,
+  "col" : 4065,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -118,7 +101,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 4332,
+  "col" : 4307,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",

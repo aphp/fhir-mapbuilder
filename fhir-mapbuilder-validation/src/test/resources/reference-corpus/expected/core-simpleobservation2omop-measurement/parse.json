@@ -38,7 +38,6 @@
             "variable" : "srcCoding"
           } ],
           "target" : [ {
-            "contextType" : "variable",
             "parameter" : [ {
               "valueId" : "srcCoding"
             }, {
@@ -140,7 +139,6 @@
               "variable" : "srcValueComparator"
             } ],
             "target" : [ {
-              "contextType" : "variable",
               "parameter" : [ {
                 "valueId" : "srcValueComparator"
               }, {
@@ -185,7 +183,6 @@
               "variable" : "srcValueCode"
             } ],
             "target" : [ {
-              "contextType" : "variable",
               "parameter" : [ {
                 "valueId" : "srcValueCode"
               }, {

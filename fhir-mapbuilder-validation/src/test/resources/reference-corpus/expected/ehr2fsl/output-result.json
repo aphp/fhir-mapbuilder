@@ -42,7 +42,7 @@
         "type" : {
           "coding" : [ {
             "code" : "PI",
-            "display" : "Patient internal identifier",
+            "display" : "Patient Identifier",
             "system" : "http://terminology.hl7.org/CodeSystem/v2-0203"
           } ]
         },
@@ -125,7 +125,6 @@
       "clinicalStatus" : {
         "coding" : [ {
           "code" : "active",
-          "display" : "Active",
           "system" : "http://terminology.hl7.org/CodeSystem/condition-clinical"
         } ]
       },
@@ -154,7 +153,6 @@
       "verificationStatus" : {
         "coding" : [ {
           "code" : "confirmed",
-          "display" : "Confirmed",
           "system" : "http://terminology.hl7.org/CodeSystem/condition-ver-status"
         } ]
       }
@@ -174,7 +172,6 @@
       "clinicalStatus" : {
         "coding" : [ {
           "code" : "active",
-          "display" : "Active",
           "system" : "http://terminology.hl7.org/CodeSystem/condition-clinical"
         } ]
       },
@@ -203,7 +200,6 @@
       "verificationStatus" : {
         "coding" : [ {
           "code" : "confirmed",
-          "display" : "Confirmed",
           "system" : "http://terminology.hl7.org/CodeSystem/condition-ver-status"
         } ]
       }
@@ -223,7 +219,6 @@
       "clinicalStatus" : {
         "coding" : [ {
           "code" : "active",
-          "display" : "Active",
           "system" : "http://terminology.hl7.org/CodeSystem/condition-clinical"
         } ]
       },
@@ -252,7 +247,6 @@
       "verificationStatus" : {
         "coding" : [ {
           "code" : "confirmed",
-          "display" : "Confirmed",
           "system" : "http://terminology.hl7.org/CodeSystem/condition-ver-status"
         } ]
       }

@@ -1,56 +1,56 @@
 [ {
-  "col" : 5071,
+  "col" : 5046,
   "count" : 0,
   "criticalSignpost" : false,
-  "html" : "Transform translate not checked yet",
+  "html" : "The map_uri 'https://aphp.github.io/IG-fhir-dm/ConceptMap/LabAnalyses' could not be resolved, so the map can't be checked",
   "ignorableError" : false,
   "level" : "WARNING",
   "line" : 1,
   "location" : "StructureMap.group[0].rule[1].rule[0].target[0]",
   "matched" : false,
-  "message" : "Transform translate not checked yet",
-  "messageId" : "SM_TARGET_TRANSFORM_NOT_CHECKED",
+  "message" : "The map_uri 'https://aphp.github.io/IG-fhir-dm/ConceptMap/LabAnalyses' could not be resolved, so the map can't be checked",
+  "messageId" : "SM_TARGET_TRANSFORM_TRANSLATE_CM_NOT_FOUND",
   "ruleDate" : "2023-03-01",
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",
-  "type" : "INVALID"
+  "type" : "NOTFOUND"
 }, {
-  "col" : 6814,
+  "col" : 6764,
   "count" : 0,
   "criticalSignpost" : false,
-  "html" : "Transform translate not checked yet",
+  "html" : "The map_uri 'https://aphp.github.io/IG-fhir-dm/ConceptMap/LabComparator' could not be resolved, so the map can't be checked",
   "ignorableError" : false,
   "level" : "WARNING",
   "line" : 1,
   "location" : "StructureMap.group[0].rule[3].rule[1].rule[0].target[0]",
   "matched" : false,
-  "message" : "Transform translate not checked yet",
-  "messageId" : "SM_TARGET_TRANSFORM_NOT_CHECKED",
+  "message" : "The map_uri 'https://aphp.github.io/IG-fhir-dm/ConceptMap/LabComparator' could not be resolved, so the map can't be checked",
+  "messageId" : "SM_TARGET_TRANSFORM_TRANSLATE_CM_NOT_FOUND",
   "ruleDate" : "2023-03-01",
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",
-  "type" : "INVALID"
+  "type" : "NOTFOUND"
 }, {
-  "col" : 7560,
+  "col" : 7485,
   "count" : 0,
   "criticalSignpost" : false,
-  "html" : "Transform translate not checked yet",
+  "html" : "The map_uri 'https://aphp.github.io/IG-fhir-dm/ConceptMap/LabUnit' could not be resolved, so the map can't be checked",
   "ignorableError" : false,
   "level" : "WARNING",
   "line" : 1,
   "location" : "StructureMap.group[0].rule[3].rule[2].rule[0].target[0]",
   "matched" : false,
-  "message" : "Transform translate not checked yet",
-  "messageId" : "SM_TARGET_TRANSFORM_NOT_CHECKED",
+  "message" : "The map_uri 'https://aphp.github.io/IG-fhir-dm/ConceptMap/LabUnit' could not be resolved, so the map can't be checked",
+  "messageId" : "SM_TARGET_TRANSFORM_TRANSLATE_CM_NOT_FOUND",
   "ruleDate" : "2023-03-01",
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",
-  "type" : "INVALID"
+  "type" : "NOTFOUND"
 }, {
-  "col" : 5419,
+  "col" : 5394,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -67,7 +67,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 5628,
+  "col" : 5603,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -84,7 +84,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 6266,
+  "col" : 6241,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -101,7 +101,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 7049,
+  "col" : 6999,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",

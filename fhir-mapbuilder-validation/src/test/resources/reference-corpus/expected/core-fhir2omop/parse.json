@@ -51,7 +51,6 @@
             "variable" : "srcResource"
           } ],
           "target" : [ {
-            "contextType" : "variable",
             "parameter" : [ {
               "valueString" : "%srcResource.as(FHIR.Patient)"
             } ],

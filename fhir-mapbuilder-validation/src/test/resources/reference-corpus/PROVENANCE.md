@@ -16,6 +16,35 @@ Les sorties attendues (`expected/`) sont capturées sur l'état de `main` du 202
 
 **Régénération du 2026-11-30** (#304, Spring Boot 4.1.3 → 4.2.0, Spring Framework 7.1.0) : les réponses `problem+json` n'ont plus de champ `instance` (le chemin de la requête). C'est le seul écart, dans 10 fichiers `parse.json` et `validate.json`. Personne ne lit ce champ, ni l'extension ni l'ADR 0008 : l'écart est accepté.
 
+**Régénération du 2026-12-06** (#248, matchbox-engine 4.1.21 → 5.0.0, `org.hl7.fhir.*` 6.10.4 → 7.0.8, sans la copie de `LazyTerminologyLoader`) : 13 cas sur 18 changent. Chaque écart a été revu et accepté.
+- **Transformation, `c()` et `cc()` :** le display écrit dans la map est gardé. En 4.1.21, le moteur le remplaçait par celui de la terminologie (`'Patient Identifier'` devenait `Patient internal identifier`) ou le perdait quand le code n'y était pas (LOINC). Sans display dans la map, le résultat n'en a plus : 4.1.21 en ajoutait un depuis la terminologie (`Active`, `Confirmed`, `Vital Signs`, `inpatient encounter`). Cas `ehr2fsl` et `q2fsl`.
+- **Validation (QA), faux positif en ERROR :**
+  - une variable déclarée sur l'extension d'une cible choice remplie par `cast()` (`deceasedDate.extension as DeathSourceExtension`) est déclarée inconnue dans les règles imbriquées (`SM_TARGET_CONTEXT_UNKNOWN`) ;
+  - la transformation produit pourtant l'extension ;
+  - `ehr2fsl` passe de 0 à 2 ERROR ;
+  - en 4.1.21, la QA s'arrêtait sur `deceasedDate.extension`, avec un `SM_TARGET_PATH_MULTIPLE_MATCHES` qui disparaît ;
+  - signalé en amont : hapifhir/org.hl7.fhir.core#2934.
+- **Validation (QA), warning trompeur :**
+  - une copie simple (`tgt.x = src`) dont la source n'a pas de type connu reçoit `SM_TARGET_TRANSFORM_TYPE_UNPROCESSIBLE` (« type parameter for copy »), alors qu'elle n'a pas de paramètre de type ;
+  - la source peut être sans type connu pour trois raisons : une structure absente, un élément inconnu, ou une variable que la QA ne sait pas typer ;
+  - cela fait 18 warnings dans `core-physical2fhir` (les tables `Core*` manquent au paquet, ce que `SM_GROUP_INPUT_TYPE_UNKNOWN_STRUCTURE` signale déjà), 3 dans `q2fsl`, 1 dans `ehr2fsl` et 1 dans `broken-validation` (source `src.notAnElement`) ;
+  - signalé en amont : hapifhir/org.hl7.fhir.core#2935.
+- **Validation (QA), autres changements :**
+  - les warnings `Transform … not checked yet` disparaissent, car `translate`, `cast`, `c`, `evaluate` et `truncate` sont maintenant vérifiés. `core-fhir2omop-location` n'a donc plus de constat, et le serveur n'écrit plus son `output-qa.json` ;
+  - un faux ERROR (`Address` jugé incompatible avec `Address`) disparaît de `core-fhirpatient2omop` ;
+  - `core-simpleobservation2omop-measurement` dit que les ConceptMap ne sont pas résolues, ce qui est exact (voir plus bas) ;
+  - des warnings `Multiple types are possible` apparaissent sur les cibles choice, et un `SM_TARGET_TRANSLATE_BINDING_TARGET` sur un `translate()` de `core-physical2fhir` ;
+  - certains constats visent l'élément plutôt que la source ou la cible (`location` en `….element[0]`), et ceux des nouvelles règles portent la `ruleDate` `2026-09-30` ;
+  - les colonnes (`col`) bougent avec la forme de la StructureMap.
+- **Parsing :**
+  - les cibles n'ont plus de `contextType: "variable"` dans la StructureMap R4 renvoyée ;
+  - la narrative garde les commentaires placés juste avant une `}`.
+- **Erreurs de transformation :**
+  - le refus d'une cible inconnue (`broken-engine-error`) passe d'un `java.lang.Error` à une `FHIRException`, avec un texte plus précis. Il reste en `422 transformation` ;
+  - dans la NPE de `core-physical2fhir`, la classe nommée devient `org.hl7.fhir.model.core.StructureDefinition`.
+
+Le cas `literal-source-param-repro-fails` ne change pas : le bug n'est pas corrigé en 5.0.0.
+
 ## Paquets des IG (`packages/`)
 
 Ces paquets sont publiés par GitHub Pages via GitHub Actions. Ils n'ont pas de branche `gh-pages` à figer : on fige donc le fichier téléchargé lui-même.
@@ -53,7 +82,7 @@ Les dépendances publiques (`hl7.fhir.uv.sdc` 3.0.0, `hl7.fhir.fr.core` 2.1.0, `
 
 Le cas `literal-source-param-repro-fails` reproduit un rejet, par le moteur, d'un paramètre `source` lié à un littéral. Ce paramètre est pourtant permis par la grammaire FML. L'analyse est dans le dossier d'origine : [`docs/matchbox-issues/literal-source-param/`](https://github.com/aphp/IG-FHIR-EDSH-SOCLE-COMMUN/tree/c109e4d2fa0bea31351c27171af39478da12fa56/docs/matchbox-issues/literal-source-param).
 
-Sa sortie attendue est **le comportement de 4.1.21, même s'il est faux**. Si un futur moteur corrige le bug, l'écart apparaîtra et devra être accepté explicitement dans la PR de migration. `repro-fixed` est le cas témoin, sans paramètre littéral.
+Sa sortie attendue est **le comportement du moteur, même s'il est faux** : capturé sur 4.1.21, inchangé en 5.0.0 (#248). Si un futur moteur corrige le bug, l'écart apparaîtra et devra être accepté explicitement dans la PR de migration. `repro-fixed` est le cas témoin, sans paramètre littéral.
 
 ## Entrées (`inputs/`)
 

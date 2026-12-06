@@ -1,1 +1,1 @@
-Error during transformation process: java.lang.Error: Cannot set property not_a_column on omop-person
+Error during transformation process: org.hl7.fhir.exceptions.FHIRException: Error setting not_a_column on omop-person for rule CoreFHIR2OMOPPerson|Person|id to value id=id[cas1-pat-01]: Cannot set property not_a_column on omop-person to a id

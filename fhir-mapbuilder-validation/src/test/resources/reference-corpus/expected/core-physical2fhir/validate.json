@@ -1,6 +1,6 @@
 {
   "body" : {
-    "detail" : "Cannot invoke \"org.hl7.fhir.r5.model.StructureDefinition.getKind()\" because \"sd\" is null",
+    "detail" : "Cannot invoke \"org.hl7.fhir.model.core.StructureDefinition.getKind()\" because \"sd\" is null",
     "status" : 422,
     "title" : "Transformation error",
     "type" : "urn:fhir-mapbuilder:problem:transformation"

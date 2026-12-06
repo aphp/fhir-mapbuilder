@@ -1,33 +1,16 @@
 [ {
-  "col" : 2488,
+  "col" : 2434,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The target path tgt.not_a_column refers to the path omop-person.not_a_column which is unknown",
   "ignorableError" : false,
   "level" : "ERROR",
   "line" : 1,
-  "location" : "StructureMap.group[0].rule[0].target[0]",
+  "location" : "StructureMap.group[0].rule[0].target[0].element[0]",
   "matched" : false,
   "message" : "The target path tgt.not_a_column refers to the path omop-person.not_a_column which is unknown",
   "messageId" : "SM_TARGET_PATH_INVALID",
-  "ruleDate" : "2023-03-01",
-  "signpost" : false,
-  "slicingHint" : false,
-  "source" : "InstanceValidator",
-  "type" : "INVALID"
-}, {
-  "col" : 3108,
-  "count" : 0,
-  "criticalSignpost" : false,
-  "html" : "Transform translate not checked yet",
-  "ignorableError" : false,
-  "level" : "WARNING",
-  "line" : 1,
-  "location" : "StructureMap.group[0].rule[1].rule[0].rule[0].target[0]",
-  "matched" : false,
-  "message" : "Transform translate not checked yet",
-  "messageId" : "SM_TARGET_TRANSFORM_NOT_CHECKED",
-  "ruleDate" : "2023-03-01",
+  "ruleDate" : "2026-09-30",
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",
@@ -67,7 +50,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 3330,
+  "col" : 3305,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -84,7 +67,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 3638,
+  "col" : 3613,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -101,7 +84,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 3833,
+  "col" : 3808,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -118,7 +101,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 4076,
+  "col" : 4051,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -135,7 +118,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 4318,
+  "col" : 4293,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
