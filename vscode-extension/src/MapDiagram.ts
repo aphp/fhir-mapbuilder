@@ -6,6 +6,7 @@
  */
 import ELK, { ElkExtendedEdge, ElkNode } from "elkjs/lib/elk.bundled.js";
 import { TEXT, type Box, type BoxKind, type Edge, type EdgeStyle, type Port, type Scene } from "./MapDiagramScene";
+import type { SourceReference } from "./SourceLocator";
 import type { StructureMapJson } from "./ValidationServer";
 
 // ---- The StructureMap, as far as the diagram reads it --------------------------------------------------------------
@@ -289,32 +290,73 @@ export async function buildGroupDiagram(structureMap: StructureMapJson, groupNam
         return draft.port(box, path, side);
     };
 
+    /**
+     * The box of a variable named by `… as name`: it stands for the element it names, shown as its first line
+     * (`= src.a`), and its whole-variable port is `name`.
+     */
+    const variableBox = (
+        name: string,
+        type: string | undefined,
+        element: string | undefined,
+        reference: SourceReference,
+    ) =>
+        draft.box("variable", typedName(name, type), {
+            lines: element === undefined ? [] : [`= ${element}`],
+            reference,
+        });
+
     const addRule = (rule: SmRule, parent: Scope) => {
         const ruleScope = new Scope(parent);
         const reference = rule.name === undefined ? { group: group.name } : { group: group.name, rule: rule.name };
-        const box = draft.box("rule", ruleLabel(rule), { lines: ruleLines(rule), reference });
-        const [into, out] = [draft.port(box, "", "west"), draft.port(box, "", "east")];
-        const introduce = (name: string | undefined, type: string | undefined) => {
-            if (name !== undefined && name !== AUTO_VARIABLE) {
-                const variable = draft.box("variable", typedName(name, type), { reference });
-                ruleScope.add(name, variable);
-                draft.edge(out, draft.port(variable, name, "west"), "solid");
-            }
-        };
+        const named = (variable: string | undefined): variable is string =>
+            variable !== undefined && variable !== AUTO_VARIABLE;
+        // A rule that only names its sources (`src.a as a then { … }`) has no box: its variables carry its name
+        const onlyNames =
+            (rule.target ?? []).length === 0 &&
+            explicitCalls(rule).length === 0 &&
+            (rule.source ?? []).length > 0 &&
+            (rule.source ?? []).every((source) => named(source.variable));
+        const box = onlyNames ? undefined : draft.box("rule", ruleLabel(rule), { lines: ruleLines(rule), reference });
+        const [into, out] = box ? [draft.port(box, "", "west"), draft.port(box, "", "east")] : [undefined, undefined];
         for (const source of rule.source ?? []) {
             const from = pathPort(ruleScope, source.context, source.element, "east");
-            if (from) {
+            if (named(source.variable)) {
+                // src.a -> [a] -> rule: the variable is the element, and the rule reads it
+                const variable = variableBox(
+                    source.variable,
+                    source.type,
+                    pathOf(source.context, source.element),
+                    reference,
+                );
+                if (onlyNames && rule.name !== undefined) {
+                    variable.lines.push(`"${rule.name}"`);
+                }
+                ruleScope.add(source.variable, variable);
+                if (from) {
+                    draft.edge(from, draft.port(variable, source.variable, "west"), "solid");
+                }
+                if (into) {
+                    draft.edge(draft.port(variable, source.variable, "east"), into, "solid");
+                }
+            } else if (from && into) {
                 draft.edge(from, into, "solid");
             }
-            introduce(source.variable, source.type);
         }
         for (const target of rule.target ?? []) {
             const to =
                 target.context === undefined ? undefined : pathPort(ruleScope, target.context, target.element, "west");
-            if (to) {
-                draft.edge(out, to, "solid");
+            if (named(target.variable)) {
+                // rule -> [v] -> tgt.a: the variable is the element the rule makes
+                const element = target.context === undefined ? undefined : pathOf(target.context, target.element);
+                const variable = variableBox(target.variable, undefined, element, reference);
+                ruleScope.add(target.variable, variable);
+                draft.edge(out!, draft.port(variable, target.variable, "west"), "solid");
+                if (to) {
+                    draft.edge(draft.port(variable, target.variable, "east"), to, "solid");
+                }
+            } else if (to) {
+                draft.edge(out!, to, "solid");
             }
-            introduce(target.variable, undefined);
         }
         for (const dependent of explicitCalls(rule)) {
             const imported = !local.has(dependent.name);
@@ -323,7 +365,7 @@ export async function buildGroupDiagram(structureMap: StructureMapJson, groupNam
                 greyed: imported,
                 reference: imported ? undefined : { group: dependent.name },
             });
-            draft.edge(out, draft.port(call, "", "west"), imported ? "greyed" : "solid");
+            draft.edge(out!, draft.port(call, "", "west"), imported ? "greyed" : "solid");
         }
         (rule.rule ?? []).forEach((child) => addRule(child, ruleScope));
     };

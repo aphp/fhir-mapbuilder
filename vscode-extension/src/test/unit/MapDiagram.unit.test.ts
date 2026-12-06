@@ -177,15 +177,16 @@ suite("MapDiagram group diagram", () => {
         assert.deepStrictEqual(copy.reference, { group: "Main", rule: "setId" });
         assert.deepStrictEqual(source.lines, ["src.name"]);
         assert.deepStrictEqual(target.lines, ["tgt.identifier"]);
-        assert.strictEqual(edgesJoining(scene, portOf(source, "src.name", "east"), portOf(copy, "", "west")).length, 1);
+        // `src.name as n`: the box n stands for src.name and feeds the rule, clickable to the rule
+        const n = boxNamed(scene, "variable", "n");
+        assert.deepStrictEqual(n.reference, { group: "Main", rule: "setId" });
+        assert.deepStrictEqual(n.lines, ["= src.name"]);
+        assert.strictEqual(edgesJoining(scene, portOf(source, "src.name", "east"), portOf(n, "n", "west")).length, 1);
+        assert.strictEqual(edgesJoining(scene, portOf(n, "n", "east"), portOf(copy, "", "west")).length, 1);
         assert.strictEqual(
             edgesJoining(scene, portOf(copy, "", "east"), portOf(target, "tgt.identifier", "west")).length,
             1,
         );
-        // The variable the source introduces is the rule's output, clickable to the rule
-        const n = boxNamed(scene, "variable", "n");
-        assert.deepStrictEqual(n.reference, { group: "Main", rule: "setId" });
-        assert.strictEqual(edgesJoining(scene, portOf(copy, "", "east"), portOf(n, "n", "west")).length, 1);
         assert.strictEqual(scene.edges.length, 3);
         assertWellFormed(scene);
     });
@@ -278,8 +279,16 @@ suite("MapDiagram group diagram", () => {
                 )!,
             );
             assert.ok(rule && childRule && i && e, `${name} lost a box`);
-            assert.strictEqual(edgesJoining(scene, portOf(rule, "", "east"), portOf(i, "i", "west")).length, 1);
+            const [src_, tgt_] = [boxNamed(scene, "source", "src : A"), boxNamed(scene, "target", "tgt : B")];
+            // src.item -> i -> rule -> e -> tgt.entry: each variable stands for the element it names
+            assert.strictEqual(edgesJoining(scene, portOf(src_, "src.item", "east"), portOf(i, "i", "west")).length, 1);
+            assert.strictEqual(edgesJoining(scene, portOf(i, "i", "east"), portOf(rule, "", "west")).length, 1);
             assert.strictEqual(edgesJoining(scene, portOf(rule, "", "east"), portOf(e, "e", "west")).length, 1);
+            assert.strictEqual(
+                edgesJoining(scene, portOf(e, "e", "east"), portOf(tgt_, "tgt.entry", "west")).length,
+                1,
+            );
+            assert.deepStrictEqual([i.lines[0], e.lines[0]], ["= src.item", "= tgt.entry"]);
             assert.strictEqual(
                 edgesJoining(scene, portOf(i, "i.code", "east"), portOf(childRule, "", "west")).length,
                 1,
@@ -320,7 +329,7 @@ suite("MapDiagram group diagram", () => {
             ).length,
             1,
         );
-        assert.deepStrictEqual(boxNamed(scene, "variable", "i").lines, []);
+        assert.deepStrictEqual(boxNamed(scene, "variable", "i").lines, ["= src.item", '"shadowing"']);
     });
 
     test("draws a group call box per dependent, greyed when the group is imported", async () => {
@@ -375,7 +384,7 @@ suite("MapDiagram group diagram", () => {
         ]);
     });
 
-    test("labels a rule without target by what follows, and draws a target without context as its variable", async () => {
+    test("gives a rule that only names its source no box of its own, and draws a target without context as its variable", async () => {
         const rule = {
             name: "loop",
             source: [src("item", { variable: "i" })],
@@ -396,14 +405,67 @@ suite("MapDiagram group diagram", () => {
         };
         const scene = await groupDiagram(mainWith(rule), "Main");
 
-        const then = boxNamed(scene, "rule", "then");
+        // `src.item as i then { … } "loop"`: the box i carries the rule's name, there is no "then" box
+        assert.deepStrictEqual(
+            boxesOf(scene, "rule").map((box) => box.label),
+            ["create"],
+        );
         const make = boxNamed(scene, "rule", "create");
         const i = boxNamed(scene, "variable", "i");
-        assert.strictEqual(edgesJoining(scene, portOf(then, "", "east"), portOf(i, "i", "west")).length, 1);
+        assert.deepStrictEqual(i.lines, ["= src.item", '"loop"']);
+        assert.deepStrictEqual(i.reference, { group: "Main", rule: "loop" });
+        assert.strictEqual(
+            edgesJoining(
+                scene,
+                portOf(boxNamed(scene, "source", "src : A"), "src.item", "east"),
+                portOf(i, "i", "west"),
+            ).length,
+            1,
+        );
         // A whole variable is its own port
         assert.strictEqual(edgesJoining(scene, portOf(i, "i", "east"), portOf(make, "", "west")).length, 1);
         assert.strictEqual(
             edgesJoining(scene, portOf(make, "", "east"), portOf(boxNamed(scene, "variable", "c"), "c", "west")).length,
+            1,
+        );
+        assertWellFormed(scene);
+    });
+
+    test("names a target variable after the element it creates, between the rule and that element", async () => {
+        // tgt.code = create('Reference') as ref then { … ref.reference = … }
+        const rule = {
+            name: "refConcept",
+            source: [{ context: "src" }],
+            target: [tgt("code", { variable: "ref", transform: "create", parameter: [{ valueString: "Reference" }] })],
+            rule: [
+                {
+                    name: "ref",
+                    source: [{ context: "src" }],
+                    target: [
+                        { context: "ref", element: "reference", transform: "copy", parameter: [{ valueString: "x" }] },
+                    ],
+                },
+            ],
+        };
+        const scene = await groupDiagram(mainWith(rule), "Main");
+
+        const create = boxNamed(scene, "rule", "create");
+        const ref = boxNamed(scene, "variable", "ref");
+        const target = boxNamed(scene, "target", "tgt : B");
+        assert.deepStrictEqual(ref.lines, ["= tgt.code", "ref.reference"]);
+        assert.strictEqual(edgesJoining(scene, portOf(create, "", "east"), portOf(ref, "ref", "west")).length, 1);
+        assert.strictEqual(
+            edgesJoining(scene, portOf(ref, "ref", "east"), portOf(target, "tgt.code", "west")).length,
+            1,
+        );
+        // The rule no longer points at tgt.code itself: ref is tgt.code
+        assert.strictEqual(edgesBetween(scene, create, target).length, 0);
+        assert.strictEqual(
+            edgesJoining(
+                scene,
+                portOf(boxNamed(scene, "rule", "copy"), "", "east"),
+                portOf(ref, "ref.reference", "west"),
+            ).length,
             1,
         );
         assertWellFormed(scene);

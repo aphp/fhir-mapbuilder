@@ -44,14 +44,21 @@ function rulesNamed(scene: Scene, name: string): Box[] {
     return boxesOf(scene, "rule").filter((box) => box.reference?.rule === name);
 }
 
-/** The boxes whose port labelled `label` has an edge to (or from) one of these rule boxes. */
-function joined(scene: Scene, rules: Box[], label: string, direction: "into" | "out of"): Box[] {
-    const ruleIds = new Set(rules.flatMap((box) => box.ports.map((port) => port.id)));
+/** The boxes whose port labelled `label` has an edge to (or from) one of these boxes. */
+function joined(scene: Scene, boxes: Box[], label: string, direction: "into" | "out of"): Box[] {
+    const ids = new Set(boxes.flatMap((box) => box.ports.map((port) => port.id)));
     return scene.edges
-        .filter((edge) => ruleIds.has(direction === "into" ? edge.to : edge.from))
+        .filter((edge) => ids.has(direction === "into" ? edge.to : edge.from))
         .map((edge) => (direction === "into" ? edge.from : edge.to))
         .map((portId) => ownerOf(scene, portId))
         .filter((box) => box.ports.some((port) => port.label === label));
+}
+
+/** The variable boxes the rules of this name introduced as `… as name` (rule names repeat across parents). */
+function variablesOf(scene: Scene, rule: string, name: string): Box[] {
+    return boxesOf(scene, "variable").filter(
+        (box) => box.reference?.rule === rule && (box.label === name || box.label.startsWith(`${name} : `)),
+    );
 }
 
 suite("MapDiagram on the reference corpus", function () {
@@ -126,9 +133,17 @@ suite("MapDiagram on the reference corpus", function () {
                 const inputs = new Set((group.input ?? []).map((input) => input.name));
 
                 /** `introduced` maps a variable name to the rule that introduced it, nearest ancestor first. */
+                const named = (variable: string | undefined): variable is string =>
+                    variable !== undefined && variable !== "vvv";
                 const visit = (rule: Rule, introduced: Map<string, string>) => {
                     const rules = rulesNamed(scene, rule.name);
-                    assert.ok(rules.length > 0, `${group.name}.${rule.name} has no box`);
+                    // A rule that only names its sources has no box: the boxes of its variables stand for it
+                    const onlyNames =
+                        (rule.target ?? []).length === 0 &&
+                        (rule.dependent ?? []).length === 0 &&
+                        (rule.source ?? []).length > 0 &&
+                        (rule.source ?? []).every((source) => named(source.variable));
+                    assert.strictEqual(rules.length === 0, onlyNames, `${group.name}.${rule.name}: box or not`);
                     const own = new Map(introduced);
                     const expectOwner = (context: string, boxes: Box[], label: string) => {
                         assert.ok(boxes.length > 0, `${group.name}.${rule.name}: no edge with ${label}`);
@@ -141,19 +156,34 @@ suite("MapDiagram on the reference corpus", function () {
                         assert.ok(owners.length > 0, `${group.name}.${rule.name}: ${label} from the wrong variable`);
                         pathsChecked++;
                     };
+                    // A named variable sits between the path it names and the rule: path -> [v] -> rule -> [w] -> path
+                    const throughVariable = (name: string, direction: "into" | "out of"): Box[] => {
+                        const variables = variablesOf(scene, rule.name, name);
+                        assert.ok(variables.length > 0, `${group.name}.${rule.name}: no box for ${name}`);
+                        if (rules.length > 0) {
+                            const linked = joined(scene, rules, name, direction);
+                            assert.ok(
+                                variables.some((variable) => linked.includes(variable)),
+                                `${group.name}.${rule.name}: ${name} not on the rule`,
+                            );
+                        }
+                        return variables;
+                    };
                     for (const source of rule.source ?? []) {
                         const label = source.element ? `${source.context}.${source.element}` : source.context;
-                        expectOwner(source.context, joined(scene, rules, label, "into"), label);
-                        if (source.variable && source.variable !== "vvv") {
+                        const reaching = named(source.variable) ? throughVariable(source.variable, "into") : rules;
+                        expectOwner(source.context, joined(scene, reaching, label, "into"), label);
+                        if (named(source.variable)) {
                             own.set(source.variable, rule.name);
                         }
                     }
                     for (const target of rule.target ?? []) {
+                        const reaching = named(target.variable) ? throughVariable(target.variable, "out of") : rules;
                         if (target.context !== undefined) {
                             const label = target.element ? `${target.context}.${target.element}` : target.context;
-                            expectOwner(target.context, joined(scene, rules, label, "out of"), label);
+                            expectOwner(target.context, joined(scene, reaching, label, "out of"), label);
                         }
-                        if (target.variable && target.variable !== "vvv") {
+                        if (named(target.variable)) {
                             own.set(target.variable, rule.name);
                         }
                     }
