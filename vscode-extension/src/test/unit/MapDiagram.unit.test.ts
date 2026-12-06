@@ -191,7 +191,7 @@ suite("MapDiagram group diagram", () => {
         assertWellFormed(scene);
     });
 
-    test("labels a rule by the transforms of all its targets and joins all its sources and targets", async () => {
+    test("draws one box per target, its sources on the first, each box to its own target", async () => {
         const rule = {
             name: "two",
             source: [src("a"), { context: "other", element: "b" }],
@@ -215,15 +215,36 @@ suite("MapDiagram group diagram", () => {
         });
         const scene = await groupDiagram(structureMap, "Main");
 
-        const two = boxNamed(scene, "rule", "evaluate, copy");
-        assert.ok(two.lines.includes("two"), two.lines.join("|"));
-        const other = boxNamed(scene, "source", "other");
-        const out = boxNamed(scene, "target", "out : C");
-        assert.strictEqual(edgesBetween(scene, boxNamed(scene, "source", "src : A"), two).length, 1);
-        assert.strictEqual(edgesJoining(scene, portOf(other, "other.b", "east"), portOf(two, "", "west")).length, 1);
-        assert.deepStrictEqual(boxNamed(scene, "target", "tgt : B").lines, ["tgt.x", "tgt.y"]);
-        assert.strictEqual(edgesBetween(scene, two, boxNamed(scene, "target", "tgt : B")).length, 2);
-        assert.strictEqual(edgesJoining(scene, portOf(two, "", "east"), portOf(out, "out.z", "west")).length, 1);
+        // One box per target, in the rule's order, each named by its transform and carrying the rule's name
+        const boxes = boxesOf(scene, "rule");
+        assert.deepStrictEqual(
+            boxes.map((box) => box.label),
+            ["evaluate", "copy", "copy"],
+        );
+        for (const box of boxes) {
+            assert.strictEqual(box.lines[0], "two");
+            assert.deepStrictEqual(box.reference, { group: "Main", rule: "two" });
+        }
+        const [evaluate, copyY, copyZ] = boxes;
+        const [source, other] = [boxNamed(scene, "source", "src : A"), boxNamed(scene, "source", "other")];
+        const [target, out] = [boxNamed(scene, "target", "tgt : B"), boxNamed(scene, "target", "out : C")];
+        // The rule's sources feed its first transform only
+        assert.strictEqual(
+            edgesJoining(scene, portOf(source, "src.a", "east"), portOf(evaluate, "", "west")).length,
+            1,
+        );
+        assert.strictEqual(
+            edgesJoining(scene, portOf(other, "other.b", "east"), portOf(evaluate, "", "west")).length,
+            1,
+        );
+        assert.strictEqual(edgesBetween(scene, source, copyY).length + edgesBetween(scene, other, copyZ).length, 0);
+        assert.strictEqual(
+            edgesJoining(scene, portOf(evaluate, "", "east"), portOf(target, "tgt.x", "west")).length,
+            1,
+        );
+        assert.strictEqual(edgesJoining(scene, portOf(copyY, "", "east"), portOf(target, "tgt.y", "west")).length, 1);
+        assert.strictEqual(edgesJoining(scene, portOf(copyZ, "", "east"), portOf(out, "out.z", "west")).length, 1);
+        assert.strictEqual(scene.edges.length, 5);
         assertWellFormed(scene);
     });
 
@@ -363,7 +384,7 @@ suite("MapDiagram group diagram", () => {
         assertWellFormed(scene);
     });
 
-    test("annotates a rule box with its where, check and log, and its parameters", async () => {
+    test("annotates the first transform with the rule's where, check and log, and each with its parameters", async () => {
         const rule = {
             name: "guarded",
             source: [src("a", { variable: "a", condition: "a.exists()", check: "a.count() = 1", logMessage: "a" })],
@@ -374,14 +395,68 @@ suite("MapDiagram group diagram", () => {
         };
         const scene = await groupDiagram(mainWith(rule), "Main");
 
-        assert.deepStrictEqual(boxNamed(scene, "rule", "copy, truncate").lines, [
+        assert.deepStrictEqual(boxNamed(scene, "rule", "copy").lines, [
             "guarded",
             "where a.exists()",
             "check a.count() = 1",
             "log a",
             "copy(a)",
-            "truncate(a, 3)",
         ]);
+        assert.deepStrictEqual(boxNamed(scene, "rule", "truncate").lines, ["guarded", "truncate(a, 3)"]);
+    });
+
+    test("joins a variable a parameter names to its transform, so a rule's targets chain", async () => {
+        // srcGender -> translate(srcGender, …) as genderCode, ref.reference = append('Concept/', genderCode) "ref"
+        const rule = {
+            name: "refConcept",
+            source: [src("gender", { variable: "srcGender" })],
+            target: [tgt("code", { variable: "ref", transform: "create", parameter: [{ valueString: "Reference" }] })],
+            rule: [
+                {
+                    name: "ref",
+                    source: [{ context: "srcGender" }],
+                    target: [
+                        {
+                            variable: "genderCode",
+                            transform: "translate",
+                            parameter: [{ valueId: "srcGender" }, { valueString: "cm" }, { valueString: "code" }],
+                        },
+                        {
+                            context: "ref",
+                            element: "reference",
+                            transform: "append",
+                            parameter: [{ valueString: "Concept/" }, { valueId: "genderCode" }],
+                        },
+                    ],
+                },
+            ],
+        };
+        const scene = await groupDiagram(mainWith(rule), "Main");
+
+        const [srcGender, genderCode, ref] = ["srcGender", "genderCode", "ref"].map((name) =>
+            boxNamed(scene, "variable", name),
+        );
+        const [translate, append] = [boxNamed(scene, "rule", "translate"), boxNamed(scene, "rule", "append")];
+        // srcGender -> translate -> genderCode -> append -> ref.reference
+        assert.strictEqual(
+            edgesJoining(scene, portOf(srcGender, "srcGender", "east"), portOf(translate, "", "west")).length,
+            1,
+        );
+        assert.strictEqual(
+            edgesJoining(scene, portOf(translate, "", "east"), portOf(genderCode, "genderCode", "west")).length,
+            1,
+        );
+        assert.strictEqual(
+            edgesJoining(scene, portOf(genderCode, "genderCode", "east"), portOf(append, "", "west")).length,
+            1,
+        );
+        assert.strictEqual(
+            edgesJoining(scene, portOf(append, "", "east"), portOf(ref, "ref.reference", "west")).length,
+            1,
+        );
+        // append takes nothing from the rule's source but what its parameters name
+        assert.strictEqual(edgesBetween(scene, srcGender, append).length, 0);
+        assertWellFormed(scene);
     });
 
     test("gives a rule that only names its source no box of its own, and draws a target without context as its variable", async () => {
