@@ -283,9 +283,15 @@ export async function buildGroupDiagram(structureMap: StructureMapJson, groupNam
     const local = new Set(groups.map((candidate) => candidate.name));
     const draft = new Draft();
     const scope = new Scope();
+    /** The target inputs and the variables of targets: what a called group of an imported map may fill. */
+    const targetSide = new Set<PlainBox>();
     for (const input of group.input ?? []) {
         const kind = input.mode === "target" ? "target" : "source";
-        scope.add(input.name, draft.box(kind, typedName(input.name, input.type), { reference: { group: group.name } }));
+        const box = draft.box(kind, typedName(input.name, input.type), { reference: { group: group.name } });
+        scope.add(input.name, box);
+        if (kind === "target") {
+            targetSide.add(box);
+        }
     }
 
     /** The port of a path of a variable in scope, the path becoming one of its lines. */
@@ -318,6 +324,10 @@ export async function buildGroupDiagram(structureMap: StructureMapJson, groupNam
 
     const addRule = (rule: SmRule, parent: Scope) => {
         const ruleScope = new Scope(parent);
+        /** The variables the rule's targets make, each with the port of the element it stands for, if any. */
+        const made = new Map<string, PlainPort | undefined>();
+        /** The made variables a call fills: the call, not the variable, leads to their element. */
+        const filled = new Set<string>();
         const reference = rule.name === undefined ? { group: group.name } : { group: group.name, rule: rule.name };
         const named = (variable: string | undefined): variable is string =>
             variable !== undefined && variable !== AUTO_VARIABLE;
@@ -378,14 +388,13 @@ export async function buildGroupDiagram(structureMap: StructureMapJson, groupNam
             const to =
                 target.context === undefined ? undefined : pathPort(ruleScope, target.context, target.element, "west");
             if (named(target.variable)) {
-                // transform -> [v] -> tgt.a: the variable is the element the transform makes
+                // transform -> [v]: the variable is the element the transform makes, joined to it below
                 const element = target.context === undefined ? undefined : pathOf(target.context, target.element);
                 const variable = variableBox(target.variable, undefined, element, reference);
                 ruleScope.add(target.variable, variable);
+                targetSide.add(variable);
+                made.set(target.variable, to);
                 draft.edge(out, draft.port(variable, target.variable, "west"), "solid");
-                if (to) {
-                    draft.edge(draft.port(variable, target.variable, "east"), to, "solid");
-                }
             } else if (to) {
                 draft.edge(out, to, "solid");
             }
@@ -393,12 +402,54 @@ export async function buildGroupDiagram(structureMap: StructureMapJson, groupNam
         const last = steps[steps.length - 1]?.out;
         for (const dependent of explicitCalls(rule)) {
             const imported = !local.has(dependent.name);
+            const style = imported ? "greyed" : "solid";
             const call = draft.box("call", dependent.name, {
                 lines: [`(${(dependent.variable ?? []).join(", ")})`],
                 greyed: imported,
                 reference: imported ? undefined : { group: dependent.name },
             });
-            draft.edge(last!, draft.port(call, "", "west"), imported ? "greyed" : "solid");
+            const [into, out] = [draft.port(call, "", "west"), draft.port(call, "", "east")];
+            const inputs = groups.find((candidate) => candidate.name === dependent.name)?.input;
+            // The variables the call takes as sources and, among them, those the rule's own targets make
+            const taken: string[] = [];
+            const fed: string[] = [];
+            (dependent.variable ?? []).forEach((name, index) => {
+                const owner = ruleScope.find(name);
+                if (!owner) {
+                    return;
+                }
+                // An imported group's inputs are unknown: a variable on the target side is taken as one of its targets
+                const mode = imported ? (targetSide.has(owner) ? "target" : "source") : inputs?.[index]?.mode;
+                if (mode === "target" && made.has(name)) {
+                    // `-> tgt.a as v then g(…, v)`: the rule makes v, g fills it by reference, then v is tgt.a
+                    draft.edge(draft.port(owner, name, "east"), into, style);
+                    const element = made.get(name);
+                    if (element) {
+                        draft.edge(out, element, style);
+                    }
+                    filled.add(name);
+                } else if (mode === "target") {
+                    // The called group fills a variable made elsewhere: the call feeds it
+                    draft.edge(out, draft.port(owner, name, "west"), style);
+                } else {
+                    taken.push(name);
+                    if (made.has(name)) {
+                        // `-> (…) as v then g(v)`: the variable the rule makes is what the call reads
+                        draft.edge(draft.port(owner, name, "east"), into, style);
+                        fed.push(name);
+                    }
+                }
+            });
+            // The rule leads to the call, unless the call reads only variables the rule makes
+            if (fed.length === 0 || fed.length < taken.length) {
+                draft.edge(last!, into, style);
+            }
+        }
+        // transform -> [v] -> tgt.a: the variable is the element the transform makes
+        for (const [name, element] of made) {
+            if (element && !filled.has(name)) {
+                draft.edge(draft.port(ruleScope.find(name)!, name, "east"), element, "solid");
+            }
         }
         (rule.rule ?? []).forEach((child) => addRule(child, ruleScope));
     };

@@ -178,7 +178,10 @@ suite("MapDiagram on the reference corpus", function () {
                         }
                     }
                     for (const target of rule.target ?? []) {
-                        const reaching = named(target.variable) ? throughVariable(target.variable, "out of") : rules;
+                        const variables = named(target.variable) ? throughVariable(target.variable, "out of") : [];
+                        // A variable passed to a call that fills it reaches its element through the call
+                        const fillers = joined(scene, variables, "", "out of").filter((box) => box.kind === "call");
+                        const reaching = named(target.variable) ? [...variables, ...fillers] : rules;
                         if (target.context !== undefined) {
                             const label = target.element ? `${target.context}.${target.element}` : target.context;
                             expectOwner(target.context, joined(scene, reaching, label, "out of"), label);
@@ -187,8 +190,12 @@ suite("MapDiagram on the reference corpus", function () {
                             own.set(target.variable, rule.name);
                         }
                     }
+                    // A call is reached from the rule, or from the variables its targets make when it reads only them
+                    const made = (rule.target ?? []).flatMap((target) =>
+                        named(target.variable) ? variablesOf(scene, rule.name, target.variable) : [],
+                    );
                     for (const dependent of rule.dependent ?? []) {
-                        const calls = joined(scene, rules, "", "out of").filter(
+                        const calls = joined(scene, [...rules, ...made], "", "out of").filter(
                             (box) => box.kind === "call" && box.label === dependent.name,
                         );
                         assert.ok(calls.length > 0, `${group.name}.${rule.name} does not call ${dependent.name}`);

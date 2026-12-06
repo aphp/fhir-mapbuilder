@@ -69,6 +69,18 @@ diagram draws.
   A parameter that names a variable joins that variable to its transform, so the
   targets of a rule chain. A variable named only inside a FHIRPath expression
   (`evaluate`, `%name`) is not joined.
+- **A group call is joined to its arguments.** _Added 2026-12-06:_ each
+  variable a `then g(…)` call passes is joined according to the mode of the
+  matching input of `g`. A target variable the rule makes is passed by
+  reference: the rule creates it, it feeds the call, and the call, not the
+  variable, leads to the element it stands for (`create → hopital → Hopital →
+  tgt.partOf`). The call feeds any other variable passed as a target, since `g`
+  fills it (`Ufr(structure, tgt)` → `tgt`). A variable passed as a source, when
+  the rule's own targets make it (`-> (…) as etab`), feeds the call. Otherwise
+  the source reaches the call through the rule, which carries its where. The rule leads to the call unless the call reads only variables the
+  rule makes. For a group of an imported map, whose inputs are unknown, a target
+  input or a target variable is taken as a target, and anything else as a
+  source.
 
 ## Considered options
 
