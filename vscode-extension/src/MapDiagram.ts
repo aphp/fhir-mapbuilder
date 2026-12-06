@@ -226,19 +226,20 @@ function isCopyShortcut(rule: SmRule): boolean {
     return source?.variable === AUTO_VARIABLE && target?.variable === AUTO_VARIABLE && callsByTypes(rule);
 }
 
-function ruleLabel(rule: SmRule): string {
-    const transforms = (rule.target ?? []).map((target) =>
-        isCopyShortcut(rule) ? "copy" : (target.transform ?? "create"),
-    );
-    if (transforms.length > 0) {
-        return [...new Set(transforms)].join(", ");
-    }
+/** The label of a target's box: its transform. */
+function transformLabel(rule: SmRule, target: SmTarget): string {
+    return isCopyShortcut(rule) ? "copy" : (target.transform ?? "create");
+}
+
+/** The label of the box of a rule without target. */
+function thenLabel(rule: SmRule): string {
     return (rule.rule ?? []).length > 0 || explicitCalls(rule).length > 0 ? "then" : "rule";
 }
 
-function ruleLines(rule: SmRule): string[] {
+/** The rule's name, then, when `withSources`, its sources' where, check and log. */
+function ruleLines(rule: SmRule, withSources: boolean): string[] {
     const lines = rule.name === undefined ? [] : [rule.name];
-    for (const source of rule.source ?? []) {
+    for (const source of withSources ? (rule.source ?? []) : []) {
         if (source.condition !== undefined) {
             lines.push(`where ${source.condition}`);
         }
@@ -249,12 +250,22 @@ function ruleLines(rule: SmRule): string[] {
             lines.push(`log ${source.logMessage}`);
         }
     }
-    for (const target of rule.target ?? []) {
-        if ((target.parameter ?? []).length > 0) {
-            lines.push(`${target.transform ?? "create"}(${target.parameter!.map(parameterText).join(", ")})`);
-        }
-    }
     return lines;
+}
+
+/** `transform(p1, p2)`, for a target with parameters. */
+function parameterLines(target: SmTarget): string[] {
+    const parameters = target.parameter ?? [];
+    return parameters.length === 0
+        ? []
+        : [`${target.transform ?? "create"}(${parameters.map(parameterText).join(", ")})`];
+}
+
+/** The variables a target's parameters name (`valueId`). */
+function parameterVariables(target: SmTarget): string[] {
+    return (target.parameter ?? []).flatMap((parameter) =>
+        typeof parameter.valueId === "string" ? [parameter.valueId] : [],
+    );
 }
 
 /**
@@ -316,8 +327,21 @@ export async function buildGroupDiagram(structureMap: StructureMapJson, groupNam
             explicitCalls(rule).length === 0 &&
             (rule.source ?? []).length > 0 &&
             (rule.source ?? []).every((source) => named(source.variable));
-        const box = onlyNames ? undefined : draft.box("rule", ruleLabel(rule), { lines: ruleLines(rule), reference });
-        const [into, out] = box ? [draft.port(box, "", "west"), draft.port(box, "", "east")] : [undefined, undefined];
+        // A box per target, in order, each named by its transform; a single box for a rule without target. The rule's
+        // sources, and their where, check and log, go to the first.
+        const targets = rule.target ?? [];
+        const steps = (onlyNames ? [] : targets.length === 0 ? [undefined] : targets).map((target, index) => {
+            const lines = ruleLines(rule, index === 0);
+            const box =
+                target === undefined
+                    ? draft.box("rule", thenLabel(rule), { lines, reference })
+                    : draft.box("rule", transformLabel(rule, target), {
+                          lines: [...lines, ...parameterLines(target)],
+                          reference,
+                      });
+            return { into: draft.port(box, "", "west"), out: draft.port(box, "", "east") };
+        });
+        const into = steps[0]?.into;
         for (const source of rule.source ?? []) {
             const from = pathPort(ruleScope, source.context, source.element, "east");
             if (named(source.variable)) {
@@ -342,22 +366,31 @@ export async function buildGroupDiagram(structureMap: StructureMapJson, groupNam
                 draft.edge(from, into, "solid");
             }
         }
-        for (const target of rule.target ?? []) {
+        targets.forEach((target, index) => {
+            const { into: step, out } = steps[index];
+            // A variable a parameter names feeds the transform: a target can use the variable of an earlier one
+            for (const name of parameterVariables(target)) {
+                const owner = ruleScope.find(name);
+                if (owner && owner.kind !== "target") {
+                    draft.edge(draft.port(owner, name, "east"), step, "solid");
+                }
+            }
             const to =
                 target.context === undefined ? undefined : pathPort(ruleScope, target.context, target.element, "west");
             if (named(target.variable)) {
-                // rule -> [v] -> tgt.a: the variable is the element the rule makes
+                // transform -> [v] -> tgt.a: the variable is the element the transform makes
                 const element = target.context === undefined ? undefined : pathOf(target.context, target.element);
                 const variable = variableBox(target.variable, undefined, element, reference);
                 ruleScope.add(target.variable, variable);
-                draft.edge(out!, draft.port(variable, target.variable, "west"), "solid");
+                draft.edge(out, draft.port(variable, target.variable, "west"), "solid");
                 if (to) {
                     draft.edge(draft.port(variable, target.variable, "east"), to, "solid");
                 }
             } else if (to) {
-                draft.edge(out!, to, "solid");
+                draft.edge(out, to, "solid");
             }
-        }
+        });
+        const last = steps[steps.length - 1]?.out;
         for (const dependent of explicitCalls(rule)) {
             const imported = !local.has(dependent.name);
             const call = draft.box("call", dependent.name, {
@@ -365,7 +398,7 @@ export async function buildGroupDiagram(structureMap: StructureMapJson, groupNam
                 greyed: imported,
                 reference: imported ? undefined : { group: dependent.name },
             });
-            draft.edge(out!, draft.port(call, "", "west"), imported ? "greyed" : "solid");
+            draft.edge(last!, draft.port(call, "", "west"), imported ? "greyed" : "solid");
         }
         (rule.rule ?? []).forEach((child) => addRule(child, ruleScope));
     };
