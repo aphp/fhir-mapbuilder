@@ -26,11 +26,10 @@ import org.junit.jupiter.api.io.TempDir;
  *
  * <p>On Windows, matchbox-engine 4.1.x skipped every CodeSystem, ValueSet, NamingSystem and
  * ConceptMap, of the core packages and of the IG packages alike: {@code translate()} could not
- * find the IG's ConceptMap and the StructureMap QA reported the core ValueSets as not found. The
- * fix is the shadowed {@code ch.ahdis.matchbox.engine.packages.LazyTerminologyLoader}. This test
- * replays the reproduction of the issue through {@link MatchBoxService}; it only fails on Windows
- * without the fix, so run it there ({@code mvn verify}) after any change to the shadow or to the
- * matchbox version.
+ * find the IG's ConceptMap and the StructureMap QA reported the core ValueSets as not found.
+ * matchbox-engine fixed it in 5.0.0 ({@code LazyTerminologyLoader}). This test replays the
+ * reproduction of the issue through {@link MatchBoxService}; it only fails on Windows, so run it
+ * there ({@code mvn verify}) after any change to the matchbox version.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class MatchBoxServiceTerminologyIntegrationTest {

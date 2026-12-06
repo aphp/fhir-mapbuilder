@@ -108,3 +108,5 @@ The server resolves the dependencies of the package it loads:
 - At the Matchbox 5 migration (#248), check that `MatchboxEngine.loadPackage`
   still empties the dependencies. If it starts loading them, this resolution
   becomes redundant.
+  _Amended 2026-12-06:_ it still does in 5.0.0 (`dependencies` is set to an
+  empty object before `loadFromPackage`), so the resolution stays.

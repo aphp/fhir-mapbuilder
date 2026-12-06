@@ -59,6 +59,12 @@ class MatchBoxServiceIntegrationTest {
         return dest.toString();
     }
 
+    private String writeMap(String name, String content) throws IOException {
+        Path dest = outDir.resolve(name);
+        Files.writeString(dest, content);
+        return dest.toString();
+    }
+
     @Test
     void compile_parsesFmlIntoAStructureMap() throws Exception {
         StructureMap sm = service.compile(fml);
@@ -133,6 +139,32 @@ class MatchBoxServiceIntegrationTest {
                     assertThat(error.getColumn()).isEqualTo(18);
                 })
                 .hasRootCauseMessage("Error @7, 18: Found \"tgt\" expecting \";\"");
+    }
+
+    @Test
+    void parse_reportsATruncatedMapAsAnFmlSyntaxError() throws Exception {
+        // ADR 0008: matchbox-engine 4.1.21 threw a StringIndexOutOfBoundsException here, so a 500; 5.0 gives a position
+        String truncated =
+                writeMap("truncated.map", Files.readString(Path.of(fml)).replaceFirst("(?s)\\{.*", "{"));
+
+        assertThatThrownBy(() -> service.parse(truncated)).isInstanceOfSatisfying(ParsingError.class, error -> {
+            assertThat(error.getDetail()).isEqualTo("premature termination expecting 'endgroup'");
+            assertThat(error.getLine()).isEqualTo(6);
+            assertThat(error.getColumn()).isEqualTo(63);
+        });
+    }
+
+    @Test
+    void parse_reportsAnUnclosedCommentAsAnFmlSyntaxError() throws Exception {
+        // ADR 0008: matchbox-engine 4.1.21 never named the comment, at best the "premature termination" it causes
+        String unclosed = writeMap(
+                "unclosed-comment.map", Files.readString(Path.of(fml)).replaceFirst("[{]", "{ /* never closed"));
+
+        assertThatThrownBy(() -> service.parse(unclosed)).isInstanceOfSatisfying(ParsingError.class, error -> {
+            assertThat(error.getDetail()).isEqualTo("Unfinished comment");
+            assertThat(error.getLine()).isEqualTo(12);
+            assertThat(error.getColumn()).isEqualTo(2);
+        });
     }
 
     @Test

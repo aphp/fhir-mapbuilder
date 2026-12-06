@@ -86,5 +86,8 @@ diagram draws.
 - The diagram model depends on the StructureMap shape that Matchbox produces.
   At the Matchbox 5 migration (#248), check that `/parse` still returns the same
   structure.
+  _Amended 2026-12-06:_ with 5.0.0, targets lose `contextType: "variable"` and
+  the narrative keeps comments; nothing else changes. The diagram does not read
+  either, and its corpus tests pass on the regenerated `parse.json`.
 - Turning StructureMap JSON into the diagram model is a pure function, tested
   without VS Code or the server.

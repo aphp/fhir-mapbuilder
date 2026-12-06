@@ -63,8 +63,8 @@ Spring's `ProblemDetail`), with `type` = `urn:fhir-mapbuilder:problem:<name>`:
 
 The only engine-specific code is the `instanceof` on
 `FHIRLexer.FHIRLexerException`. At the Matchbox 5 migration (#248), its package
-changes from `org.hl7.fhir.r5.fhirpath` to `org.hl7.fhir.services.fhirpath`,
-and the compiler points at that import.
+changed from `org.hl7.fhir.r5.fhirpath` to `org.hl7.fhir.services.fhirpath`,
+and the compiler pointed at that import.
 
 ## Considered options
 
@@ -91,3 +91,7 @@ and the compiler points at that import.
     `StringIndexOutOfBoundsException`, which is not a `FHIRException` and so
     comes back as `internal`;
   - an unclosed `/*` comment raises no error at all.
+
+  _Amended 2026-12-06:_ since matchbox-engine 5.0.0 (#248), both come back as `fml-syntax` with a
+  position: "premature termination expecting 'endgroup'" and
+  "Unfinished comment". `MatchBoxServiceIntegrationTest` pins them.

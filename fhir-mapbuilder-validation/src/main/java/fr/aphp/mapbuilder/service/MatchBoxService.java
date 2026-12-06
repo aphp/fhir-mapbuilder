@@ -22,10 +22,10 @@ import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
 import org.hl7.fhir.exceptions.FHIRException;
+import org.hl7.fhir.model.utilities.formats.FhirFormat;
 import org.hl7.fhir.r4.formats.JsonParser;
 import org.hl7.fhir.r4.model.StructureMap;
-import org.hl7.fhir.r5.elementmodel.Manager;
-import org.hl7.fhir.r5.fhirpath.FHIRLexer;
+import org.hl7.fhir.services.fhirpath.FHIRLexer;
 import org.hl7.fhir.utilities.validation.ValidationMessage;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
@@ -102,7 +102,7 @@ public class MatchBoxService {
     }
 
     // The parser's text and, for a lexer error, its position. The lexer prefixes its message with "Error @<l>, <c>: ",
-    // which the position already says. At the Matchbox 5 migration (#248) only FHIRLexerException's package changes.
+    // which the position already says.
     private static ParsingError parsingError(FHIRException exception) {
         String message = Objects.requireNonNullElse(exception.getMessage(), "The FML parser rejected the map.");
         Integer line = null;
@@ -124,8 +124,7 @@ public class MatchBoxService {
             final String json = new JsonParser().composeString(structureMap);
             final ByteArrayInputStream stream = new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8));
 
-            engine.getValidator(Manager.FhirFormat.JSON)
-                    .validate(null, messages, stream, Manager.FhirFormat.JSON, new ArrayList<>());
+            engine.getValidator(FhirFormat.JSON).validate(null, messages, stream, FhirFormat.JSON, new ArrayList<>());
             final List<ValidationMessage> validate = engine.filterValidationMessages(messages);
 
             // Write the json to a file to ensure the persistence of the information if we need to persist information
@@ -222,10 +221,10 @@ public class MatchBoxService {
     }
 
     private void handleExistingResource(StructureMap sm) {
-        if (engine.getContext().hasResource(org.hl7.fhir.r5.model.StructureMap.class, sm.getUrl())) {
+        if (engine.getContext().hasResource(org.hl7.fhir.model.fml.StructureMap.class, sm.getUrl())) {
             engine.getContext()
                     .dropResource(
-                            engine.getContext().fetchResource(org.hl7.fhir.r5.model.StructureMap.class, sm.getUrl()));
+                            engine.getContext().fetchResource(org.hl7.fhir.model.fml.StructureMap.class, sm.getUrl()));
         }
         engine.addCanonicalResource(sm);
     }
