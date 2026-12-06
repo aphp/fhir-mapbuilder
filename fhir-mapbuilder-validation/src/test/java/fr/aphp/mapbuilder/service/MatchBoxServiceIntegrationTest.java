@@ -59,6 +59,12 @@ class MatchBoxServiceIntegrationTest {
         return dest.toString();
     }
 
+    // tiny.map checks out with CRLF on Windows and LF elsewhere; the lexer's position at the end of the file depends on
+    // it, so a test that pins that position works on LF text
+    private String tinyMapWithLf() throws IOException {
+        return Files.readString(Path.of(fml)).replace("\r\n", "\n");
+    }
+
     private String writeMap(String name, String content) throws IOException {
         Path dest = outDir.resolve(name);
         Files.writeString(dest, content);
@@ -144,8 +150,7 @@ class MatchBoxServiceIntegrationTest {
     @Test
     void parse_reportsATruncatedMapAsAnFmlSyntaxError() throws Exception {
         // ADR 0008: matchbox-engine 4.1.21 threw a StringIndexOutOfBoundsException here, so a 500; 5.0 gives a position
-        String truncated =
-                writeMap("truncated.map", Files.readString(Path.of(fml)).replaceFirst("(?s)\\{.*", "{"));
+        String truncated = writeMap("truncated.map", tinyMapWithLf().replaceFirst("(?s)\\{.*", "{"));
 
         assertThatThrownBy(() -> service.parse(truncated)).isInstanceOfSatisfying(ParsingError.class, error -> {
             assertThat(error.getDetail()).isEqualTo("premature termination expecting 'endgroup'");
@@ -157,13 +162,12 @@ class MatchBoxServiceIntegrationTest {
     @Test
     void parse_reportsAnUnclosedCommentAsAnFmlSyntaxError() throws Exception {
         // ADR 0008: matchbox-engine 4.1.21 never named the comment, at best the "premature termination" it causes
-        String unclosed = writeMap(
-                "unclosed-comment.map", Files.readString(Path.of(fml)).replaceFirst("[{]", "{ /* never closed"));
+        String unclosed = writeMap("unclosed-comment.map", tinyMapWithLf().replaceFirst("[{]", "{ /* never closed"));
 
         assertThatThrownBy(() -> service.parse(unclosed)).isInstanceOfSatisfying(ParsingError.class, error -> {
             assertThat(error.getDetail()).isEqualTo("Unfinished comment");
-            assertThat(error.getLine()).isEqualTo(12);
-            assertThat(error.getColumn()).isEqualTo(2);
+            assertThat(error.getLine()).isEqualTo(11);
+            assertThat(error.getColumn()).isEqualTo(4);
         });
     }
 
