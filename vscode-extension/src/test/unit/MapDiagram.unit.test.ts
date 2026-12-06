@@ -384,6 +384,69 @@ suite("MapDiagram group diagram", () => {
         assertWellFormed(scene);
     });
 
+    test("joins the call to the target it passes, which the called group fills", async () => {
+        // src as s where (…) then Child(s, tgt)
+        const rule = {
+            name: "r",
+            source: [{ context: "src", variable: "s", condition: "x" }],
+            dependent: [{ name: "Child", variable: ["s", "tgt"] }],
+        };
+        const scene = await groupDiagram(mainWith(rule), "Main");
+
+        const then = boxNamed(scene, "rule", "then");
+        const child = boxNamed(scene, "call", "Child");
+        // The source reaches the call through the rule, which carries its where
+        assert.strictEqual(edgesBetween(scene, then, child).length, 1);
+        assert.strictEqual(edgesBetween(scene, boxNamed(scene, "variable", "s"), child).length, 0);
+        assert.strictEqual(
+            edgesJoining(scene, portOf(child, "", "east"), portOf(boxNamed(scene, "target", "tgt : B"), "tgt", "west"))
+                .length,
+            1,
+        );
+        assertWellFormed(scene);
+    });
+
+    test("feeds a call from the variables its rule makes, and lets the call fill the element of a target one", async () => {
+        // src.code as c -> (%c.substring(0, 3)) as etab, tgt.partOf as hopital then Child(etab, hopital)
+        const rule = {
+            name: "hopital",
+            source: [src("code", { variable: "c" })],
+            target: [
+                { variable: "etab", transform: "evaluate", parameter: [{ valueString: "%c.substring(0, 3)" }] },
+                tgt("partOf", { variable: "hopital" }),
+            ],
+            dependent: [{ name: "Child", variable: ["etab", "hopital"] }],
+        };
+        const scene = await groupDiagram(mainWith(rule), "Main");
+
+        const child = boxNamed(scene, "call", "Child");
+        const [etab, hopital] = [boxNamed(scene, "variable", "etab"), boxNamed(scene, "variable", "hopital")];
+        const partOf = portOf(boxNamed(scene, "target", "tgt : B"), "tgt.partOf", "west");
+        // etab -> Child, and create -> hopital -> Child: the rule makes hopital, Child fills it by reference
+        assert.strictEqual(edgesJoining(scene, portOf(etab, "etab", "east"), portOf(child, "", "west")).length, 1);
+        assert.strictEqual(
+            edgesJoining(
+                scene,
+                portOf(boxNamed(scene, "rule", "create"), "", "east"),
+                portOf(hopital, "hopital", "west"),
+            ).length,
+            1,
+        );
+        assert.strictEqual(
+            edgesJoining(scene, portOf(hopital, "hopital", "east"), portOf(child, "", "west")).length,
+            1,
+        );
+        // Child -> tgt.partOf: once filled, hopital is tgt.partOf
+        assert.strictEqual(edgesJoining(scene, portOf(child, "", "east"), partOf).length, 1);
+        assert.strictEqual(edgesBetween(scene, child, hopital).length, 0);
+        assert.strictEqual(scene.edges.filter((edge) => edge.to === partOf.id).length, 1);
+        // The call reads only what the rule makes: no rule box leads to it
+        for (const step of boxesOf(scene, "rule")) {
+            assert.strictEqual(edgesBetween(scene, step, child).length, 0, step.label);
+        }
+        assertWellFormed(scene);
+    });
+
     test("annotates the first transform with the rule's where, check and log, and each with its parameters", async () => {
         const rule = {
             name: "guarded",
