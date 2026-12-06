@@ -1,5 +1,24 @@
 # Change Log
 
+## [1.11.0](https://github.com/aphp/fhir-mapbuilder/compare/v1.10.0...v1.11.0) (2026-12-06)
+
+
+### Features
+
+* **extension:** draw a diagram box per transform, fed by parameters ([6f84559](https://github.com/aphp/fhir-mapbuilder/commit/6f845597930a34f37e2bace5d64015e6beb5ca8b))
+* **extension:** name map diagram boxes after the variables of the map ([253d965](https://github.com/aphp/fhir-mapbuilder/commit/253d96583bba2344ba2360130af7a72f63f6fcc6))
+* known issue with matchbox-engine 5.0, the map QA can report a false ERROR "The target context ... is not known at this point" on a variable declared on the extension of a cast choice target (hapifhir/org.hl7.fhir.core[#2934](https://github.com/aphp/fhir-mapbuilder/issues/2934)), and a misleading "type parameter for copy" warning on plain copies from an untyped source (hapifhir/org.hl7.fhir.core[#2935](https://github.com/aphp/fhir-mapbuilder/issues/2935)) ([5daf774](https://github.com/aphp/fhir-mapbuilder/commit/5daf77429ef4ac8684c90ea725383c2e655daab8))
+* run the validation server on matchbox-engine 5.0 ([5daf774](https://github.com/aphp/fhir-mapbuilder/commit/5daf77429ef4ac8684c90ea725383c2e655daab8)), closes [#248](https://github.com/aphp/fhir-mapbuilder/issues/248)
+
+
+### Bug Fixes
+
+* /parse no longer sets contextType on targets, and engine error texts follow matchbox-engine 5.0 ([5daf774](https://github.com/aphp/fhir-mapbuilder/commit/5daf77429ef4ac8684c90ea725383c2e655daab8))
+* c() and cc() keep the display written in the map instead of the terminology's, and no longer add one ([5daf774](https://github.com/aphp/fhir-mapbuilder/commit/5daf77429ef4ac8684c90ea725383c2e655daab8))
+* **deps:** bump health.matchbox:matchbox-engine from 4.1.21 to 5.0.0 ([5daf774](https://github.com/aphp/fhir-mapbuilder/commit/5daf77429ef4ac8684c90ea725383c2e655daab8))
+* report a truncated map or an unclosed comment as an FML syntax error with its position ([5daf774](https://github.com/aphp/fhir-mapbuilder/commit/5daf77429ef4ac8684c90ea725383c2e655daab8))
+* the map QA now checks translate, cast, c, evaluate and truncate, and no longer reports Address as incompatible with Address ([5daf774](https://github.com/aphp/fhir-mapbuilder/commit/5daf77429ef4ac8684c90ea725383c2e655daab8))
+
 ## [1.10.0](https://github.com/aphp/fhir-mapbuilder/compare/v1.9.2...v1.10.0) (2026-12-05)
 
 
