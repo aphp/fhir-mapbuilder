@@ -1,21 +1,4 @@
 [ {
-  "col" : 2994,
-  "count" : 0,
-  "criticalSignpost" : false,
-  "html" : "Transform evaluate not checked yet",
-  "ignorableError" : false,
-  "level" : "WARNING",
-  "line" : 1,
-  "location" : "StructureMap.group[0].rule[2].rule[0].target[0]",
-  "matched" : false,
-  "message" : "Transform evaluate not checked yet",
-  "messageId" : "SM_TARGET_TRANSFORM_NOT_CHECKED",
-  "ruleDate" : "2023-03-01",
-  "signpost" : false,
-  "slicingHint" : false,
-  "source" : "InstanceValidator",
-  "type" : "INVALID"
-}, {
   "col" : 2302,
   "count" : 0,
   "criticalSignpost" : false,

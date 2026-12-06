@@ -38,7 +38,6 @@
               "context" : "srcGender"
             } ],
             "target" : [ {
-              "contextType" : "variable",
               "parameter" : [ {
                 "valueId" : "srcGender"
               }, {

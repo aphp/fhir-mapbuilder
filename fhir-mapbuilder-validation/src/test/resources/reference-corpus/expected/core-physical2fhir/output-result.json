@@ -1,1 +1,1 @@
-Error during transformation process: java.lang.NullPointerException: Cannot invoke "org.hl7.fhir.r5.model.StructureDefinition.getKind()" because "sd" is null
+Error during transformation process: java.lang.NullPointerException: Cannot invoke "org.hl7.fhir.model.core.StructureDefinition.getKind()" because "sd" is null

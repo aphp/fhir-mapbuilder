@@ -1,21 +1,4 @@
 [ {
-  "col" : 4482,
-  "count" : 0,
-  "criticalSignpost" : false,
-  "html" : "The parameter 'src' refers to the variable 'srcAddress : Address (source)' but its type is 'Address' which is not compatible with the type required for the group 'Location', which is 'Address' (from map 'https://aphp.github.io/IG-fhir-dm/StructureMap/CoreFHIR2OMOPLocation|0.1.0')",
-  "ignorableError" : false,
-  "level" : "ERROR",
-  "line" : 1,
-  "location" : "StructureMap.group[0].rule[0].rule[1].rule[0].dependent[0].variable[0]",
-  "matched" : false,
-  "message" : "The parameter 'src' refers to the variable 'srcAddress : Address (source)' but its type is 'Address' which is not compatible with the type required for the group 'Location', which is 'Address' (from map 'https://aphp.github.io/IG-fhir-dm/StructureMap/CoreFHIR2OMOPLocation|0.1.0')",
-  "messageId" : "SM_DEPENDENT_PARAM_TYPE_MISMATCH",
-  "ruleDate" : "2023-03-01",
-  "signpost" : false,
-  "slicingHint" : false,
-  "source" : "InstanceValidator",
-  "type" : "INVALID"
-}, {
   "col" : 3964,
   "count" : 0,
   "criticalSignpost" : false,

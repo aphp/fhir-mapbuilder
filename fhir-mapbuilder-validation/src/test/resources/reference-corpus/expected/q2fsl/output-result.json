@@ -51,7 +51,6 @@
     "resource" : {
       "class" : {
         "code" : "IMP",
-        "display" : "inpatient encounter",
         "system" : "http://terminology.hl7.org/CodeSystem/v3-ActCode"
       },
       "hospitalization" : {
@@ -956,13 +955,13 @@
       "category" : [ {
         "coding" : [ {
           "code" : "vital-signs",
-          "display" : "Vital Signs",
           "system" : "http://terminology.hl7.org/CodeSystem/observation-category"
         } ]
       } ],
       "code" : {
         "coding" : [ {
           "code" : "85354-9",
+          "display" : "Blood pressure panel",
           "system" : "http://loinc.org"
         } ]
       },
@@ -970,6 +969,7 @@
         "code" : {
           "coding" : [ {
             "code" : "8480-6",
+            "display" : "Systolic blood pressure",
             "system" : "http://loinc.org"
           } ]
         },
@@ -983,6 +983,7 @@
         "code" : {
           "coding" : [ {
             "code" : "8462-4",
+            "display" : "Diastolic blood pressure",
             "system" : "http://loinc.org"
           } ]
         },

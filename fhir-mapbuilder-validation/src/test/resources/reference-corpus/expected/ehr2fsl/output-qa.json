@@ -1,22 +1,56 @@
 [ {
-  "col" : 49008,
+  "col" : 68052,
   "count" : 0,
   "criticalSignpost" : false,
-  "html" : "Transform evaluate not checked yet",
+  "html" : "The target context 'DeathSourceExtension' is not known at this point",
+  "ignorableError" : false,
+  "level" : "ERROR",
+  "line" : 1,
+  "location" : "StructureMap.group[1].rule[8].rule[0].rule[0].target[0]",
+  "matched" : false,
+  "message" : "The target context 'DeathSourceExtension' is not known at this point",
+  "messageId" : "SM_TARGET_CONTEXT_UNKNOWN",
+  "ruleDate" : "2023-03-01",
+  "signpost" : false,
+  "slicingHint" : false,
+  "source" : "InstanceValidator",
+  "type" : "UNKNOWN"
+}, {
+  "col" : 68288,
+  "count" : 0,
+  "criticalSignpost" : false,
+  "html" : "The target context 'DeathSourceExtension' is not known at this point",
+  "ignorableError" : false,
+  "level" : "ERROR",
+  "line" : 1,
+  "location" : "StructureMap.group[1].rule[8].rule[0].rule[1].target[0]",
+  "matched" : false,
+  "message" : "The target context 'DeathSourceExtension' is not known at this point",
+  "messageId" : "SM_TARGET_CONTEXT_UNKNOWN",
+  "ruleDate" : "2023-03-01",
+  "signpost" : false,
+  "slicingHint" : false,
+  "source" : "InstanceValidator",
+  "type" : "UNKNOWN"
+}, {
+  "col" : 49688,
+  "count" : 0,
+  "criticalSignpost" : false,
+  "html" : "The value of the type parameter for copy could not be processed",
   "ignorableError" : false,
   "level" : "WARNING",
   "line" : 1,
-  "location" : "StructureMap.group[0].rule[2].target[0]",
+  "location" : "StructureMap.group[0].rule[2].rule[0].target[0]",
   "matched" : false,
-  "message" : "Transform evaluate not checked yet",
-  "messageId" : "SM_TARGET_TRANSFORM_NOT_CHECKED",
+  "message" : "The value of the type parameter for copy could not be processed",
+  "messageId" : "SM_TARGET_TRANSFORM_TYPE_UNPROCESSIBLE",
   "ruleDate" : "2023-03-01",
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 50999,
+  "col" : 51480,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The group setEntryRequestAndFullUrl has already been used with different parameters, so the type checking may be incorrect (other = [newRes : Patient (target), tgtEntry : BackboneElement (target)]; this = [newRes : Encounter (target), tgtEntry : BackboneElement (target)])",
@@ -33,7 +67,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 51852,
+  "col" : 52333,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The group setEntryRequestAndFullUrl has already been used with different parameters, so the type checking may be incorrect (other = [newRes : Patient (target), tgtEntry : BackboneElement (target)]; this = [newRes : Condition (target), tgtEntry : BackboneElement (target)])",
@@ -50,7 +84,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 52756,
+  "col" : 53237,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The group setEntryRequestAndFullUrl has already been used with different parameters, so the type checking may be incorrect (other = [newRes : Patient (target), tgtEntry : BackboneElement (target)]; this = [newRes : Procedure (target), tgtEntry : BackboneElement (target)])",
@@ -67,7 +101,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 53609,
+  "col" : 54090,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The group setEntryRequestAndFullUrl has already been used with different parameters, so the type checking may be incorrect (other = [newRes : Patient (target), tgtEntry : BackboneElement (target)]; this = [newRes : Observation (target), tgtEntry : BackboneElement (target)])",
@@ -84,7 +118,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 54463,
+  "col" : 54944,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The group setEntryRequestAndFullUrl has already been used with different parameters, so the type checking may be incorrect (other = [newRes : Patient (target), tgtEntry : BackboneElement (target)]; this = [newRes : MedicationRequest (target), tgtEntry : BackboneElement (target)])",
@@ -101,7 +135,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 55573,
+  "col" : 56054,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The group setEntryRequestAndFullUrl has already been used with different parameters, so the type checking may be incorrect (other = [newRes : Patient (target), tgtEntry : BackboneElement (target)]; this = [newRes : MedicationAdministration (target), tgtEntry : BackboneElement (target)])",
@@ -118,7 +152,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 56669,
+  "col" : 57150,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The group setEntryRequestAndFullUrl has already been used with different parameters, so the type checking may be incorrect (other = [newRes : Patient (target), tgtEntry : BackboneElement (target)]; this = [newRes : Observation (target), tgtEntry : BackboneElement (target)])",
@@ -135,7 +169,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 57541,
+  "col" : 58022,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The group setEntryRequestAndFullUrl has already been used with different parameters, so the type checking may be incorrect (other = [newRes : Patient (target), tgtEntry : BackboneElement (target)]; this = [newRes : Observation (target), tgtEntry : BackboneElement (target)])",
@@ -152,7 +186,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 58384,
+  "col" : 58865,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The group setEntryRequestAndFullUrl has already been used with different parameters, so the type checking may be incorrect (other = [newRes : Patient (target), tgtEntry : BackboneElement (target)]; this = [newRes : Observation (target), tgtEntry : BackboneElement (target)])",
@@ -169,7 +203,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 59272,
+  "col" : 59753,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The group setEntryRequestAndFullUrl has already been used with different parameters, so the type checking may be incorrect (other = [newRes : Patient (target), tgtEntry : BackboneElement (target)]; this = [newRes : Observation (target), tgtEntry : BackboneElement (target)])",
@@ -186,7 +220,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 60198,
+  "col" : 60679,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The group setEntryRequestAndFullUrl has already been used with different parameters, so the type checking may be incorrect (other = [newRes : Patient (target), tgtEntry : BackboneElement (target)]; this = [newRes : Observation (target), tgtEntry : BackboneElement (target)])",
@@ -203,7 +237,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 61113,
+  "col" : 61594,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The group setEntryRequestAndFullUrl has already been used with different parameters, so the type checking may be incorrect (other = [newRes : Patient (target), tgtEntry : BackboneElement (target)]; this = [newRes : MedicationAdministration (target), tgtEntry : BackboneElement (target)])",
@@ -220,92 +254,75 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 116737,
+  "col" : 117218,
   "count" : 0,
   "criticalSignpost" : false,
-  "html" : "Transform cast not checked yet",
+  "html" : "Multiple types are possible here (dateTime, Period, Timing, instant) so further type checking is not possible",
   "ignorableError" : false,
   "level" : "WARNING",
   "line" : 1,
   "location" : "StructureMap.group[10].rule[6].target[0]",
   "matched" : false,
-  "message" : "Transform cast not checked yet",
-  "messageId" : "SM_TARGET_TRANSFORM_NOT_CHECKED",
+  "message" : "Multiple types are possible here (dateTime, Period, Timing, instant) so further type checking is not possible",
+  "messageId" : "SM_TARGET_TYPE_MULTIPLE_POSSIBLE",
   "ruleDate" : "2023-03-01",
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 121351,
+  "col" : 121832,
   "count" : 0,
   "criticalSignpost" : false,
-  "html" : "Transform cast not checked yet",
+  "html" : "Multiple types are possible here (dateTime, Period, Timing, instant) so further type checking is not possible",
   "ignorableError" : false,
   "level" : "WARNING",
   "line" : 1,
   "location" : "StructureMap.group[11].rule[6].target[0]",
   "matched" : false,
-  "message" : "Transform cast not checked yet",
-  "messageId" : "SM_TARGET_TRANSFORM_NOT_CHECKED",
+  "message" : "Multiple types are possible here (dateTime, Period, Timing, instant) so further type checking is not possible",
+  "messageId" : "SM_TARGET_TYPE_MULTIPLE_POSSIBLE",
   "ruleDate" : "2023-03-01",
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 125949,
+  "col" : 126430,
   "count" : 0,
   "criticalSignpost" : false,
-  "html" : "Transform cast not checked yet",
+  "html" : "Multiple types are possible here (dateTime, Period, Timing, instant) so further type checking is not possible",
   "ignorableError" : false,
   "level" : "WARNING",
   "line" : 1,
   "location" : "StructureMap.group[12].rule[6].target[0]",
   "matched" : false,
-  "message" : "Transform cast not checked yet",
-  "messageId" : "SM_TARGET_TRANSFORM_NOT_CHECKED",
+  "message" : "Multiple types are possible here (dateTime, Period, Timing, instant) so further type checking is not possible",
+  "messageId" : "SM_TARGET_TYPE_MULTIPLE_POSSIBLE",
   "ruleDate" : "2023-03-01",
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 130572,
+  "col" : 131053,
   "count" : 0,
   "criticalSignpost" : false,
-  "html" : "Transform cast not checked yet",
+  "html" : "Multiple types are possible here (dateTime, Period, Timing, instant) so further type checking is not possible",
   "ignorableError" : false,
   "level" : "WARNING",
   "line" : 1,
   "location" : "StructureMap.group[13].rule[6].target[0]",
   "matched" : false,
-  "message" : "Transform cast not checked yet",
-  "messageId" : "SM_TARGET_TRANSFORM_NOT_CHECKED",
+  "message" : "Multiple types are possible here (dateTime, Period, Timing, instant) so further type checking is not possible",
+  "messageId" : "SM_TARGET_TYPE_MULTIPLE_POSSIBLE",
   "ruleDate" : "2023-03-01",
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 67297,
-  "count" : 0,
-  "criticalSignpost" : false,
-  "html" : "The target path deceasedDate.extension refers to the path Patient.deceased[x].extension which could be a reference to multiple elements (boolean.extension, dateTime.extension). No further checking can be performed",
-  "ignorableError" : false,
-  "level" : "WARNING",
-  "line" : 1,
-  "location" : "StructureMap.group[1].rule[8].rule[0].target[0]",
-  "matched" : false,
-  "message" : "The target path deceasedDate.extension refers to the path Patient.deceased[x].extension which could be a reference to multiple elements (boolean.extension, dateTime.extension). No further checking can be performed",
-  "messageId" : "SM_TARGET_PATH_MULTIPLE_MATCHES",
-  "ruleDate" : "2023-03-01",
-  "signpost" : false,
-  "slicingHint" : false,
-  "source" : "InstanceValidator",
-  "type" : "INVALID"
-}, {
-  "col" : 67035,
+  "col" : 67516,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "Multiple types are possible here (boolean, dateTime) so further type checking is not possible",
@@ -322,92 +339,58 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 67035,
+  "col" : 72106,
   "count" : 0,
   "criticalSignpost" : false,
-  "html" : "Transform cast not checked yet",
-  "ignorableError" : false,
-  "level" : "WARNING",
-  "line" : 1,
-  "location" : "StructureMap.group[1].rule[8].target[0]",
-  "matched" : false,
-  "message" : "Transform cast not checked yet",
-  "messageId" : "SM_TARGET_TRANSFORM_NOT_CHECKED",
-  "ruleDate" : "2023-03-01",
-  "signpost" : false,
-  "slicingHint" : false,
-  "source" : "InstanceValidator",
-  "type" : "INVALID"
-}, {
-  "col" : 71625,
-  "count" : 0,
-  "criticalSignpost" : false,
-  "html" : "Transform cast not checked yet",
+  "html" : "Multiple types are possible here (base64Binary, boolean, canonical, code, date, dateTime, decimal, id, instant, integer, markdown, oid, positiveInt, string, time, unsignedInt, uri, url, uuid, Address, Age, Annotation, Attachment, CodeableConcept, Coding, ContactPoint, Count, Distance, Duration, HumanName, Identifier, Money, Period, Quantity, Range, Ratio, Reference, SampledData, Signature, Timing, ContactDetail, Contributor, DataRequirement, Expression, ParameterDefinition, RelatedArtifact, TriggerDefinition, UsageContext, Dosage, Meta) so further type checking is not possible",
   "ignorableError" : false,
   "level" : "WARNING",
   "line" : 1,
   "location" : "StructureMap.group[2].rule[0].rule[0].rule[2].target[2]",
   "matched" : false,
-  "message" : "Transform cast not checked yet",
-  "messageId" : "SM_TARGET_TRANSFORM_NOT_CHECKED",
+  "message" : "Multiple types are possible here (base64Binary, boolean, canonical, code, date, dateTime, decimal, id, instant, integer, markdown, oid, positiveInt, string, time, unsignedInt, uri, url, uuid, Address, Age, Annotation, Attachment, CodeableConcept, Coding, ContactPoint, Count, Distance, Duration, HumanName, Identifier, Money, Period, Quantity, Range, Ratio, Reference, SampledData, Signature, Timing, ContactDetail, Contributor, DataRequirement, Expression, ParameterDefinition, RelatedArtifact, TriggerDefinition, UsageContext, Dosage, Meta) so further type checking is not possible",
+  "messageId" : "SM_TARGET_TYPE_MULTIPLE_POSSIBLE",
   "ruleDate" : "2023-03-01",
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 74439,
+  "col" : 93682,
   "count" : 0,
   "criticalSignpost" : false,
-  "html" : "Transform c not checked yet",
-  "ignorableError" : false,
-  "level" : "WARNING",
-  "line" : 1,
-  "location" : "StructureMap.group[3].rule[3].target[0]",
-  "matched" : false,
-  "message" : "Transform c not checked yet",
-  "messageId" : "SM_TARGET_TRANSFORM_NOT_CHECKED",
-  "ruleDate" : "2023-03-01",
-  "signpost" : false,
-  "slicingHint" : false,
-  "source" : "InstanceValidator",
-  "type" : "INVALID"
-}, {
-  "col" : 93201,
-  "count" : 0,
-  "criticalSignpost" : false,
-  "html" : "Transform cast not checked yet",
+  "html" : "Multiple types are possible here (dateTime, Period, Timing, instant) so further type checking is not possible",
   "ignorableError" : false,
   "level" : "WARNING",
   "line" : 1,
   "location" : "StructureMap.group[6].rule[7].target[0]",
   "matched" : false,
-  "message" : "Transform cast not checked yet",
-  "messageId" : "SM_TARGET_TRANSFORM_NOT_CHECKED",
+  "message" : "Multiple types are possible here (dateTime, Period, Timing, instant) so further type checking is not possible",
+  "messageId" : "SM_TARGET_TYPE_MULTIPLE_POSSIBLE",
   "ruleDate" : "2023-03-01",
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 111314,
+  "col" : 111795,
   "count" : 0,
   "criticalSignpost" : false,
-  "html" : "Transform cast not checked yet",
+  "html" : "Multiple types are possible here (dateTime, Period, Timing, instant) so further type checking is not possible",
   "ignorableError" : false,
   "level" : "WARNING",
   "line" : 1,
   "location" : "StructureMap.group[9].rule[6].target[0]",
   "matched" : false,
-  "message" : "Transform cast not checked yet",
-  "messageId" : "SM_TARGET_TRANSFORM_NOT_CHECKED",
+  "message" : "Multiple types are possible here (dateTime, Period, Timing, instant) so further type checking is not possible",
+  "messageId" : "SM_TARGET_TYPE_MULTIPLE_POSSIBLE",
   "ruleDate" : "2023-03-01",
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 48519,
+  "col" : 49025,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -424,7 +407,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 48697,
+  "col" : 49203,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -441,7 +424,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 49071,
+  "col" : 49552,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -458,7 +441,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 48886,
+  "col" : 49392,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -475,7 +458,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 49705,
+  "col" : 50186,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -492,7 +475,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 49847,
+  "col" : 50328,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -509,7 +492,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 50752,
+  "col" : 51233,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -526,7 +509,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 50904,
+  "col" : 51385,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -543,7 +526,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 51591,
+  "col" : 52072,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -560,7 +543,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 51757,
+  "col" : 52238,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -577,7 +560,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 51350,
+  "col" : 51831,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -594,7 +577,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 52495,
+  "col" : 52976,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -611,7 +594,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 52661,
+  "col" : 53142,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -628,7 +611,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 52254,
+  "col" : 52735,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -645,7 +628,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 50511,
+  "col" : 50992,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -662,7 +645,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 53377,
+  "col" : 53858,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -679,7 +662,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 53526,
+  "col" : 54007,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -696,7 +679,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 53150,
+  "col" : 53631,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -713,7 +696,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 54217,
+  "col" : 54698,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -730,7 +713,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 54374,
+  "col" : 54855,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -747,7 +730,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 55304,
+  "col" : 55785,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -764,7 +747,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 55486,
+  "col" : 55967,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -781,7 +764,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 55059,
+  "col" : 55540,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -798,7 +781,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 53977,
+  "col" : 54458,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -815,7 +798,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 56407,
+  "col" : 56888,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -832,7 +815,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 56577,
+  "col" : 57058,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -849,7 +832,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 56164,
+  "col" : 56645,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -866,7 +849,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 57279,
+  "col" : 57760,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -883,7 +866,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 57449,
+  "col" : 57930,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -900,7 +883,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 57036,
+  "col" : 57517,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -917,7 +900,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 58134,
+  "col" : 58615,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -934,7 +917,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 58298,
+  "col" : 58779,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -951,7 +934,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 57900,
+  "col" : 58381,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -968,7 +951,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 58998,
+  "col" : 59479,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -985,7 +968,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 59178,
+  "col" : 59659,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1002,7 +985,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 58752,
+  "col" : 59233,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1019,7 +1002,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 59966,
+  "col" : 60447,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1036,7 +1019,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 60113,
+  "col" : 60594,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1053,7 +1036,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 59736,
+  "col" : 60217,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1070,7 +1053,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 60854,
+  "col" : 61335,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1087,7 +1070,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 61026,
+  "col" : 61507,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1104,7 +1087,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 60609,
+  "col" : 61090,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1121,7 +1104,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 49469,
+  "col" : 49950,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1138,7 +1121,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 112885,
+  "col" : 113366,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1155,7 +1138,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 113247,
+  "col" : 113728,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1172,7 +1155,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 113473,
+  "col" : 113954,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1189,7 +1172,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 113713,
+  "col" : 114194,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1206,7 +1189,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 114251,
+  "col" : 114732,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1223,7 +1206,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 114490,
+  "col" : 114971,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1240,7 +1223,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 114686,
+  "col" : 115167,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1257,7 +1240,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 114091,
+  "col" : 114572,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1274,7 +1257,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 113929,
+  "col" : 114410,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1291,7 +1274,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 115234,
+  "col" : 115715,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1308,7 +1291,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 115428,
+  "col" : 115909,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1325,7 +1308,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 115613,
+  "col" : 116094,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1342,7 +1325,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 115082,
+  "col" : 115563,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1359,7 +1342,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 114929,
+  "col" : 115410,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1376,7 +1359,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 115869,
+  "col" : 116350,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1393,7 +1376,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 117107,
+  "col" : 117588,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1410,7 +1393,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 117506,
+  "col" : 117987,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1427,7 +1410,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 117868,
+  "col" : 118349,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1444,7 +1427,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 118094,
+  "col" : 118575,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1461,7 +1444,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 118334,
+  "col" : 118815,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1478,7 +1461,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 118872,
+  "col" : 119353,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1495,7 +1478,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 119111,
+  "col" : 119592,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1512,7 +1495,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 119307,
+  "col" : 119788,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1529,7 +1512,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 118712,
+  "col" : 119193,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1546,7 +1529,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 118550,
+  "col" : 119031,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1563,7 +1546,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 119855,
+  "col" : 120336,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1580,7 +1563,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 120049,
+  "col" : 120530,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1597,7 +1580,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 120234,
+  "col" : 120715,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1614,7 +1597,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 119703,
+  "col" : 120184,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1631,7 +1614,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 119550,
+  "col" : 120031,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1648,7 +1631,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 120483,
+  "col" : 120964,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1665,7 +1648,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 121722,
+  "col" : 122203,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1682,7 +1665,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 122118,
+  "col" : 122599,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1699,7 +1682,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 122480,
+  "col" : 122961,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1716,7 +1699,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 122706,
+  "col" : 123187,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1733,7 +1716,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 122944,
+  "col" : 123425,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1750,7 +1733,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 123482,
+  "col" : 123963,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1767,7 +1750,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 123721,
+  "col" : 124202,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1784,7 +1767,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 123917,
+  "col" : 124398,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1801,7 +1784,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 123322,
+  "col" : 123803,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1818,7 +1801,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 123160,
+  "col" : 123641,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1835,7 +1818,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 124459,
+  "col" : 124940,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1852,7 +1835,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 124653,
+  "col" : 125134,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1869,7 +1852,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 124838,
+  "col" : 125319,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1886,7 +1869,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 124307,
+  "col" : 124788,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1903,7 +1886,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 124157,
+  "col" : 124638,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1920,7 +1903,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 125081,
+  "col" : 125562,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1937,7 +1920,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 126317,
+  "col" : 126798,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1954,7 +1937,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 126723,
+  "col" : 127204,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1971,7 +1954,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 127085,
+  "col" : 127566,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -1988,7 +1971,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 127311,
+  "col" : 127792,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2005,7 +1988,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 127552,
+  "col" : 128033,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2022,7 +2005,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 128090,
+  "col" : 128571,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2039,7 +2022,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 128329,
+  "col" : 128810,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2056,7 +2039,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 128525,
+  "col" : 129006,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2073,7 +2056,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 127930,
+  "col" : 128411,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2090,7 +2073,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 127768,
+  "col" : 128249,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2107,7 +2090,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 129075,
+  "col" : 129556,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2124,7 +2107,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 129269,
+  "col" : 129750,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2141,7 +2124,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 129454,
+  "col" : 129935,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2158,7 +2141,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 128923,
+  "col" : 129404,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2175,7 +2158,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 128769,
+  "col" : 129250,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2192,7 +2175,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 129704,
+  "col" : 130185,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2209,7 +2192,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 130945,
+  "col" : 131426,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2226,7 +2209,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 131587,
+  "col" : 132068,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2243,7 +2226,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 131963,
+  "col" : 132444,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2260,7 +2243,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 132193,
+  "col" : 132674,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2277,7 +2260,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 132410,
+  "col" : 132891,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2294,7 +2277,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 132649,
+  "col" : 133130,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2311,7 +2294,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 133569,
+  "col" : 134050,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2328,7 +2311,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 133951,
+  "col" : 134432,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2345,7 +2328,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 134150,
+  "col" : 134631,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2362,7 +2345,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 134434,
+  "col" : 134915,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2379,7 +2362,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 135640,
+  "col" : 136121,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2396,7 +2379,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 136408,
+  "col" : 136889,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2413,7 +2396,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 136594,
+  "col" : 137075,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2430,7 +2413,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 136247,
+  "col" : 136728,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2447,7 +2430,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 135223,
+  "col" : 135704,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2464,7 +2447,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 137177,
+  "col" : 137658,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2481,7 +2464,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 138082,
+  "col" : 138563,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2498,7 +2481,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 61571,
+  "col" : 62052,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2515,7 +2498,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 61910,
+  "col" : 62391,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2532,7 +2515,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 62091,
+  "col" : 62572,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2549,7 +2532,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 62371,
+  "col" : 62852,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2566,7 +2549,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 62585,
+  "col" : 63066,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2583,7 +2566,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 63073,
+  "col" : 63554,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2600,7 +2583,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 63261,
+  "col" : 63742,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2617,7 +2600,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 63557,
+  "col" : 64038,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2634,7 +2617,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 63768,
+  "col" : 64249,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2651,7 +2634,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 65467,
+  "col" : 65948,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2668,7 +2651,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 64882,
+  "col" : 65363,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2685,7 +2668,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 67367,
+  "col" : 67848,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2702,7 +2685,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 67636,
+  "col" : 68117,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2719,7 +2702,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 68977,
+  "col" : 69458,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2736,7 +2719,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 70284,
+  "col" : 70765,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2753,7 +2736,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 68752,
+  "col" : 69233,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2770,7 +2753,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 68691,
+  "col" : 69172,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2787,7 +2770,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 72789,
+  "col" : 73270,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2804,7 +2787,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 73098,
+  "col" : 73579,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2821,7 +2804,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 73401,
+  "col" : 73882,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2838,7 +2821,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 72940,
+  "col" : 73421,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2855,7 +2838,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 73949,
+  "col" : 74430,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2872,7 +2855,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 74207,
+  "col" : 74688,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2889,7 +2872,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 74553,
+  "col" : 75034,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2906,7 +2889,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 75257,
+  "col" : 75738,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2923,7 +2906,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 76359,
+  "col" : 76840,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2940,7 +2923,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 76796,
+  "col" : 77277,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2957,7 +2940,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 75977,
+  "col" : 76458,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2974,7 +2957,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 77681,
+  "col" : 78162,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -2991,7 +2974,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 77511,
+  "col" : 77992,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3008,7 +2991,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 78442,
+  "col" : 78923,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3025,7 +3008,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 78812,
+  "col" : 79293,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3042,7 +3025,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 79041,
+  "col" : 79522,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3059,7 +3042,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 79267,
+  "col" : 79748,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3076,7 +3059,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 80116,
+  "col" : 80597,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3093,7 +3076,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 81317,
+  "col" : 81798,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3110,7 +3093,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 81936,
+  "col" : 82417,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3127,7 +3110,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 82867,
+  "col" : 83348,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3144,7 +3127,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 83224,
+  "col" : 83705,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3161,7 +3144,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 83991,
+  "col" : 84472,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3178,7 +3161,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 84355,
+  "col" : 84836,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3195,7 +3178,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 84578,
+  "col" : 85059,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3212,7 +3195,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 84798,
+  "col" : 85279,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3229,7 +3212,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 85259,
+  "col" : 85740,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3246,7 +3229,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 85956,
+  "col" : 86437,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3263,7 +3246,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 86575,
+  "col" : 87056,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3280,7 +3263,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 87917,
+  "col" : 88398,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3297,7 +3280,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 88110,
+  "col" : 88591,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3314,7 +3297,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 87755,
+  "col" : 88236,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3331,7 +3314,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 88313,
+  "col" : 88794,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3348,7 +3331,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 89014,
+  "col" : 89495,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3365,7 +3348,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 97143,
+  "col" : 97624,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3382,7 +3365,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 97328,
+  "col" : 97809,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3399,7 +3382,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 89366,
+  "col" : 89847,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3416,7 +3399,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 89586,
+  "col" : 90067,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3433,7 +3416,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 90200,
+  "col" : 90681,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3450,7 +3433,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 90707,
+  "col" : 91188,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3467,7 +3450,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 90946,
+  "col" : 91427,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3484,7 +3467,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 91138,
+  "col" : 91619,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3501,7 +3484,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 90547,
+  "col" : 91028,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3518,7 +3501,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 90385,
+  "col" : 90866,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3535,7 +3518,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 91702,
+  "col" : 92183,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3552,7 +3535,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 91898,
+  "col" : 92379,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3569,7 +3552,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 91548,
+  "col" : 92029,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3586,7 +3569,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 92326,
+  "col" : 92807,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3603,7 +3586,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 93589,
+  "col" : 94070,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3620,7 +3603,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 94196,
+  "col" : 94677,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3637,7 +3620,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 94882,
+  "col" : 95363,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3654,7 +3637,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 95487,
+  "col" : 95968,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3671,7 +3654,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 95897,
+  "col" : 96378,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3688,7 +3671,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 96509,
+  "col" : 96990,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3705,7 +3688,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 94523,
+  "col" : 95004,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3722,7 +3705,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 97954,
+  "col" : 98435,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3739,7 +3722,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 98332,
+  "col" : 98813,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3756,7 +3739,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 98564,
+  "col" : 99045,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3773,7 +3756,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 98785,
+  "col" : 99266,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3790,7 +3773,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 99051,
+  "col" : 99532,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3807,7 +3790,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 99270,
+  "col" : 99751,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3824,7 +3807,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 100585,
+  "col" : 101066,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3841,7 +3824,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 100784,
+  "col" : 101265,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3858,7 +3841,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 101499,
+  "col" : 101980,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3875,7 +3858,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 101701,
+  "col" : 102182,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3892,7 +3875,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 102478,
+  "col" : 102959,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3909,7 +3892,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 103433,
+  "col" : 103914,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3926,7 +3909,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 103619,
+  "col" : 104100,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3943,7 +3926,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 103272,
+  "col" : 103753,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3960,7 +3943,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 104362,
+  "col" : 104843,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3977,7 +3960,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 104097,
+  "col" : 104578,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -3994,7 +3977,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 103926,
+  "col" : 104407,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -4011,7 +3994,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 106430,
+  "col" : 106911,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -4028,7 +4011,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 107080,
+  "col" : 107561,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -4045,7 +4028,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 106204,
+  "col" : 106685,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -4062,7 +4045,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 102295,
+  "col" : 102776,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -4079,7 +4062,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 107709,
+  "col" : 108190,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -4096,7 +4079,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 108067,
+  "col" : 108548,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -4113,7 +4096,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 108285,
+  "col" : 108766,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -4130,7 +4113,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 108496,
+  "col" : 108977,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -4147,7 +4130,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 109040,
+  "col" : 109521,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -4164,7 +4147,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 109279,
+  "col" : 109760,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -4181,7 +4164,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 108880,
+  "col" : 109361,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -4198,7 +4181,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 108718,
+  "col" : 109199,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -4215,7 +4198,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 109804,
+  "col" : 110285,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -4232,7 +4215,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 109652,
+  "col" : 110133,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -4249,7 +4232,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 109506,
+  "col" : 109987,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -4266,7 +4249,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 110477,
+  "col" : 110958,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -4283,7 +4266,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 112230,
+  "col" : 112711,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
@@ -4300,7 +4283,7 @@
   "source" : "InstanceValidator",
   "type" : "INVALID"
 }, {
-  "col" : 111403,
+  "col" : 111884,
   "count" : 0,
   "criticalSignpost" : false,
   "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
