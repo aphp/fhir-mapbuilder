@@ -228,7 +228,7 @@ jobs:
   test-java-windows:
     # Les tests Java sur Windows : NpmPackage construit les noms de fichiers des
     # paquets avec File.separator, et Matchbox 4.1.x ignorait alors toute la
-    # terminologie (#276), un bug invisible sous Linux. Pas de macOS (même
+    # terminologie (#276, corrigé en 5.0.0), un bug invisible sous Linux. Pas de macOS (même
     # séparateur que Linux), pas d'upload Codecov (le job test-java-jdk s'en charge, sur le JDK 17).
     # `test` et non `verify` : Spotless et SpotBugs tournent déjà dans test-java-jdk.
     name: test-java-windows

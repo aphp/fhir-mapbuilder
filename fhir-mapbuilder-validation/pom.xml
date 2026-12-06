@@ -10,7 +10,7 @@
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
         <commons.io.version>2.22.0</commons.io.version>
-        <health.matchbox.version>4.1.21</health.matchbox.version>
+        <health.matchbox.version>5.0.0</health.matchbox.version>
 
         <!-- Correctifs de sécurité : le BOM de Spring Boot 4 couvre toutes les
              versions corrigées qu'on forçait sur 3.5.16 (Tomcat, Jackson 2,
@@ -156,7 +156,6 @@
                                  classe de l'instrumenteur ASM ; hors périmètre de couverture. -->
                             <excludes>
                                 <exclude>org/hl7/fhir/**</exclude>
-                                <exclude>ch/ahdis/**</exclude>
                             </excludes>
                         </configuration>
                     </execution>
@@ -166,13 +165,6 @@
                         <goals>
                             <goal>report</goal>
                         </goals>
-                        <configuration>
-                            <!-- Copie de matchbox (#276) : non instrumentée (ch/ahdis/** ci-dessus),
-                                 elle sortirait à 0 %. Code amont, hors périmètre. À retirer avec #248. -->
-                            <excludes>
-                                <exclude>ch/ahdis/**</exclude>
-                            </excludes>
-                        </configuration>
                     </execution>
                 </executions>
             </plugin>

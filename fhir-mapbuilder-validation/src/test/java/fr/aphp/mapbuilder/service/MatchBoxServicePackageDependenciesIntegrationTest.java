@@ -30,7 +30,7 @@ import org.junit.jupiter.api.io.TempDir;
  * <p>The IG depends on a package that only the cache holds. It carries a ConceptMap and a StructureDefinition (a
  * logical model): {@code translate()} can only map the gender with that ConceptMap, and the transformation can only
  * build its target with that StructureDefinition. Like {@link MatchBoxServiceTerminologyIntegrationTest}, run it on
- * Windows too: a dependency's terminology must go through the shadowed {@code LazyTerminologyLoader} (#276). No package
+ * Windows too: a dependency's terminology must go through matchbox's {@code LazyTerminologyLoader} (#276). No package
  * server is configured, so nothing goes to the network.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
