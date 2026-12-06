@@ -60,6 +60,15 @@ diagram draws.
   laid-out scene; the webview only paints it, so the step from StructureMap to
   layout is tested (#313). termx-fml is a source of ideas for
   the node model, not a dependency.
+- **A group diagram follows the map's own names.** _Added 2026-12-06:_ a
+  variable named by `… as name` is a box named `name` that stands for the
+  element it names (`= src.a`), between that element and the transforms that use
+  it. A rule that only names its sources has no box: its variables carry its
+  name. A rule gives one box per target, named by its transform and carrying the
+  rule's name; its sources, with their where, check and log, go to the first.
+  A parameter that names a variable joins that variable to its transform, so the
+  targets of a rule chain. A variable named only inside a FHIRPath expression
+  (`evaluate`, `%name`) is not joined.
 
 ## Considered options
 
