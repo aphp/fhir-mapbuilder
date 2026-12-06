@@ -1,5 +1,12 @@
 # Change Log
 
+## [1.12.0](https://github.com/aphp/fhir-mapbuilder/compare/v1.11.0...v1.12.0) (2026-12-06)
+
+
+### Features
+
+* **extension:** join a map diagram's group calls to their arguments ([6fe1810](https://github.com/aphp/fhir-mapbuilder/commit/6fe18104eb31259c3d9bf12d71b1b89b1beab2d8))
+
 ## [1.11.0](https://github.com/aphp/fhir-mapbuilder/compare/v1.10.0...v1.11.0) (2026-12-06)
 
 
