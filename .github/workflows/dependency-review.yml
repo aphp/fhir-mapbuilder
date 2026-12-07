@@ -56,4 +56,11 @@ jobs:
           # Allowlist d'exceptions au cas par cas (PURL), p. ex. :
           #   pkg:maven/com.example/foo, pkg:npm/bar
           # Vide = aucune exception.
-          allow-dependencies-licenses: ""
+          #
+          # elkjs : depuis 0.12, double licence `EPL-2.0 OR GPL-3.0-or-later`.
+          # Le projet choisit EPL-2.0, déjà tolérée. Mais `deny-licenses` rejette
+          # toute expression qu'une licence refusée *peut* satisfaire
+          # (`spdx.satisfiesAny`), donc un `OR` qui contient une GPL échoue même
+          # avec une alternative admise. L'action compare les PURL sans leur
+          # version : revérifier la licence d'elkjs à chaque montée majeure.
+          allow-dependencies-licenses: pkg:npm/elkjs
