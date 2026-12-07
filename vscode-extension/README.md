@@ -1,5 +1,3 @@
-# FHIR MapBuilder Project
-
 ## Overview
 FHIR MapBuilder is a Visual Studio Code extension designed to facilitate the edition of FHIR StructureMap resources
 using FHIR Mapping Language (FML).
