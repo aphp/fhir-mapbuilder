@@ -350,3 +350,23 @@ left out: the reference does not either, and pushing a tag already needs write
 access. The reference's visible `build`/`chore`/`ci` changelog sections were
 rejected for another reason — see the amendment above on shipped-dependency
 bumps.
+
+### 2026-12-07 — a release run that never started needs a new push to `main`
+
+The `push` run of `release.yml` on the 1.12.1 release commit (run
+`47899874396`) ended in `startup_failure`: no job, no log, and GitHub refuses to
+re-run it ("cannot be retried"). CodeQL failed the same way on that commit,
+while both workflow files were unchanged since their last green run ten minutes
+earlier, which points to a transient platform fault. `release-please` never ran,
+so neither the `v1.12.1` tag nor its Release existed, and the merged release PR
+kept its `autorelease: pending` label.
+
+The replay path above does not cover this case: a dispatch always skips
+`release-please`, and `publish_tag` must name an existing tag.
+
+**Recovery:** push any commit to `main` through a normal PR, for example a
+`docs:` commit, which is not releasable and opens no new release PR. On that
+push `release-please` finds the pending release PR, creates the tag and the
+Release, and `build` → `publish-*` → `smoke` follow as on any release. Do not
+create the tag by hand: release-please creates the tag together with the Release
+and relabels the PR `autorelease: tagged`, and a hand-made tag skips that step.
