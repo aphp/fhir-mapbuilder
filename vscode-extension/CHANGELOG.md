@@ -1,5 +1,12 @@
 # Change Log
 
+## [1.12.1](https://github.com/aphp/fhir-mapbuilder/compare/v1.12.0...v1.12.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **deps:** bump the prod-minor-patch group across 1 directory with 3 updates ([247e547](https://github.com/aphp/fhir-mapbuilder/commit/247e5477cfda754992d6831bf5a159af463ed453))
+
 ## [1.12.0](https://github.com/aphp/fhir-mapbuilder/compare/v1.11.0...v1.12.0) (2026-12-06)
 
 
