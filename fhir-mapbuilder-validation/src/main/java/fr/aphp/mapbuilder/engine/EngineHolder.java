@@ -43,6 +43,22 @@ public class EngineHolder {
     }
 
     /**
+     * Keeps the engine for a sequence of operations, until the hold is closed: no other thread's operation runs between
+     * them, and they all see the same engine. Use it in a try-with-resources.
+     */
+    public Hold hold() {
+        lock.lock();
+        return lock::unlock;
+    }
+
+    /** The lock taken by {@link #hold()}: closing it, once, lets the other operations in. */
+    @FunctionalInterface
+    public interface Hold extends AutoCloseable {
+        @Override
+        void close();
+    }
+
+    /**
      * Builds a new engine, loads the IG package and its dependencies into it (ADR 0009), then swaps it in. A failed
      * load leaves the previous engine in place.
      */

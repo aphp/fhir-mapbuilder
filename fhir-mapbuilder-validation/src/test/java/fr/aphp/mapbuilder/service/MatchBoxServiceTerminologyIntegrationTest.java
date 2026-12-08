@@ -4,17 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jayway.jsonpath.JsonPath;
 import fr.aphp.mapbuilder.packages.PackageId;
+import fr.aphp.mapbuilder.utils.FileUtils;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Optional;
 import java.util.zip.GZIPOutputStream;
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream;
-import org.hl7.fhir.r4.model.StructureMap;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -55,33 +54,24 @@ class MatchBoxServiceTerminologyIntegrationTest {
     }
 
     @Test
-    void transform_translatesWithAConceptMapOfTheLoadedPackage() throws Exception {
+    void run_translatesWithAConceptMapOfTheLoadedPackage() throws Exception {
         Path out = Files.createDirectories(workDir.resolve("transform"));
-        service.setPaths(out.toString());
-        StructureMap sm = service.compile(fml);
 
-        service.transform(sm, inputJson, out.toString());
+        String result = service.run(fml, inputJson, out.toString()).transformationResult();
 
-        String result = Files.readString(findOutput(out, "_result.json").orElseThrow());
         assertThat((String) JsonPath.read(result, "$.id")).isEqualTo("pat1");
         // the ConceptMap maps female -> male: only a resolved ConceptMap gives "male"
         assertThat((String) JsonPath.read(result, "$.gender")).isEqualTo("male");
     }
 
     @Test
-    void validate_findsTheCoreValueSets() throws Exception {
+    void run_validatesWithTheCoreValueSets() throws Exception {
         Path out = Files.createDirectories(workDir.resolve("validate"));
-        service.setPaths(out.toString());
-        StructureMap sm = service.compile(fml);
 
-        service.validate(sm);
+        RunResult run = service.run(fml, inputJson, out.toString());
 
-        // the QA file is only written when there are messages
-        Optional<Path> qa = findOutput(out, "_qa.json");
-        if (qa.isPresent()) {
-            assertThat(Files.readString(qa.get()))
-                    .doesNotContainPattern("ValueSet 'http://hl7.org/fhir/ValueSet/[^']*' not found");
-        }
+        assertThat(FileUtils.serializeListObject(run.qualityReport()))
+                .doesNotContainPattern("ValueSet 'http://hl7.org/fhir/ValueSet/[^']*' not found");
     }
 
     /** Builds an IG package as the IG Publisher does: a {@code package/} folder with its index. */
@@ -111,11 +101,5 @@ class MatchBoxServiceTerminologyIntegrationTest {
     private String copyResource(String classpath, Path dest) throws IOException {
         Files.write(dest, readResource(classpath));
         return dest.toString();
-    }
-
-    private static Optional<Path> findOutput(Path dir, String suffix) throws IOException {
-        try (var files = Files.walk(dir)) {
-            return files.filter(p -> p.toString().endsWith(suffix)).findFirst();
-        }
     }
 }

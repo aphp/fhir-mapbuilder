@@ -19,7 +19,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
-import org.hl7.fhir.r4.model.StructureMap;
 import org.hl7.fhir.utilities.npm.FilesystemPackageCacheManager;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -95,16 +94,16 @@ class MatchBoxServicePackageDependenciesIntegrationTest {
     }
 
     @Test
-    void transform_translatesWithAConceptMapOfADependency() throws Exception {
-        String result = transform("integration/translate.map", "translate");
+    void run_translatesWithAConceptMapOfADependency() throws Exception {
+        String result = run("integration/translate.map", "translate");
 
         // the ConceptMap maps female -> male: only a resolved ConceptMap gives "male"
         assertThat((String) JsonPath.read(result, "$.gender")).isEqualTo("male");
     }
 
     @Test
-    void transform_buildsALogicalModelOfADependency() throws Exception {
-        String result = transform("integration/translate-to-logical.map", "logical");
+    void run_buildsALogicalModelOfADependency() throws Exception {
+        String result = run("integration/translate-to-logical.map", "logical");
 
         // GenderRow is only defined in the dependency: without it, the engine has no target type to build
         assertThat((String) JsonPath.read(result, "$.patientId")).isEqualTo("pat1");
@@ -121,19 +120,11 @@ class MatchBoxServicePackageDependenciesIntegrationTest {
                 .hasMessageNotContaining(workDir.toString());
     }
 
-    private String transform(String map, String name) throws Exception {
+    private String run(String map, String name) throws Exception {
         Path out = Files.createDirectories(workDir.resolve(name));
         String fml = copyResource(map, workDir.resolve(name + ".map"));
-        service.setPaths(out.toString());
-        StructureMap sm = service.compile(fml);
 
-        service.transform(sm, inputJson, out.toString());
-
-        try (var files = Files.walk(out)) {
-            return Files.readString(files.filter(p -> p.toString().endsWith("_result.json"))
-                    .findFirst()
-                    .orElseThrow());
-        }
+        return service.run(fml, inputJson, out.toString()).transformationResult();
     }
 
     private String copyResource(String classpath, Path dest) throws IOException {

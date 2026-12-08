@@ -7,29 +7,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 public class FileUtils {
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(FileUtils.class);
-
-    // method that create folder if he doesn't exist or just send back the path (initial dev : method add folder name to
-    // path)
-    public static String createOrRetrieveFolderPath(String path) throws IOException {
-        Path folderPath = Path.of(path);
-        if (Files.notExists(folderPath)) Files.createDirectories(folderPath);
-
-        return folderPath.toString();
-    }
-
-    // generate a datetime with format yyyy_MM_dd_HH_mm_ss to add it on filename
-    public static String generateDateTimeFormatForPath() {
-        LocalDateTime now = LocalDateTime.now();
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy_MM_dd_HH_mm_ss");
-        return now.format(formatter);
-    }
 
     // method that wrote a file, append parameter give opportunity to not erase file given in parameter
     public static void writeFile(final String pathToFile, final String stringToWrite, final boolean append)

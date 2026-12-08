@@ -25,6 +25,25 @@
         </Or>
     </Match>
 
+    <!-- Verrou rendu à l'appelant : hold() prend le verrou du moteur et le
+         rend dans un Hold que l'appelant ferme (try-with-resources), pour
+         qu'une validation run garde le moteur de bout en bout (ADR 0011). -->
+    <Match>
+        <Class name="fr.aphp.mapbuilder.engine.EngineHolder"/>
+        <Method name="hold"/>
+        <Bug pattern="UL_UNRELEASED_LOCK"/>
+    </Match>
+    <!-- Le StructureMap d'une validation run est un objet du modèle FHIR, sans
+         forme immuable ; le moteur garde sa propre conversion de la map, donc
+         l'appelant qui le modifie ne touche que son résultat. -->
+    <Match>
+        <Class name="fr.aphp.mapbuilder.service.RunResult"/>
+        <Field name="structureMap"/>
+        <Or>
+            <Bug pattern="EI_EXPOSE_REP"/>
+            <Bug pattern="EI_EXPOSE_REP2"/>
+        </Or>
+    </Match>
     <!-- Catch-all volontaire : toute défaillance du moteur Matchbox est
          remballée en erreur de domaine (ValidationError) pour le contrôleur. -->
     <Match>

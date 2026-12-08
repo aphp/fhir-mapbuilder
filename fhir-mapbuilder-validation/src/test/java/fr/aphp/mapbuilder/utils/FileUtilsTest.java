@@ -13,29 +13,6 @@ import org.junit.jupiter.api.io.TempDir;
 class FileUtilsTest {
 
     @Test
-    void createOrRetrieveFolderPath_createsMissingDirectory(@TempDir Path tmp) throws IOException {
-        Path target = tmp.resolve("nested/output");
-
-        String returned = FileUtils.createOrRetrieveFolderPath(target.toString());
-
-        assertThat(returned).isEqualTo(target.toString());
-        assertThat(Files.isDirectory(target)).isTrue();
-    }
-
-    @Test
-    void createOrRetrieveFolderPath_isNoOpForExistingDirectory(@TempDir Path tmp) throws IOException {
-        String returned = FileUtils.createOrRetrieveFolderPath(tmp.toString());
-
-        assertThat(returned).isEqualTo(tmp.toString());
-        assertThat(Files.isDirectory(tmp)).isTrue();
-    }
-
-    @Test
-    void generateDateTimeFormatForPath_matchesExpectedPattern() {
-        assertThat(FileUtils.generateDateTimeFormatForPath()).matches("\\d{4}_\\d{2}_\\d{2}_\\d{2}_\\d{2}_\\d{2}");
-    }
-
-    @Test
     void writeFile_withoutAppend_writesContent(@TempDir Path tmp) throws IOException {
         Path file = tmp.resolve("result.json");
 

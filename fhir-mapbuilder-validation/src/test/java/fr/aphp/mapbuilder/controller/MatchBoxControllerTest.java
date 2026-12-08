@@ -2,9 +2,7 @@ package fr.aphp.mapbuilder.controller;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -50,9 +48,7 @@ class MatchBoxControllerTest {
     // ---- /api/matchbox/validate -------------------------------------------------
 
     @Test
-    void validate_returns200_whenCompileValidateAndTransformSucceed() throws Exception {
-        when(matchBoxService.compile(anyString())).thenReturn(new StructureMap());
-
+    void validate_returns200_whenTheValidationRunSucceeds() throws Exception {
         mockMvc.perform(get("/api/matchbox/validate")
                         .param("source", "map.fml")
                         .param("data", "data.json")
@@ -62,29 +58,18 @@ class MatchBoxControllerTest {
     }
 
     @Test
-    void validate_answers500WithAnInternalProblem_whenCompileReturnsNull() throws Exception {
-        when(matchBoxService.compile(anyString())).thenReturn(null);
-
-        expectInternalProblem(performValidate());
-    }
-
-    @Test
     void validate_answers500WithAnInternalProblem_whenTheValidationEngineFails() throws Exception {
         // A failing validation is an engine failure: the map's own findings go to qa.json, not to an error
-        when(matchBoxService.compile(anyString())).thenReturn(new StructureMap());
-        doThrow(new ValidationError("engine exploded", new IllegalStateException()))
-                .when(matchBoxService)
-                .validate(any());
+        when(matchBoxService.run(anyString(), anyString(), anyString()))
+                .thenThrow(new ValidationError("engine exploded", new IllegalStateException()));
 
         expectInternalProblem(performValidate()).andExpect(content().string(not(containsString("engine exploded"))));
     }
 
     @Test
     void validate_answers422WithATransformationProblem_whenTheEngineCannotTransformTheData() throws Exception {
-        when(matchBoxService.compile(anyString())).thenReturn(new StructureMap());
-        doThrow(new TransformationError("Rule \"r1\": no source", new IllegalStateException()))
-                .when(matchBoxService)
-                .transform(any(), anyString(), anyString());
+        when(matchBoxService.run(anyString(), anyString(), anyString()))
+                .thenThrow(new TransformationError("Rule \"r1\": no source", new IllegalStateException()));
 
         performValidate()
                 .andExpect(status().isUnprocessableEntity())
@@ -101,16 +86,15 @@ class MatchBoxControllerTest {
     }
 
     @Test
-    void validate_answers500WithAnInternalProblem_whenSetPathsThrows() throws Exception {
-        doThrow(new IOException("disk full")).when(matchBoxService).setPaths(anyString());
+    void validate_answers500WithAnInternalProblem_whenTheOutputFolderCannotBeCreated() throws Exception {
+        when(matchBoxService.run(anyString(), anyString(), anyString())).thenThrow(new IOException("disk full"));
 
         expectInternalProblem(performValidate()).andExpect(content().string(not(containsString("disk full"))));
     }
 
     @Test
     void validate_answers500WithAnInternalProblem_whenWritingTheResultFails() throws Exception {
-        when(matchBoxService.compile(anyString())).thenReturn(new StructureMap());
-        doThrow(new IOException("io boom")).when(matchBoxService).transform(any(), anyString(), anyString());
+        when(matchBoxService.run(anyString(), anyString(), anyString())).thenThrow(new IOException("io boom"));
 
         expectInternalProblem(performValidate()).andExpect(content().string(not(containsString("io boom"))));
     }
@@ -153,13 +137,6 @@ class MatchBoxControllerTest {
                 .andExpect(jsonPath("$.resourceType").value("StructureMap"))
                 .andExpect(jsonPath("$.url").value("http://example.org/StructureMap/tiny"))
                 .andExpect(jsonPath("$.group[0].name").value("Tiny"));
-    }
-
-    @Test
-    void parse_answers500WithAnInternalProblem_whenParseReturnsNull() throws Exception {
-        when(matchBoxService.parse(anyString())).thenReturn(null);
-
-        expectInternalProblem(mockMvc.perform(get("/api/matchbox/parse").param("source", "map.fml")));
     }
 
     @Test
@@ -270,9 +247,8 @@ class MatchBoxControllerTest {
 
     @Test
     void validate_hidesUnexpectedExceptionDetails_fromTheResponse() throws Exception {
-        doThrow(new IllegalStateException("/home/alice/secret.key is unreadable"))
-                .when(matchBoxService)
-                .setPaths(anyString());
+        when(matchBoxService.run(anyString(), anyString(), anyString()))
+                .thenThrow(new IllegalStateException("/home/alice/secret.key is unreadable"));
 
         expectInternalProblem(performValidate()).andExpect(content().string(not(containsString("secret.key"))));
     }
