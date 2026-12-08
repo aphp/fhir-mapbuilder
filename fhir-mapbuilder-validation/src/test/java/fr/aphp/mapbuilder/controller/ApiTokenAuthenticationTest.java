@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import fr.aphp.mapbuilder.config.ApiTokenFilter;
+import fr.aphp.mapbuilder.engine.EngineHolder;
 import fr.aphp.mapbuilder.service.MatchBoxService;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -39,6 +40,9 @@ class ApiTokenAuthenticationTest {
 
     @MockitoBean
     private MatchBoxService matchBoxService;
+
+    @MockitoBean
+    private EngineHolder engines;
 
     @Test
     void api_returns401_whenTokenIsMissing() throws Exception {

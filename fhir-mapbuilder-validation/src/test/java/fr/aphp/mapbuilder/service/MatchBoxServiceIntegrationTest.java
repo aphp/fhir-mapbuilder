@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ch.ahdis.matchbox.engine.MatchboxEngine;
 import com.jayway.jsonpath.JsonPath;
+import fr.aphp.mapbuilder.engine.EngineHolder;
 import fr.aphp.mapbuilder.model.FileUnreadableError;
 import fr.aphp.mapbuilder.model.ParsingError;
 import fr.aphp.mapbuilder.model.TransformationError;
@@ -13,6 +14,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.hl7.fhir.r4.model.StructureMap;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -30,6 +37,7 @@ class MatchBoxServiceIntegrationTest {
 
     private static final String MAP_URL = "http://aphp.fr/fhir/StructureMap/tiny";
 
+    private MatchboxEngine engine;
     private MatchBoxService service;
 
     @TempDir
@@ -41,8 +49,8 @@ class MatchBoxServiceIntegrationTest {
 
     @BeforeAll
     void setUp() throws Exception {
-        MatchboxEngine engine = new MatchboxEngine.MatchboxEngineBuilder().getEngineR4();
-        service = new MatchBoxService(engine, TestPackages.noSource());
+        engine = new MatchboxEngine.MatchboxEngineBuilder().getEngineR4();
+        service = new MatchBoxService(new EngineHolder(() -> engine, TestPackages.noSource()));
         fml = copyResource("integration/tiny.map", "tiny.map");
         // tiny.map with the "->" of the rule on line 7 removed
         brokenFml = copyResource("integration/broken-syntax.map", "broken-syntax.map");
@@ -81,6 +89,34 @@ class MatchBoxServiceIntegrationTest {
             assertThat(files.anyMatch(p -> p.toString().endsWith("_params.log")))
                     .isTrue();
         }
+    }
+
+    @Test
+    void twoConcurrentParsesOfTheSameMap_bothSucceed_andLeaveOneRegisteredMap() throws Exception {
+        ExecutorService threads = Executors.newFixedThreadPool(2);
+        try {
+            for (int round = 0; round < 20; round++) {
+                CyclicBarrier start = new CyclicBarrier(2);
+                Callable<StructureMap> parse = () -> {
+                    start.await();
+                    return service.parse(fml);
+                };
+                Future<StructureMap> first = threads.submit(parse);
+                Future<StructureMap> second = threads.submit(parse);
+
+                assertThat(first.get(30, TimeUnit.SECONDS).getUrl()).isEqualTo(MAP_URL);
+                assertThat(second.get(30, TimeUnit.SECONDS).getUrl()).isEqualTo(MAP_URL);
+                assertThat(registeredMaps(MAP_URL)).isEqualTo(1);
+            }
+        } finally {
+            threads.shutdownNow();
+        }
+    }
+
+    private long registeredMaps(String url) {
+        return engine.getContext().fetchResourcesByType(org.hl7.fhir.model.fml.StructureMap.class).stream()
+                .filter(map -> url.equals(map.getUrl()))
+                .count();
     }
 
     @Test

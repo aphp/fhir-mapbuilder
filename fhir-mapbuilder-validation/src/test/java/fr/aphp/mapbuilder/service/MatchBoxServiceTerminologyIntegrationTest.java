@@ -3,6 +3,8 @@ package fr.aphp.mapbuilder.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jayway.jsonpath.JsonPath;
+import fr.aphp.mapbuilder.engine.EngineFactory;
+import fr.aphp.mapbuilder.engine.EngineHolder;
 import fr.aphp.mapbuilder.packages.PackageId;
 import fr.aphp.mapbuilder.packages.TestPackages;
 import java.io.IOException;
@@ -50,7 +52,7 @@ class MatchBoxServiceTerminologyIntegrationTest {
         fml = copyResource("integration/translate.map", workDir.resolve("translate.map"));
         inputJson = copyResource("integration/input.json", workDir.resolve("input.json"));
 
-        service = new MatchBoxService(null, TestPackages.noSource());
+        service = new MatchBoxService(new EngineHolder(EngineFactory.r4(), TestPackages.noSource()));
         assertThat(service.resetAndLoadEngine(tgz.toString()).loaded())
                 .containsExactly(new PackageId("aphp.test.terminology", "0.1.0"));
     }

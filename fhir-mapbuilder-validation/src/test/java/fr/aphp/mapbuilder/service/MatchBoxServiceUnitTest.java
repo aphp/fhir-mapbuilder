@@ -6,26 +6,20 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import ch.ahdis.matchbox.engine.MatchboxEngine;
+import fr.aphp.mapbuilder.engine.EngineHolder;
 import fr.aphp.mapbuilder.model.ParsingError;
 import fr.aphp.mapbuilder.model.TransformationError;
 import fr.aphp.mapbuilder.model.ValidationError;
 import fr.aphp.mapbuilder.packages.TestPackages;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import org.hl7.fhir.exceptions.FHIRException;
 import org.hl7.fhir.r4.model.StructureMap;
 import org.hl7.fhir.standalone.context.SimpleWorkerContext;
-import org.hl7.fhir.utilities.npm.NpmPackage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -35,8 +29,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
  * Branch and edge coverage for {@link MatchBoxService} that the real-engine
- * {@link MatchBoxServiceIntegrationTest} does not reach: null guards, the
- * {@code validate} failure path, and the IG-loading helpers.
+ * {@link MatchBoxServiceIntegrationTest} does not reach: null guards and the
+ * {@code validate} failure path.
  */
 @ExtendWith(MockitoExtension.class)
 class MatchBoxServiceUnitTest {
@@ -46,17 +40,9 @@ class MatchBoxServiceUnitTest {
 
     MatchBoxService service;
 
-    final Map<String, NpmPackage> sources = new HashMap<>();
-
     @BeforeEach
     void init() {
-        service = new MatchBoxService(engine, packageId -> {
-            NpmPackage npm = sources.get(packageId.toString());
-            if (npm == null) {
-                throw new java.io.IOException("not in this test");
-            }
-            return npm;
-        });
+        service = new MatchBoxService(new EngineHolder(() -> engine, TestPackages.noSource()));
     }
 
     @Test
@@ -182,52 +168,5 @@ class MatchBoxServiceUnitTest {
         assertThatThrownBy(() -> service.validate(new StructureMap()))
                 .isInstanceOf(ValidationError.class)
                 .hasRootCauseMessage("boom"); // #288: the engine's exception reaches the log
-    }
-
-    @Test
-    void getIgs_extractsValuesThatFollowDashIg() {
-        List<String> igs = MatchBoxService.getIgs(new String[] {"-ig", "a.tgz", "x", "-ig", "b.tgz"});
-
-        assertThat(igs).containsExactly("a.tgz", "b.tgz");
-    }
-
-    @Test
-    void getIgs_ignoresATrailingDashIgWithNoValue() {
-        assertThat(MatchBoxService.getIgs(new String[] {"-ig"})).isEmpty();
-    }
-
-    @Test
-    void includePackages_doesNotThrow_whenNoIgArgsAreGiven() {
-        assertThatCode(() -> service.includePackages(new String[] {})).doesNotThrowAnyException();
-    }
-
-    @Test
-    void includePackages_doesNotThrow_whenAnIgCannotBeRead(@TempDir Path tmp) {
-        // At startup, a package that cannot be loaded is logged: the server still starts
-        assertThatCode(() -> service.includePackages(
-                        "-ig", tmp.resolve("missing.tgz").toString()))
-                .doesNotThrowAnyException();
-    }
-
-    @Test
-    void includePackages_loadsTheIgAndItsDependencies(@TempDir Path tmp) throws Exception {
-        Path ig = Files.write(
-                tmp.resolve("ig.tgz"),
-                TestPackages.tgz(Map.of("package.json", TestPackages.manifest("my.ig", "0.1.0", "fr.core", "2.1.0"))));
-        sources.put("fr.core#2.1.0", TestPackages.npm("fr.core", "2.1.0"));
-
-        service.includePackages("-ig", ig.toString());
-
-        verify(engine, times(2)).loadPackage(any());
-    }
-
-    @Test
-    void includePackages_doesNotThrow_whenTheEngineRejectsTheIg(@TempDir Path tmp) throws Exception {
-        Path ig = Files.write(
-                tmp.resolve("ig.tgz"),
-                TestPackages.tgz(Map.of("package.json", TestPackages.manifest("my.ig", "0.1.0"))));
-        doThrow(new RuntimeException("bad package")).when(engine).loadPackage(any());
-
-        assertThatCode(() -> service.includePackages("-ig", ig.toString())).doesNotThrowAnyException();
     }
 }
