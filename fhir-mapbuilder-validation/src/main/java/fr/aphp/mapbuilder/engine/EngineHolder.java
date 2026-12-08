@@ -6,7 +6,6 @@ import fr.aphp.mapbuilder.model.PackageUnloadableError;
 import fr.aphp.mapbuilder.packages.PackageLoad;
 import fr.aphp.mapbuilder.packages.PackageLoader;
 import fr.aphp.mapbuilder.packages.PackageSource;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -60,9 +59,8 @@ public class EngineHolder {
      * Startup (-ig): loads each IG into the current engine, then marks the engine ready, even when an IG failed. A
      * package that cannot be loaded is logged, and the server still starts.
      */
-    public void loadAtStartup(String... args) {
+    public void loadAtStartup(List<String> igs) {
         try {
-            List<String> igs = getIgs(args);
             log.info("Initializing Packages. Memory Info: {}", VersionUtil.getMemory());
             if (igs.isEmpty()) {
                 log.warn("No implementation guides found in parameters.");
@@ -78,21 +76,6 @@ public class EngineHolder {
         } finally {
             ready = true;
         }
-    }
-
-    // The values that follow each -ig
-    static List<String> getIgs(String[] args) {
-        List<String> igs = new ArrayList<>();
-        for (int i = 0; i < args.length; i++) {
-            if ("-ig".equals(args[i])) {
-                if (i + 1 < args.length) {
-                    igs.add(args[++i]);
-                } else {
-                    log.warn("Argument '-ig' provided without a value.");
-                }
-            }
-        }
-        return igs;
     }
 
     /** Whether the startup load has ended. */
