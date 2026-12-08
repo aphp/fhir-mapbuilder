@@ -37,11 +37,11 @@ class HealthControllerTest {
                 })
                 .when(engine)
                 .loadPackage(any());
-        EngineHolder engines = new EngineHolder(() -> engine, TestPackages.noSource());
-        HealthController controller = new HealthController(engines);
+        EngineHolder engineHolder = new EngineHolder(() -> engine, TestPackages.noSource());
+        HealthController controller = new HealthController(engineHolder);
 
         assertStartingUp(controller.health());
-        CompletableFuture<Void> startup = CompletableFuture.runAsync(() -> engines.loadAtStartup("-ig", ig.toString()));
+        CompletableFuture<Void> startup = CompletableFuture.runAsync(() -> engineHolder.loadAtStartup("-ig", ig.toString()));
         loadStarted.await();
         assertStartingUp(controller.health());
 
