@@ -120,7 +120,7 @@ class EngineHolderTest {
         EngineHolder holder = new EngineHolder(() -> first, TestPackages.noSource());
         assertThat(holder.isReady()).isFalse();
 
-        holder.loadAtStartup("-ig", ig.toString());
+        holder.loadAtStartup(List.of(ig.toString()));
 
         verify(first).loadPackage(any());
         assertThat(holder.isReady()).isTrue();
@@ -130,7 +130,7 @@ class EngineHolderTest {
     void theStartupLoad_marksTheEngineReady_evenWhenAnIgCannotBeLoaded() {
         EngineHolder holder = new EngineHolder(() -> mock(MatchboxEngine.class), TestPackages.noSource());
 
-        holder.loadAtStartup("-ig", tmp.resolve("missing.tgz").toString());
+        holder.loadAtStartup(List.of(tmp.resolve("missing.tgz").toString()));
 
         assertThat(holder.isReady()).isTrue();
     }
@@ -141,24 +141,13 @@ class EngineHolderTest {
         CountDownLatch endLoad = new CountDownLatch(1);
         EngineHolder holder = new EngineHolder(() -> blockingEngine(loadStarted, endLoad), TestPackages.noSource());
 
-        Future<?> startup = threads.submit(() -> holder.loadAtStartup("-ig", ig.toString()));
+        Future<?> startup = threads.submit(() -> holder.loadAtStartup(List.of(ig.toString())));
         loadStarted.await();
 
         assertThat(holder.isReady()).isFalse();
         endLoad.countDown();
         startup.get(5, TimeUnit.SECONDS);
         assertThat(holder.isReady()).isTrue();
-    }
-
-    @Test
-    void getIgs_extractsValuesThatFollowDashIg() {
-        assertThat(EngineHolder.getIgs(new String[] {"-ig", "a.tgz", "x", "-ig", "b.tgz"}))
-                .containsExactly("a.tgz", "b.tgz");
-    }
-
-    @Test
-    void getIgs_ignoresATrailingDashIgWithNoValue() {
-        assertThat(EngineHolder.getIgs(new String[] {"-ig"})).isEmpty();
     }
 
     // An engine whose package load signals that it started, then waits to be let through

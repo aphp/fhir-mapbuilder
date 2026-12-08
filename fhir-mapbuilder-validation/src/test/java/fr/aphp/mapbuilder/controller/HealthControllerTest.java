@@ -10,6 +10,7 @@ import fr.aphp.mapbuilder.engine.EngineHolder;
 import fr.aphp.mapbuilder.packages.TestPackages;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -41,7 +42,8 @@ class HealthControllerTest {
         HealthController controller = new HealthController(engineHolder);
 
         assertStartingUp(controller.health());
-        CompletableFuture<Void> startup = CompletableFuture.runAsync(() -> engineHolder.loadAtStartup("-ig", ig.toString()));
+        CompletableFuture<Void> startup =
+                CompletableFuture.runAsync(() -> engineHolder.loadAtStartup(List.of(ig.toString())));
         loadStarted.await();
         assertStartingUp(controller.health());
 
