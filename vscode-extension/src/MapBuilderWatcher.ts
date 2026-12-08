@@ -116,7 +116,8 @@ export class MapBuilderWatcher {
 
     private getAllFmlFiles() {
         const fmlFiles: string[] = [];
-        workspace.workspaceFolders!.forEach((folder) => {
+        // No folder open (the agent tools can activate the extension without one, #339): nothing to parse
+        (workspace.workspaceFolders ?? []).forEach((folder) => {
             const folderPath = folder.uri.fsPath;
             collectFilesWithExtension(folderPath, fmlFiles, ".fml");
         });

@@ -17,7 +17,10 @@ import { UiConstants } from "../../constants/UiConstants";
 import {
     commands,
     DiagnosticCollectionLike,
+    env,
     languages,
+    lm,
+    McpHttpServerDefinition,
     setConfig,
     setWorkspaceFolders,
     Uri,
@@ -233,6 +236,7 @@ suite("extension activation", () => {
             await settle();
 
             assert.deepStrictEqual(registered.sort(), [
+                "fhirMapBuilder.CopyMcpServerConfiguration",
                 "fhirMapBuilder.InsertTemplate",
                 "fhirMapBuilder.ShowMapDiagram",
                 "fhirMapBuilder.Validation",
@@ -270,7 +274,7 @@ suite("extension activation", () => {
             await settle();
 
             assert.ok((spawn.firstCall.args[1] as string[]).includes("-Dserver.port=9555"));
-            assert.ok(get.getCalls().every((c) => (c.args[0] as string).startsWith("http://localhost:9555/")));
+            assert.ok(get.getCalls().every((c) => (c.args[0] as string).startsWith("http://127.0.0.1:9555/")));
         });
     });
 
@@ -398,6 +402,109 @@ suite("extension activation", () => {
             window.activeTextEditor = { document: { uri: Uri.file("/ws/b.fml"), languageId: "fml" } as never };
             assert.throws(() => show(), /panel opened/);
             assert.strictEqual(createPanel.callCount, 2);
+        });
+    });
+
+    suite("the agent tools (#339)", () => {
+        type Provider = {
+            provideMcpServerDefinitions(token: unknown): McpHttpServerDefinition[];
+            resolveMcpServerDefinition(
+                server: McpHttpServerDefinition,
+                token: unknown,
+            ): Promise<McpHttpServerDefinition>;
+        };
+        let providers: Map<string, Provider>;
+        let handlers: Map<string, () => Promise<void>>;
+        setup(() => {
+            providers = new Map();
+            handlers = new Map();
+            sinon.stub(lm, "registerMcpServerDefinitionProvider").callsFake((id: unknown, provider: unknown) => {
+                providers.set(id as string, provider as Provider);
+                return { dispose: () => {} };
+            });
+            sinon.stub(commands, "registerCommand").callsFake((id: unknown, handler: unknown) => {
+                handlers.set(id as string, handler as () => Promise<void>);
+                return { dispose: () => {} };
+            });
+        });
+
+        function provider(): Provider {
+            const registered = providers.get("fhirMapBuilder.agentTools");
+            assert.ok(registered, "the MCP server definition provider is registered");
+            return registered;
+        }
+
+        test("activation with no workspace folder starts the server and offers the agent tools, without a failure", async () => {
+            const failures: unknown[] = [];
+            const onFailure = (reason: unknown) => failures.push(reason);
+            process.on("unhandledRejection", onFailure);
+            try {
+                setWorkspaceFolders(undefined);
+
+                await activate(contextWithSecrets("t").context);
+                await settle();
+
+                assert.deepStrictEqual(failures, []);
+                assert.strictEqual(spawn.calledOnce, true);
+                assert.strictEqual(provider().provideMcpServerDefinitions(undefined).length, 1);
+            } finally {
+                process.off("unhandledRejection", onFailure);
+            }
+        });
+
+        test("the definition points at /mcp of the configured port, with the token header", async () => {
+            setConfig("port", 9555);
+            await activate(contextWithSecrets("shared-token").context);
+
+            const [definition] = provider().provideMcpServerDefinitions(undefined);
+
+            assert.ok(definition instanceof McpHttpServerDefinition);
+            assert.strictEqual(definition.uri.toString(), "http://127.0.0.1:9555/mcp");
+            assert.deepStrictEqual(definition.headers, { "X-MapBuilder-Token": "shared-token" });
+        });
+
+        test("resolving the definition starts the validation server when none runs", async () => {
+            await activate(contextWithSecrets("t").context);
+            await settle();
+            running = false; // the server stopped since activation
+            spawn.resetHistory();
+            const [definition] = provider().provideMcpServerDefinitions(undefined);
+
+            const resolved = await provider().resolveMcpServerDefinition(definition, undefined);
+
+            assert.strictEqual(resolved, definition);
+            assert.strictEqual(spawn.calledOnce, true);
+        });
+
+        test("resolving the definition fails with the cause when the validation server cannot start", async () => {
+            // VS Code hands the resolver's error to the language model: the agent learns why, not only "connection refused"
+            spawnSync.returns({ stderr: 'openjdk version "16.0.2"' });
+            await activate(contextWithSecrets("t").context);
+            await settle();
+            const [definition] = provider().provideMcpServerDefinitions(undefined);
+
+            await assert.rejects(
+                provider().resolveMcpServerDefinition(definition, undefined),
+                /validation server could not start: Invalid Java version/,
+            );
+        });
+
+        test("the copy command puts the MCP configuration on the clipboard and says so", async () => {
+            const writeText = sinon.stub(env.clipboard, "writeText").resolves();
+            setConfig("port", 9555);
+            await activate(contextWithSecrets("shared-token").context);
+
+            const copy = handlers.get("fhirMapBuilder.CopyMcpServerConfiguration");
+            assert.ok(copy, "the command is registered");
+            await copy();
+
+            const configuration = JSON.parse(writeText.firstCall.args[0] as string);
+            assert.deepStrictEqual(configuration.mcpServers["fhir-mapbuilder"], {
+                type: "http",
+                url: "http://127.0.0.1:9555/mcp",
+                headers: { "X-MapBuilder-Token": "shared-token" },
+            });
+            assert.ok(showInfo.getCalls().some((c) => /copied/i.test(c.args[0] as string)));
         });
     });
 });

@@ -160,7 +160,7 @@ suite("ValidationServer", () => {
                     env: { MAPBUILDER_API_TOKEN: TOKEN },
                 },
             ]);
-            assert.ok(http.calls.every((c) => c.url.startsWith("http://localhost:9555/")));
+            assert.ok(http.calls.every((c) => c.url.startsWith("http://127.0.0.1:9555/")));
         });
 
         test("leaves the working package out when it is excluded or there is none", async () => {
@@ -601,7 +601,7 @@ suite("ValidationServer", () => {
             assert.strictEqual(launcher.spawns.length, 1);
             const [call] = http.callsTo("/api/matchbox/validate");
             const url = new URL(call.url);
-            assert.strictEqual(url.origin, "http://localhost:9555");
+            assert.strictEqual(url.origin, "http://127.0.0.1:9555");
             assert.strictEqual(url.searchParams.get("source"), "/ws/my map.fml");
             assert.strictEqual(url.searchParams.get("data"), "/ws/in.json");
             assert.strictEqual(url.searchParams.get("output"), "/ws/fml-generated");

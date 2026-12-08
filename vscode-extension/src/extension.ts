@@ -8,8 +8,10 @@ import { FhirDefinition } from "./FhirDefinition";
 import { FmlDiagnostics } from "./FmlDiagnostics";
 import { FmlValidation } from "./FmlValidation";
 import { MapBuilderWatcher } from "./MapBuilderWatcher";
+import { mcpServerConfiguration, mcpServerDefinition } from "./McpServerDefinition";
 import { isFmlFile, MapDiagramPanel } from "./MapDiagramPanel";
 import type { MapParse } from "./MapParse";
+import { serverAddress } from "./ServerAddress";
 import { notifyTokenMismatch } from "./TokenMismatch";
 import { ValidationServer, ValidationServerConfig } from "./ValidationServer";
 import { axiosHttpClient, childProcessLauncher, outputChannelLogger } from "./ValidationServerAdapters";
@@ -64,6 +66,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<{
     // Every parse of a map, published once (#312): the diagnostics show its syntax error
     watcher.mapParse.onParsed((file, result) => diagnostics.update(file, result));
     addMapDiagramCommand(watcher.mapParse, context);
+    addAgentTools(config, validationServer, context);
 
     // Start at launch, without holding up the activation
     void validationServer.ensureRunning().then(async (result) => {
@@ -107,6 +110,44 @@ function buildServerConfig(apiToken: string): ValidationServerConfig {
         outputFolderParent: path.join(workspaceFolder ?? os.homedir(), "fml-generated"),
         apiToken,
     };
+}
+
+// The id of the provider in package.json (contributes.mcpServerDefinitionProviders)
+const MCP_PROVIDER_ID = "fhirMapBuilder.agentTools";
+
+// The agent tools (ADR 0011): VS Code agents get a complete definition, built from the port setting and the token
+// alone, so no server has to run for it. No change event: the configuration is read once per window, and a definition
+// pointing at a new port would reach a server nobody started.
+function addAgentTools(
+    config: ValidationServerConfig,
+    validationServer: ValidationServer,
+    context: vscode.ExtensionContext,
+) {
+    const address = serverAddress(config.port, config.apiToken);
+    const data = mcpServerDefinition(address);
+    const definition = new vscode.McpHttpServerDefinition(data.label, vscode.Uri.parse(data.uri), data.headers);
+    context.subscriptions.push(
+        vscode.lm.registerMcpServerDefinitionProvider(MCP_PROVIDER_ID, {
+            provideMcpServerDefinitions: () => [definition],
+            // Best effort: VS Code may not call it when it forwards the definition to the Copilot harness, where the
+            // tools fail until the server runs (opening an FML file starts it). A server that cannot start fails with
+            // its cause, which VS Code hands to the language model.
+            resolveMcpServerDefinition: async (server) => {
+                const running = await validationServer.ensureRunning();
+                if (!running.ok) {
+                    throw new Error(`the validation server could not start: ${running.message}`);
+                }
+                return server;
+            },
+        }),
+        vscode.commands.registerCommand("fhirMapBuilder.CopyMcpServerConfiguration", async () => {
+            await vscode.env.clipboard.writeText(mcpServerConfiguration(address));
+            void vscode.window.showInformationMessage(
+                "FHIR MapBuilder: MCP server configuration copied. Paste it into your MCP client's configuration;" +
+                    " it holds the API token.",
+            );
+        }),
+    );
 }
 
 function addAutoComplete(

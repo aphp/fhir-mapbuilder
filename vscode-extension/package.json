@@ -35,6 +35,12 @@
   ],
   "main": "./dist/extension.js",
   "contributes": {
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "fhirMapBuilder.agentTools",
+        "label": "FHIR MapBuilder"
+      }
+    ],
     "configuration": {
       "title": "FHIR MapBuilder",
       "properties": {
@@ -115,6 +121,11 @@
         "command": "fhirMapBuilder.InsertTemplate",
         "title": "Insert template FML",
         "category": "Files"
+      },
+      {
+        "command": "fhirMapBuilder.CopyMcpServerConfiguration",
+        "title": "Copy MCP Server Configuration",
+        "category": "FHIR MapBuilder"
       },
       {
         "command": "fhirMapBuilder.ShowMapDiagram",

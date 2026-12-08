@@ -70,6 +70,11 @@ export class Uri {
         return new Uri(path);
     }
 
+    // The agent tools' URL (#339): kept as is, read back with toString()
+    static parse(value: string): Uri {
+        return new Uri(value);
+    }
+
     static joinPath(base: Uri, ...segments: string[]): Uri {
         return new Uri([base.fsPath, ...segments].join("/"));
     }
@@ -121,6 +126,16 @@ export class DiagnosticCollectionLike {
     dispose(): void {
         this.disposed = true;
     }
+}
+
+/** The MCP server definition the extension offers VS Code (#339). */
+export class McpHttpServerDefinition {
+    constructor(
+        public readonly label: string,
+        public uri: Uri,
+        public headers: Record<string, string> = {},
+        public version?: string,
+    ) {}
 }
 
 // --- Shaped helpers ----------------------------------------------------------
@@ -344,6 +359,21 @@ export const commands = {
     },
 };
 
+// The agent tools (#339): suites stub registerMcpServerDefinitionProvider to read the provider back
+export const lm = {
+    registerMcpServerDefinitionProvider(..._args: unknown[]): DisposableLike {
+        return { dispose: () => {} };
+    },
+};
+
+export const env = {
+    clipboard: {
+        writeText(_value: string): Promise<void> {
+            return Promise.resolve();
+        },
+    },
+};
+
 export const extensions = {
     getExtension(_extensionId: string): ExtensionLike | undefined {
         return installedExtension;
@@ -397,6 +427,9 @@ export default {
     languages,
     commands,
     extensions,
+    lm,
+    env,
+    McpHttpServerDefinition,
     Uri,
     FileType,
     ProgressLocation,
