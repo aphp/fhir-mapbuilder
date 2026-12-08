@@ -113,7 +113,7 @@ class MatchBoxServicePackageDependenciesIntegrationTest {
 
     @Test
     void resetAndLoadEngine_fails_whenTheIgPackageCannotBeRead() {
-        MatchBoxService other = new MatchBoxService(new EngineHolder(EngineFactory.r4(), TestPackages.noSource()));
+        MatchBoxService other = TestServices.onAnR4Engine();
 
         assertThatThrownBy(() ->
                         other.resetAndLoadEngine(workDir.resolve("absent.tgz").toString()))
