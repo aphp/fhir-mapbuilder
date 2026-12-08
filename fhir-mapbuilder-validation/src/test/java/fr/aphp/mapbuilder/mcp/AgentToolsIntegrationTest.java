@@ -1,0 +1,267 @@
+package fr.aphp.mapbuilder.mcp;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import fr.aphp.mapbuilder.packages.TestPackages;
+import io.modelcontextprotocol.client.McpSyncClient;
+import io.modelcontextprotocol.spec.McpError;
+import io.modelcontextprotocol.spec.McpSchema;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.assertj.core.api.InstanceOfAssertFactories;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+
+/**
+ * The agent tools, served on {@code /mcp} of a running validation server and called through the MCP client of the
+ * SDK, as an agent calls them (ADR 0011).
+ */
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+            "mapbuilder.api.token=" + AgentToolsIntegrationTest.TOKEN,
+            "mapbuilder.packages.cache=target/package-cache-test"
+        })
+class AgentToolsIntegrationTest {
+
+    static final String TOKEN = "agent-tools-token";
+
+    @LocalServerPort
+    int port;
+
+    McpSyncClient client;
+
+    @TempDir
+    Path tmp;
+
+    // The engine configuration takes the port from the server.port system property (the extension's -Dserver.port):
+    // a random one keeps the test off the 9031 of a server that may be running on this machine. Set when the class is
+    // loaded, before the Spring context starts
+    static {
+        System.setProperty("server.port", "0");
+    }
+
+    @AfterAll
+    static void clearThePort() {
+        System.clearProperty("server.port");
+    }
+
+    @BeforeEach
+    void connect() {
+        client = TestAgentClient.connect(port, TOKEN);
+    }
+
+    @AfterEach
+    void disconnect() {
+        client.close();
+    }
+
+    @Test
+    void mcp_answers401_withoutTheToken() throws Exception {
+        HttpResponse<String> response = HttpClient.newHttpClient()
+                .send(
+                        HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/mcp"))
+                                .header("Content-Type", "application/json")
+                                .header("Accept", "application/json, text/event-stream")
+                                .POST(HttpRequest.BodyPublishers.ofString(
+                                        "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}"))
+                                .build(),
+                        HttpResponse.BodyHandlers.ofString());
+
+        assertThat(response.statusCode()).isEqualTo(401);
+        assertThat(response.headers().firstValue("WWW-Authenticate")).isEmpty();
+        assertThat(response.body()).contains("urn:fhir-mapbuilder:problem:token-rejected");
+    }
+
+    @Test
+    void toolsList_givesTheThreeAgentTools_withTheirSchemasAndHints() {
+        Map<String, McpSchema.Tool> tools = client.listTools().tools().stream()
+                .collect(Collectors.toMap(McpSchema.Tool::name, Function.identity()));
+
+        assertThat(tools).containsOnlyKeys("parse_structure_map", "validate_structure_map", "load_ig_package");
+
+        McpSchema.Tool parse = tools.get("parse_structure_map");
+        assertThat(parse.annotations().readOnlyHint()).isTrue();
+        assertThat(required(parse)).containsExactly("source");
+
+        McpSchema.Tool validate = tools.get("validate_structure_map");
+        assertThat(validate.annotations().readOnlyHint()).isFalse();
+        assertThat(validate.annotations().destructiveHint()).isFalse();
+        assertThat(required(validate)).containsExactlyInAnyOrder("source", "data", "output");
+        assertThat(description(validate, "output")).contains("fml-generated");
+
+        McpSchema.Tool load = tools.get("load_ig_package");
+        assertThat(load.annotations().destructiveHint()).isTrue();
+        assertThat(required(load)).containsExactly("path");
+        assertThat(load.description()).contains("every VS Code window").contains("every agent");
+
+        for (McpSchema.Tool tool : tools.values()) {
+            assertThat(tool.title()).as(tool.name()).isNotBlank();
+            assertThat(tool.outputSchema()).as(tool.name()).isNotNull();
+        }
+    }
+
+    @Test
+    void parseStructureMap_givesTheStructureMapAsFhirJson() throws Exception {
+        McpSchema.CallToolResult result = call("parse_structure_map", Map.of("source", resource("tiny.map")));
+
+        assertThat(result.isError()).isNotEqualTo(Boolean.TRUE);
+        assertThat(structured(result))
+                .containsEntry("resourceType", "StructureMap")
+                .containsEntry("url", "http://aphp.fr/fhir/StructureMap/tiny");
+    }
+
+    @Test
+    void validateStructureMap_givesTheResultAndTheQualityReport_andThePathsOfTheFilesWritten() throws Exception {
+        Path output = tmp.resolve("fml-generated");
+
+        McpSchema.CallToolResult result = call(
+                "validate_structure_map",
+                Map.of("source", resource("tiny.map"), "data", resource("input.json"), "output", output.toString()));
+
+        assertThat(result.isError()).isNotEqualTo(Boolean.TRUE);
+        Map<String, Object> run = structured(result);
+        assertThat(run.get("transformationResult"))
+                .asInstanceOf(InstanceOfAssertFactories.MAP)
+                .containsEntry("resourceType", "Patient")
+                .containsEntry("gender", "female");
+        assertThat(run.get("qualityReport")).isInstanceOf(List.class);
+        assertThat(Path.of((String) run.get("resultFile"))).hasParent(output).exists();
+        assertThat(Path.of((String) run.get("paramsLogFile"))).hasParent(output).exists();
+    }
+
+    @Test
+    void loadIgPackage_givesThePackagesLoadedAndMissing() throws Exception {
+        Path ig = Files.write(
+                tmp.resolve("ig.tgz"),
+                TestPackages.tgz(Map.of("package.json", TestPackages.manifest("my.ig", "0.1.0"))));
+
+        McpSchema.CallToolResult result = call("load_ig_package", Map.of("path", ig.toString()));
+
+        assertThat(result.isError()).isNotEqualTo(Boolean.TRUE);
+        assertThat(structured(result))
+                .containsEntry("loaded", List.of("my.ig#0.1.0"))
+                .containsEntry("missing", List.of());
+    }
+
+    @Test
+    void anFmlSyntaxError_isAToolError_withItsTypeAndPosition() throws Exception {
+        McpSchema.CallToolResult result = call("parse_structure_map", Map.of("source", resource("broken-syntax.map")));
+
+        assertThat(result.isError()).isTrue();
+        assertThat(structured(result))
+                .containsEntry("type", "urn:fhir-mapbuilder:problem:fml-syntax")
+                .containsEntry("detail", "Found \"tgt\" expecting \";\"")
+                .containsEntry("line", 7)
+                .containsEntry("column", 18);
+        assertThat(text(result)).contains("line 7, column 18");
+    }
+
+    @Test
+    void aTransformationFailure_isAToolError_withItsType() throws Exception {
+        McpSchema.CallToolResult result = call(
+                "validate_structure_map",
+                Map.of(
+                        "source", resource("tiny.map"),
+                        "data", resource("input-not-json.json"),
+                        "output", tmp.resolve("out").toString()));
+
+        assertThat(result.isError()).isTrue();
+        assertThat(structured(result))
+                .containsEntry("type", "urn:fhir-mapbuilder:problem:transformation")
+                .doesNotContainKey("line");
+    }
+
+    @Test
+    void anUnreadableFile_isAToolError_withoutItsPath() {
+        String absent = tmp.resolve("absent.map").toString();
+
+        McpSchema.CallToolResult result = call("parse_structure_map", Map.of("source", absent));
+
+        assertThat(result.isError()).isTrue();
+        assertThat(structured(result)).containsEntry("type", "urn:fhir-mapbuilder:problem:file-unreadable");
+        assertThat(text(result)).doesNotContain(absent);
+    }
+
+    @Test
+    void anUnloadablePackage_isAToolError_withItsType() {
+        McpSchema.CallToolResult result =
+                call("load_ig_package", Map.of("path", tmp.resolve("absent.tgz").toString()));
+
+        assertThat(result.isError()).isTrue();
+        assertThat(structured(result)).containsEntry("type", "urn:fhir-mapbuilder:problem:package-unloadable");
+    }
+
+    @Test
+    void anInternalFault_isAProtocolError_withTheGenericMessageOnly() throws Exception {
+        // An output "folder" that is a file: the run cannot write its files, a failure of the server (ADR 0004)
+        Path notAFolder = Files.writeString(tmp.resolve("not-a-folder"), "");
+
+        assertThatThrownBy(() -> call(
+                        "validate_structure_map",
+                        Map.of(
+                                "source", resource("tiny.map"),
+                                "data", resource("input.json"),
+                                "output", notAFolder.toString())))
+                .isInstanceOfSatisfying(McpError.class, error -> {
+                    assertThat(error.getJsonRpcError().code()).isEqualTo(McpSchema.ErrorCodes.INTERNAL_ERROR);
+                    assertThat(error.getJsonRpcError().message())
+                            .isEqualTo("Unexpected error. See the validation server logs.");
+                });
+    }
+
+    @Test
+    void aMissingParameter_isAToolError() {
+        McpSchema.CallToolResult result = call("validate_structure_map", Map.of("source", "map.fml"));
+
+        assertThat(result.isError()).isTrue();
+    }
+
+    private McpSchema.CallToolResult call(String tool, Map<String, Object> arguments) {
+        return TestAgentClient.call(client, tool, arguments);
+    }
+
+    private static Map<String, Object> structured(McpSchema.CallToolResult result) {
+        return TestAgentClient.structured(result);
+    }
+
+    private static String text(McpSchema.CallToolResult result) {
+        return ((McpSchema.TextContent) result.content().get(0)).text();
+    }
+
+    // A test resource, copied where the server can read it
+    private String resource(String name) throws IOException {
+        try (InputStream in = getClass().getClassLoader().getResourceAsStream("integration/" + name)) {
+            assertThat(in).as(name).isNotNull();
+            return Files.write(tmp.resolve(name), in.readAllBytes()).toString();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> required(McpSchema.Tool tool) {
+        return (List<String>) tool.inputSchema().get("required");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static String description(McpSchema.Tool tool, String parameter) {
+        Map<String, Object> properties =
+                (Map<String, Object>) tool.inputSchema().get("properties");
+        return (String) ((Map<String, Object>) properties.get(parameter)).get("description");
+    }
+}

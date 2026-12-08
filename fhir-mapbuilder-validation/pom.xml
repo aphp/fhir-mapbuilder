@@ -11,6 +11,7 @@
 
         <commons.io.version>2.22.0</commons.io.version>
         <health.matchbox.version>5.0.0</health.matchbox.version>
+        <mcp.sdk.version>2.2.0</mcp.sdk.version>
 
         <!-- Correctifs de sécurité : le BOM de Spring Boot 4 couvre toutes les
              versions corrigées qu'on forçait sur 3.5.16 (Tomcat, Jackson 2,
@@ -54,6 +55,13 @@
             <groupId>commons-io</groupId>
             <artifactId>commons-io</artifactId>
             <version>${commons.io.version}</version>
+        </dependency>
+        <!-- Agent tools over MCP (ADR 0011): the plain SDK, stateless HTTP
+             transport registered as a servlet. No Spring AI. -->
+        <dependency>
+            <groupId>io.modelcontextprotocol.sdk</groupId>
+            <artifactId>mcp</artifactId>
+            <version>${mcp.sdk.version}</version>
         </dependency>
 
         <dependency>

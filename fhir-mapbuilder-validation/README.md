@@ -13,7 +13,8 @@ The project use the MatchBox Engine dependency, specifically version 3.9.12.
 ## Authentication
 
 The server only listens on the loopback interface. Every endpoint except `GET /health` requires the API token in the
-`X-MapBuilder-Token` header; a missing or wrong token gets `401 Unauthorized`.
+`X-MapBuilder-Token` header. A missing or wrong token gets `401 Unauthorized` with an `application/problem+json` body
+of type `urn:fhir-mapbuilder:problem:token-rejected`, and no `WWW-Authenticate` header (ADR 0011).
 
 - Started by the VS Code extension, the server receives the token through the `MAPBUILDER_API_TOKEN` environment
   variable. The extension generates it once and keeps it in VS Code's secret storage.
@@ -112,6 +113,38 @@ curl -X GET "http://localhost:8080/health"
 
 ```shell
 curl -X GET -H "X-MapBuilder-Token: $MAPBUILDER_API_TOKEN" "http://localhost:8080/shutdown"
+```
+
+## Agent tools (MCP)
+
+The server serves the agent tools to AI agents over MCP on `POST /mcp`, on the same port as the REST API, with the
+stateless HTTP transport (ADR 0011). The endpoint needs the API token in the `X-MapBuilder-Token` header, like the REST API. Every
+parameter is an absolute filesystem path.
+
+| Tool | Parameters | Result |
+| --- | --- | --- |
+| `parse_structure_map` | `source` | The StructureMap, as FHIR JSON. Read-only. |
+| `validate_structure_map` | `source`, `data`, `output` | Compiles, validates and transforms, like `/api/matchbox/validate`: the transformation result, the quality report and the paths of the files written in `output`. |
+| `load_ig_package` | `path` | Resets the engine and loads the IG package, like `/api/matchbox/resetAndLoadEngine`: the packages loaded and missing. The engine is shared by every client. |
+
+A domain problem of ADR 0008 (`fml-syntax`, `transformation`, `file-unreadable`, `package-unloadable`) comes back as a
+tool result with `isError: true`, with its type, its message and, for an FML syntax error, its line and column. Any
+other failure of a tool is a JSON-RPC error with a generic message; its detail goes to the server log. A malformed MCP
+request gets the SDK's own JSON-RPC error. `/shutdown` is not a tool.
+
+Example configuration of an MCP client, for a server on port 9031 (the port the extension starts it on, unless
+`-Dserver.port` says otherwise):
+
+```json
+{
+  "mcpServers": {
+    "fhir-mapbuilder": {
+      "type": "http",
+      "url": "http://127.0.0.1:9031/mcp",
+      "headers": { "X-MapBuilder-Token": "<the API token>" }
+    }
+  }
+}
 ```
 
 ## Packaging the Project

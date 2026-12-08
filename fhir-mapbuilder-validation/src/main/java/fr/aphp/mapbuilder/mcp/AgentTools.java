@@ -1,0 +1,213 @@
+package fr.aphp.mapbuilder.mcp;
+
+import fr.aphp.mapbuilder.packages.PackageLoad;
+import fr.aphp.mapbuilder.problems.ValidationServerProblem;
+import fr.aphp.mapbuilder.service.MatchBoxService;
+import fr.aphp.mapbuilder.service.RunResult;
+import fr.aphp.mapbuilder.utils.FileUtils;
+import io.modelcontextprotocol.json.McpJsonMapper;
+import io.modelcontextprotocol.json.TypeRef;
+import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecification;
+import io.modelcontextprotocol.spec.McpError;
+import io.modelcontextprotocol.spec.McpSchema;
+import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
+import io.modelcontextprotocol.spec.McpSchema.ToolAnnotations;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.hl7.fhir.r4.formats.JsonParser;
+
+/**
+ * The agent tools (ADR 0011): each one is an adapter over the same module as its REST twin, and answers a failure as
+ * the same {@link ValidationServerProblem}. A domain problem is a tool result with {@code isError}, so the agent can
+ * correct itself; an internal one is a protocol error with the generic message.
+ */
+public final class AgentTools {
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AgentTools.class);
+
+    private static final TypeRef<Map<String, Object>> OBJECT = new TypeRef<>() {};
+    private static final TypeRef<List<Object>> ARRAY = new TypeRef<>() {};
+
+    private final MatchBoxService service;
+    private final McpJsonMapper json;
+
+    public AgentTools(MatchBoxService service, McpJsonMapper json) {
+        this.service = service;
+        this.json = json;
+    }
+
+    /** The three agent tools. */
+    public List<SyncToolSpecification> specifications() {
+        return List.of(parseStructureMap(), validateStructureMap(), loadIgPackage());
+    }
+
+    private SyncToolSpecification parseStructureMap() {
+        McpSchema.Tool tool = McpSchema.Tool.builder()
+                .name("parse_structure_map")
+                .title("Parse a StructureMap")
+                .description("Parses an FML file into its StructureMap, returned as FHIR JSON. Parsing also registers"
+                        + " the map in the validation server's engine, so the maps it imports can find it.")
+                .inputSchema(inputSchema(Map.of("source", path("The FML file to parse."))))
+                .outputSchema(Map.of("type", "object", "description", "The StructureMap, as FHIR JSON."))
+                .annotations(ToolAnnotations.builder()
+                        .title("Parse a StructureMap")
+                        .readOnlyHint(true)
+                        .build())
+                .build();
+        return new SyncToolSpecification(
+                tool,
+                (context, request) -> answer(() -> {
+                    String structureMap = new JsonParser().composeString(service.parse(argument(request, "source")));
+                    return json.readValue(structureMap, OBJECT);
+                }));
+    }
+
+    private SyncToolSpecification validateStructureMap() {
+        McpSchema.Tool tool = McpSchema.Tool.builder()
+                .name("validate_structure_map")
+                .title("Validate and run a StructureMap")
+                .description("Compiles an FML file, validates the StructureMap, then transforms a data file with it."
+                        + " Returns the transformation result and the quality report, and writes them with the"
+                        + " parameters log into the output folder.")
+                .inputSchema(inputSchema(Map.of(
+                        "source", path("The FML file to compile."),
+                        "data", path("The data file to transform, in JSON."),
+                        "output",
+                                path("The folder that receives the files of the run, each prefixed with its"
+                                        + " timestamp. The extension uses <workspace>/fml-generated."))))
+                .outputSchema(Map.of(
+                        "type",
+                        "object",
+                        "properties",
+                        Map.of(
+                                "transformationResult", Map.of("type", "object"),
+                                "qualityReport", Map.of("type", "array"),
+                                "paramsLogFile", Map.of("type", "string"),
+                                "resultFile", Map.of("type", "string"),
+                                "qualityReportFile", Map.of("type", "string")),
+                        "required",
+                        List.of("transformationResult", "qualityReport", "paramsLogFile", "resultFile")))
+                .annotations(ToolAnnotations.builder()
+                        .title("Validate and run a StructureMap")
+                        .readOnlyHint(false)
+                        .destructiveHint(false)
+                        .build())
+                .build();
+        return new SyncToolSpecification(
+                tool,
+                (context, request) -> answer(() -> {
+                    RunResult run = service.run(
+                            argument(request, "source"), argument(request, "data"), argument(request, "output"));
+                    Map<String, Object> result = new LinkedHashMap<>();
+                    result.put("transformationResult", json.readValue(run.transformationResult(), OBJECT));
+                    // The quality report as the _qa.json file holds it
+                    result.put(
+                            "qualityReport", json.readValue(FileUtils.serializeListObject(run.qualityReport()), ARRAY));
+                    result.put("paramsLogFile", run.paramsLogFile().toString());
+                    result.put("resultFile", run.resultFile().toString());
+                    run.qualityReportFile().ifPresent(file -> result.put("qualityReportFile", file.toString()));
+                    return result;
+                }));
+    }
+
+    private SyncToolSpecification loadIgPackage() {
+        McpSchema.Tool tool = McpSchema.Tool.builder()
+                .name("load_ig_package")
+                .title("Load an IG package")
+                .description("Resets the validation server's engine and loads an IG package (.tgz) with its"
+                        + " dependencies. The engine is shared by every VS Code window and every agent: ask the user"
+                        + " before calling this tool. Returns the packages loaded and the dependencies missing.")
+                .inputSchema(inputSchema(Map.of("path", path("The IG package (.tgz) to load."))))
+                .outputSchema(Map.of(
+                        "type",
+                        "object",
+                        "properties",
+                        Map.of("loaded", Map.of("type", "array"), "missing", Map.of("type", "array")),
+                        "required",
+                        List.of("loaded", "missing")))
+                .annotations(ToolAnnotations.builder()
+                        .title("Load an IG package")
+                        .readOnlyHint(false)
+                        .destructiveHint(true)
+                        .build())
+                .build();
+        return new SyncToolSpecification(
+                tool,
+                (context, request) -> answer(() -> {
+                    PackageLoad load = service.resetAndLoadEngine(argument(request, "path"));
+                    return json.convertValue(load, OBJECT);
+                }));
+    }
+
+    @FunctionalInterface
+    private interface ToolCall {
+        Object call() throws Exception;
+    }
+
+    // The tool's answer, or its failure as a problem: a tool result with isError for a domain problem, a protocol
+    // error with the generic message for an internal one, whose cause goes to the log only (ADR 0004)
+    private CallToolResult answer(ToolCall call) {
+        try {
+            Object result = call.call();
+            return CallToolResult.builder()
+                    .addTextContent(json.writeValueAsString(result))
+                    .structuredContent(result)
+                    .build();
+        } catch (Exception | Error failure) {
+            // An Error too: the run lets the server's own errors through (#296), and the SDK would send their message
+            // to the client, or never answer for a fatal one
+            ValidationServerProblem problem = ValidationServerProblem.of(failure);
+            if (problem.internal()) {
+                log.error("Unexpected error in an agent tool", failure);
+                throw McpError.builder(McpSchema.ErrorCodes.INTERNAL_ERROR)
+                        .message(problem.detail())
+                        .build();
+            }
+            log.error("{}", problem.title(), failure);
+            return CallToolResult.builder()
+                    .addTextContent(text(problem))
+                    .structuredContent(structured(problem))
+                    .isError(true)
+                    .build();
+        }
+    }
+
+    private static String text(ValidationServerProblem problem) {
+        String position =
+                problem.line() == null ? "" : " (line " + problem.line() + ", column " + problem.column() + ")";
+        return problem.title() + ": " + problem.detail() + position;
+    }
+
+    private static Map<String, Object> structured(ValidationServerProblem problem) {
+        Map<String, Object> structured = new LinkedHashMap<>();
+        structured.put("type", problem.typeUri());
+        structured.put("title", problem.title());
+        structured.put("detail", problem.detail());
+        if (problem.line() != null) {
+            structured.put("line", problem.line());
+            structured.put("column", problem.column());
+        }
+        return structured;
+    }
+
+    private static String argument(McpSchema.CallToolRequest request, String name) {
+        return (String) request.arguments().get(name);
+    }
+
+    private static Map<String, Object> inputSchema(Map<String, Object> properties) {
+        return Map.of(
+                "type",
+                "object",
+                "properties",
+                properties,
+                "required",
+                List.copyOf(properties.keySet()),
+                "additionalProperties",
+                false);
+    }
+
+    private static Map<String, Object> path(String description) {
+        return Map.of("type", "string", "description", description + " An absolute filesystem path.");
+    }
+}

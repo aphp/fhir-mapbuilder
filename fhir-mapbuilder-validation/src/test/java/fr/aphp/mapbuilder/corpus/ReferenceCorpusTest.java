@@ -6,7 +6,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,7 +16,6 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 import org.assertj.core.api.SoftAssertions;
-import org.hl7.fhir.utilities.npm.FilesystemPackageCacheManager;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -54,13 +52,10 @@ class ReferenceCorpusTest {
     static final String TOKEN = "reference-corpus-token";
     private static final String HEADER = "X-MapBuilder-Token";
 
-    private static final Path CORPUS = Path.of("src", "test", "resources", "reference-corpus")
-            .toAbsolutePath()
-            .normalize();
+    private static final Path CORPUS = CorpusPackages.CORPUS;
     private static final Path EXPECTED = CORPUS.resolve("expected");
     private static final Path OUTPUT =
             Path.of("target", "reference-corpus-output").toAbsolutePath().normalize();
-    static final Path CACHE = Path.of(System.getProperty("user.home"), ".fhir", "reference-corpus-packages");
     private static final boolean UPDATE = Boolean.getBoolean("reference-corpus.update");
     // One case only, by its id, to work on it: -Dreference-corpus.case=q2fsl
     private static final String CASE_FILTER = System.getProperty("reference-corpus.case", "");
@@ -85,18 +80,12 @@ class ReferenceCorpusTest {
 
     @DynamicPropertySource
     static void packageCache(DynamicPropertyRegistry registry) {
-        registry.add("mapbuilder.packages.cache", CACHE::toString);
+        registry.add("mapbuilder.packages.cache", CorpusPackages.CACHE::toString);
     }
 
     @BeforeAll
     void installTheEdshPackageAsDev() throws IOException {
-        Files.createDirectories(CACHE);
-        FilesystemPackageCacheManager cache = new FilesystemPackageCacheManager.Builder()
-                .withCacheFolder(CACHE.toString())
-                .build();
-        try (InputStream tgz = Files.newInputStream(CORPUS.resolve("packages/aphp.fhir.fr.edsh.tgz"))) {
-            cache.addPackageToCache("aphp.fhir.fr.edsh", "dev", tgz, "reference corpus");
-        }
+        CorpusPackages.installTheEdshPackageAsDev();
     }
 
     static Stream<Case> cases() throws IOException {
