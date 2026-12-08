@@ -12,7 +12,8 @@
          moteur, partagé par HealthController, MatchBoxService et StartupLoad) /
          ConfigurableApplicationContext / FilesystemPackageCacheManager sont des
          singletons Spring, injectés par constructeur, non clonables. Motif
-         standard sur du code à injection par constructeur. -->
+         standard sur du code à injection par constructeur. AgentTools reçoit
+         de même le mapper JSON partagé du SDK MCP (2026-12-08, #338). -->
     <Match>
         <Bug pattern="EI_EXPOSE_REP2"/>
         <Or>
@@ -21,6 +22,7 @@
             <Class name="fr.aphp.mapbuilder.controller.MatchBoxController"/>
             <Class name="fr.aphp.mapbuilder.controller.ShutdownController"/>
             <Class name="fr.aphp.mapbuilder.engine.StartupLoad"/>
+            <Class name="fr.aphp.mapbuilder.mcp.AgentTools"/>
             <Class name="fr.aphp.mapbuilder.service.MatchBoxService"/>
         </Or>
     </Match>

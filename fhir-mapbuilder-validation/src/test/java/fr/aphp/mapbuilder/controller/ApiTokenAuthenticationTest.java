@@ -2,7 +2,10 @@ package fr.aphp.mapbuilder.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import fr.aphp.mapbuilder.config.ApiTokenFilter;
@@ -19,8 +22,10 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
@@ -46,16 +51,31 @@ class ApiTokenAuthenticationTest {
 
     @Test
     void api_returns401_whenTokenIsMissing() throws Exception {
-        mockMvc.perform(get("/api/matchbox/parse").param("source", "map.fml"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(content().string(""));
+        expectTokenRejected(mockMvc.perform(get("/api/matchbox/parse").param("source", "map.fml")));
     }
 
     @Test
     void api_returns401_whenTokenIsWrong() throws Exception {
-        mockMvc.perform(get("/api/matchbox/parse").param("source", "map.fml").header(HEADER, "not-the-token"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(content().string(""));
+        expectTokenRejected(mockMvc.perform(
+                get("/api/matchbox/parse").param("source", "map.fml").header(HEADER, "not-the-token")));
+    }
+
+    @Test
+    void mcp_returns401_whenTokenIsMissing() throws Exception {
+        // /mcp is protected like every endpoint but /health (ADR 0011): the filter answers before any servlet
+        expectTokenRejected(mockMvc.perform(post("/mcp")));
+    }
+
+    // ADR 0011: a problem+json body and no WWW-Authenticate header, so MCP clients report the rejected token instead
+    // of starting an OAuth discovery
+    private static void expectTokenRejected(ResultActions result) throws Exception {
+        result.andExpect(status().isUnauthorized())
+                .andExpect(header().doesNotExist("WWW-Authenticate"))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value("urn:fhir-mapbuilder:problem:token-rejected"))
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.title").value("API token rejected"))
+                .andExpect(jsonPath("$.detail").value("The API token does not match the validation server's."));
     }
 
     @Test

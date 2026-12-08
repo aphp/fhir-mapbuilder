@@ -12,6 +12,10 @@ Comes from #284. The research behind it is in
 Amended by ADR 0009 (#292): `/api/matchbox/resetAndLoadEngine` answers the
 `package-unloadable` type when the IG package itself cannot be loaded.
 
+Amended by ADR 0011 (#338): the mapping is framework-free, shared by REST and
+the agent tools over MCP, and a rejected API token answers the
+`token-rejected` type.
+
 ## Context
 
 Every failure of `/api/matchbox/parse` and `/api/matchbox/validate` came back
@@ -53,6 +57,12 @@ Spring's `ProblemDetail`), with `type` = `urn:fhir-mapbuilder:problem:<name>`:
   response. The others stay generic, as ADR 0004 requires.
 - `ValidationServerProblems`, a `@RestControllerAdvice` scoped to
   `MatchBoxController`, holds the mapping. The controller has no `try/catch`.
+  _Amended 2026-12-08:_ the mapping is now `ValidationServerProblem.of`, a
+  record without any web framework (#338). `ValidationServerProblems` is its
+  REST adapter, and the agent tools over MCP are the second one (ADR 0011): a
+  domain problem is a tool result with `isError`, `internal` a protocol error
+  with the generic message. A missing or wrong API token answers `401` with the
+  `token-rejected` type and no `WWW-Authenticate` header, on every endpoint.
 - The extension reads the problem into its `Result`, and shows an `fml-syntax`
   error that has a position as a diagnostic on the token in the `.fml`. The
   diagnostic goes away once the map parses: on a success, and on a
