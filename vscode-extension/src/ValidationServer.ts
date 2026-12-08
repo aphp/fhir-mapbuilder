@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { accessSync, constants, existsSync } from "fs";
-import { API_TOKEN_ENV_VAR, API_TOKEN_HEADER } from "./ApiToken";
+import { API_TOKEN_ENV_VAR } from "./ApiToken";
+import { ServerAddress, serverAddress } from "./ServerAddress";
 
 /**
  * A failure the validation server described as `application/problem+json` (ADR 0008). `type` is the short name
@@ -104,6 +105,7 @@ export class ValidationServer {
     private pendingStart: Promise<Result<{ started: boolean }>> | undefined;
     private tokenAccepted = false;
     private tokenRejected = false;
+    private readonly address: ServerAddress;
 
     constructor(
         private readonly config: ValidationServerConfig,
@@ -111,7 +113,9 @@ export class ValidationServer {
         private readonly launcher: ProcessLauncher,
         private readonly logger: Logger,
         private readonly onTokenMismatch: () => void,
-    ) {}
+    ) {
+        this.address = serverAddress(config.port, config.apiToken);
+    }
 
     /**
      * `started` is true only when this call launched the process. One start at a time: every caller during a start
@@ -244,10 +248,10 @@ export class ValidationServer {
         const query = Object.entries(params)
             .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
             .join("&");
-        const url = this.url(query ? `${path}?${query}` : path);
+        const url = this.address.url(query ? `${path}?${query}` : path);
         this.logger.log(`Invoking validation server: URL= ${url}`);
         try {
-            const response = await this.http.get(url, { [API_TOKEN_HEADER]: this.config.apiToken }, timeoutMs);
+            const response = await this.http.get(url, this.address.headers, timeoutMs);
             this.logger.log(`Response from ${path}: status ${response.status}, data: ${String(response.data)}`);
             return ok(response);
         } catch (error) {
@@ -275,15 +279,11 @@ export class ValidationServer {
 
     private async isHealthy(): Promise<boolean> {
         try {
-            const response = await this.http.get(this.url("/health"));
+            const response = await this.http.get(this.address.url("/health"));
             return response.status === 200;
         } catch {
             return false;
         }
-    }
-
-    private url(path: string): string {
-        return `http://localhost:${this.config.port}${path}`;
     }
 
     private async launch(): Promise<Result<{ started: boolean }>> {

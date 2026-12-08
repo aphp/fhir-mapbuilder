@@ -163,6 +163,34 @@ The diagram follows the active FML file and is rebuilt each time the file is sav
 server's parser, which is started if it is not running. When the map does not parse, the view shows the parser's
 message and a link to its position instead of the diagram.
 
+## Agent tools (MCP)
+
+AI agents can call the validation server on their own, through the Model Context Protocol (MCP). The server offers
+three agent tools, which take absolute file paths:
+
+- `parse_structure_map`: parses an FML file and returns its StructureMap, as FHIR JSON. It changes nothing.
+- `validate_structure_map`: compiles an FML file, validates the StructureMap and transforms a data file with it, like
+  the validation commands. It returns the transformation result and the quality report, and writes them into the
+  output folder the agent gives (the validation commands use `<workspace>/fml-generated`).
+- `load_ig_package`: resets the engine and loads an IG package (`.tgz`) with its dependencies. The engine is shared by
+  every VS Code window and every agent, so agents should ask before they call it.
+
+An FML syntax error, a transformation error, an unreadable file or an IG package that cannot be loaded comes back to
+the agent as the tool's error, with the line and column of a syntax error, so it can correct the map.
+
+**In VS Code**, agents (Copilot agent mode and the other chat extensions that use VS Code's MCP servers) see the
+tools with no setup: the extension declares the server, with its API token. Once the extension is active, it starts
+the server when an agent first uses the tools, and says why if it cannot. If the tools still fail, opening an FML file
+starts the server.
+
+**Outside VS Code** (Claude Code, Cursor…), run the command **FHIR MapBuilder: Copy MCP Server Configuration** and
+paste the JSON it copies into your client's MCP configuration, such as a `.mcp.json` file. It holds the URL of the
+server and the API token: keep it out of version control. The server must already run: VS Code open on an FML file,
+or the standalone jar, which logs its token at startup when none is given (see the validation server's README).
+
+A request with a wrong token gets `401` with the message "The API token does not match the validation server's." and
+no authentication challenge. A port change applies after a window reload: copy the configuration again.
+
 ## Contributing and support
 
 - **Developer documentation**: how the project is built, tested and organised, in the [repository README](https://github.com/aphp/fhir-mapbuilder).
