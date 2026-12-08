@@ -27,7 +27,8 @@
 
     <!-- Verrou rendu à l'appelant : hold() prend le verrou du moteur et le
          rend dans un Hold que l'appelant ferme (try-with-resources), pour
-         qu'une validation run garde le moteur de bout en bout (ADR 0011). -->
+         qu'une validation run garde le moteur de bout en bout (ADR 0011).
+         2026-12-08, #337. -->
     <Match>
         <Class name="fr.aphp.mapbuilder.engine.EngineHolder"/>
         <Method name="hold"/>
@@ -35,7 +36,8 @@
     </Match>
     <!-- Le StructureMap d'une validation run est un objet du modèle FHIR, sans
          forme immuable ; le moteur garde sa propre conversion de la map, donc
-         l'appelant qui le modifie ne touche que son résultat. -->
+         l'appelant qui le modifie ne touche que son résultat.
+         2026-12-08, #337. -->
     <Match>
         <Class name="fr.aphp.mapbuilder.service.RunResult"/>
         <Field name="structureMap"/>
