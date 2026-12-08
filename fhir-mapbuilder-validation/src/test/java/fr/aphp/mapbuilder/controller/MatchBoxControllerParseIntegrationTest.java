@@ -6,7 +6,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import ch.ahdis.matchbox.engine.MatchboxEngine;
+import fr.aphp.mapbuilder.engine.EngineFactory;
+import fr.aphp.mapbuilder.engine.EngineHolder;
 import fr.aphp.mapbuilder.packages.TestPackages;
 import fr.aphp.mapbuilder.service.MatchBoxService;
 import java.nio.file.Path;
@@ -32,8 +33,7 @@ class MatchBoxControllerParseIntegrationTest {
 
     @BeforeAll
     void setUp() {
-        MatchboxEngine engine = new MatchboxEngine.MatchboxEngineBuilder().getEngineR4();
-        MatchBoxService service = new MatchBoxService(engine, TestPackages.noSource());
+        MatchBoxService service = new MatchBoxService(new EngineHolder(EngineFactory.r4(), TestPackages.noSource()));
         mockMvc =
                 MockMvcBuilders.standaloneSetup(new MatchBoxController(service)).build();
     }

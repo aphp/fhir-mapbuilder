@@ -15,20 +15,10 @@
         <Bug pattern="EI_EXPOSE_REP2"/>
         <Or>
             <Class name="fr.aphp.mapbuilder.packages.CachePackageSource"/>
+            <Class name="fr.aphp.mapbuilder.controller.HealthController"/>
             <Class name="fr.aphp.mapbuilder.controller.MatchBoxController"/>
             <Class name="fr.aphp.mapbuilder.controller.ShutdownController"/>
             <Class name="fr.aphp.mapbuilder.service.MatchBoxService"/>
-        </Or>
-    </Match>
-
-    <!-- Drapeau de disponibilité de l'application : écrit une seule fois au
-         démarrage (main + ContextRefreshedEvent), lu par /health. Pas de
-         concurrence d'écriture. -->
-    <Match>
-        <Class name="fr.aphp.mapbuilder.MatchBoxApplication"/>
-        <Or>
-            <Bug pattern="EI_EXPOSE_STATIC_REP2"/>
-            <Bug pattern="ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD"/>
         </Or>
     </Match>
 

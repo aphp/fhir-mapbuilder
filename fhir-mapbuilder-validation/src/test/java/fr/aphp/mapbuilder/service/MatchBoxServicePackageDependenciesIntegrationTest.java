@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jayway.jsonpath.JsonPath;
+import fr.aphp.mapbuilder.engine.EngineFactory;
+import fr.aphp.mapbuilder.engine.EngineHolder;
 import fr.aphp.mapbuilder.model.PackageUnloadableError;
 import fr.aphp.mapbuilder.packages.CachePackageSource;
 import fr.aphp.mapbuilder.packages.MissingPackage;
@@ -76,7 +78,7 @@ class MatchBoxServicePackageDependenciesIntegrationTest {
                         "{\"index-version\": 2, \"files\": []}")));
         inputJson = copyResource("integration/input.json", workDir.resolve("input.json"));
 
-        service = new MatchBoxService(null, new CachePackageSource(pcm));
+        service = new MatchBoxService(new EngineHolder(EngineFactory.r4(), new CachePackageSource(pcm)));
         load = service.resetAndLoadEngine(ig.toString());
     }
 
@@ -111,7 +113,7 @@ class MatchBoxServicePackageDependenciesIntegrationTest {
 
     @Test
     void resetAndLoadEngine_fails_whenTheIgPackageCannotBeRead() {
-        MatchBoxService other = new MatchBoxService(null, TestPackages.noSource());
+        MatchBoxService other = new MatchBoxService(new EngineHolder(EngineFactory.r4(), TestPackages.noSource()));
 
         assertThatThrownBy(() ->
                         other.resetAndLoadEngine(workDir.resolve("absent.tgz").toString()))

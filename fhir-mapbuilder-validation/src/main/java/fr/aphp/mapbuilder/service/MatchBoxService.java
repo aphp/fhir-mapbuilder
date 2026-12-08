@@ -1,18 +1,17 @@
 package fr.aphp.mapbuilder.service;
 
 import ch.ahdis.matchbox.engine.MatchboxEngine;
-import ch.ahdis.matchbox.engine.cli.VersionUtil;
+import fr.aphp.mapbuilder.engine.EngineHolder;
 import fr.aphp.mapbuilder.model.FileUnreadableError;
 import fr.aphp.mapbuilder.model.PackageUnloadableError;
 import fr.aphp.mapbuilder.model.ParsingError;
 import fr.aphp.mapbuilder.model.TransformationError;
 import fr.aphp.mapbuilder.model.ValidationError;
 import fr.aphp.mapbuilder.packages.PackageLoad;
-import fr.aphp.mapbuilder.packages.PackageLoader;
-import fr.aphp.mapbuilder.packages.PackageSource;
 import fr.aphp.mapbuilder.utils.FileUtils;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -27,7 +26,6 @@ import org.hl7.fhir.r4.formats.JsonParser;
 import org.hl7.fhir.r4.model.StructureMap;
 import org.hl7.fhir.services.fhirpath.FHIRLexer;
 import org.hl7.fhir.utilities.validation.ValidationMessage;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -35,17 +33,15 @@ public class MatchBoxService {
 
     private static final Pattern LEXER_POSITION_PREFIX = Pattern.compile("^Error @\\d+, \\d+: ");
 
-    private MatchboxEngine engine;
-    private final PackageLoader packages;
+    private final EngineHolder engines;
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(MatchBoxService.class);
 
     private String paramsPath;
     private String resultPath;
     private String qualityAssessmentPath;
 
-    public MatchBoxService(@Qualifier("matchboxEngineR4") MatchboxEngine matchboxEngine, PackageSource packages) {
-        this.engine = matchboxEngine;
-        this.packages = new PackageLoader(packages);
+    public MatchBoxService(EngineHolder engines) {
+        this.engines = engines;
     }
 
     // method that set path to files for each case with a datetime formated
@@ -90,15 +86,21 @@ public class MatchBoxService {
             throw new FileUnreadableError("The FML file could not be read. See the validation server logs.", exception);
         }
 
-        StructureMap sm;
-        try {
-            sm = engine.parseMap(content);
-        } catch (FHIRException exception) {
-            // Only the parser's FHIRException says something about the map; any other failure is the server's
-            throw parsingError(exception);
-        }
-        handleExistingResource(sm);
-        return sm;
+        // Parsing registers the map: the engine is written to, so the parse and the registration run as one operation
+        return engines.withEngine(engine -> {
+            StructureMap sm;
+            try {
+                sm = engine.parseMap(content);
+            } catch (FHIRException exception) {
+                // Only the parser's FHIRException says something about the map; any other failure is the server's
+                throw parsingError(exception);
+            } catch (IOException exception) {
+                // Answered as an internal error, as before: the operation may throw one checked type only
+                throw new UncheckedIOException(exception);
+            }
+            register(engine, sm);
+            return sm;
+        });
     }
 
     // The parser's text and, for a lexer error, its position. The lexer prefixes its message with "Error @<l>, <c>: ",
@@ -124,8 +126,11 @@ public class MatchBoxService {
             final String json = new JsonParser().composeString(structureMap);
             final ByteArrayInputStream stream = new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8));
 
-            engine.getValidator(FhirFormat.JSON).validate(null, messages, stream, FhirFormat.JSON, new ArrayList<>());
-            final List<ValidationMessage> validate = engine.filterValidationMessages(messages);
+            final List<ValidationMessage> validate = engines.withEngine(engine -> {
+                engine.getValidator(FhirFormat.JSON)
+                        .validate(null, messages, stream, FhirFormat.JSON, new ArrayList<>());
+                return engine.filterValidationMessages(messages);
+            });
 
             // Write the json to a file to ensure the persistence of the information if we need to persist information
             if (!messages.isEmpty()) {
@@ -154,7 +159,7 @@ public class MatchBoxService {
 
         final String result;
         try {
-            result = engine.transform(stringData, true, structureMap.getUrl(), true);
+            result = engines.withEngine(engine -> engine.transform(stringData, true, structureMap.getUrl(), true));
         } catch (VirtualMachineError | LinkageError | AssertionError serverFailure) {
             // An exhausted JVM, a broken classpath or a failed assertion is the server's failure, not the map's: it
             // stays "internal" (ADR 0008)
@@ -183,44 +188,13 @@ public class MatchBoxService {
         return error;
     }
 
-    // Startup (-ig): a package that cannot be loaded is logged, and the server still starts
-    public void includePackages(String... args) {
-        log.info("Initializing Packages. Memory Info: {}", VersionUtil.getMemory());
-        List<String> igs = getIgs(args);
-        if (igs.isEmpty()) {
-            log.warn("No implementation guides found in parameters.");
-            return;
-        }
-        for (String ig : igs) {
-            try {
-                PackageLoad load = packages.load(engine, ig);
-                log.info("Packages loaded: {}, missing: {}", load.loaded(), load.missing());
-            } catch (PackageUnloadableError e) {
-                log.error("Error loading package. IG path: {}", ig, e);
-            }
-        }
-    }
-
-    public static List<String> getIgs(String[] args) {
-        List<String> igs = new ArrayList<>();
-        for (int i = 0; i < args.length; i++) {
-            if ("-ig".equals(args[i])) {
-                if (i + 1 < args.length) {
-                    igs.add(args[++i]);
-                } else {
-                    log.warn("Argument '-ig' provided without a value.");
-                }
-            }
-        }
-        return igs;
-    }
-
+    /** A new engine with the IG package and its dependencies (ADR 0009); a failed load keeps the previous engine. */
     public PackageLoad resetAndLoadEngine(String packagePath) throws PackageUnloadableError {
-        this.engine = new MatchboxEngine.MatchboxEngineBuilder().getEngineR4();
-        return packages.load(engine, packagePath);
+        return engines.replace(packagePath);
     }
 
-    private void handleExistingResource(StructureMap sm) {
+    // A map parsed again replaces the one registered under its URL
+    private static void register(MatchboxEngine engine, StructureMap sm) {
         if (engine.getContext().hasResource(org.hl7.fhir.model.fml.StructureMap.class, sm.getUrl())) {
             engine.getContext()
                     .dropResource(
