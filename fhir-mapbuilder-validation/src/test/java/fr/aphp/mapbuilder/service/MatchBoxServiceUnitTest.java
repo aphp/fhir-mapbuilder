@@ -15,6 +15,8 @@ import fr.aphp.mapbuilder.model.ParsingError;
 import fr.aphp.mapbuilder.model.TransformationError;
 import fr.aphp.mapbuilder.model.ValidationError;
 import fr.aphp.mapbuilder.packages.TestPackages;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.CountDownLatch;
@@ -188,6 +190,18 @@ class MatchBoxServiceUnitTest {
         when(engine.parseMap(anyString())).thenThrow(new IllegalStateException("/home/alice/secret"));
 
         assertThatThrownBy(() -> service.parse(source.toString())).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void parse_reportsAnEngineReadFailure_asAnUncheckedIOException(@TempDir Path tmp) throws Exception {
+        // Not a map error: the controller answers it as "internal" (ADR 0008)
+        Path source = Files.writeString(tmp.resolve("map.fml"), "map \"x\" = \"x\"");
+        IOException readFailure = new IOException("cannot read an imported resource");
+        when(engine.parseMap(anyString())).thenThrow(readFailure);
+
+        assertThatThrownBy(() -> service.parse(source.toString()))
+                .isInstanceOf(UncheckedIOException.class)
+                .hasCause(readFailure);
     }
 
     @Test

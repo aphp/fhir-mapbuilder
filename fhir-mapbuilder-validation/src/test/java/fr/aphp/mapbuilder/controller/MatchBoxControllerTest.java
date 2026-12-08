@@ -21,6 +21,7 @@ import fr.aphp.mapbuilder.packages.PackageId;
 import fr.aphp.mapbuilder.packages.PackageLoad;
 import fr.aphp.mapbuilder.service.MatchBoxService;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.List;
 import org.hl7.fhir.r4.model.StructureMap;
 import org.junit.jupiter.api.Test;
@@ -129,6 +130,15 @@ class MatchBoxControllerTest {
     }
 
     // ---- /api/matchbox/parse --------------------------------------------------
+
+    @Test
+    void parse_answers500WithAnInternalProblem_whenTheEngineCannotReadDuringTheParse() throws Exception {
+        // The service turns an engine read failure into an UncheckedIOException: a server failure, not a map error
+        when(matchBoxService.parse(anyString())).thenThrow(new UncheckedIOException(new IOException("io boom")));
+
+        expectInternalProblem(mockMvc.perform(get("/api/matchbox/parse").param("source", "map.fml")))
+                .andExpect(content().string(not(containsString("io boom"))));
+    }
 
     @Test
     void parse_answersTheStructureMapAsFhirJson_whenServiceSucceeds() throws Exception {

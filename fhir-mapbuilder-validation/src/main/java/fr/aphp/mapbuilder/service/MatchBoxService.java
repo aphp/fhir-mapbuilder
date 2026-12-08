@@ -95,7 +95,8 @@ public class MatchBoxService {
                 // Only the parser's FHIRException says something about the map; any other failure is the server's
                 throw parsingError(exception);
             } catch (IOException exception) {
-                // Answered as an internal error, as before: the operation may throw one checked type only
+                // The operation may throw one checked type only: a failed read inside it becomes an
+                // UncheckedIOException, which the controller answers as "internal" (ADR 0008)
                 throw new UncheckedIOException(exception);
             }
             register(engine, sm);
