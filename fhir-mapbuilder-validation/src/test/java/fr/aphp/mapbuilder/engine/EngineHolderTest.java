@@ -72,6 +72,28 @@ class EngineHolderTest {
     }
 
     @Test
+    void aPackageLoadStartedDuringAHold_waitsForItToBeClosed() throws Exception {
+        EngineHolder holder = new EngineHolder(() -> mock(MatchboxEngine.class), TestPackages.noSource());
+        CountDownLatch held = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+
+        Future<?> sequence = threads.submit(() -> {
+            try (EngineHolder.Hold hold = holder.hold()) {
+                held.countDown();
+                release.await();
+            }
+            return null;
+        });
+        held.await();
+        Future<?> load = threads.submit(() -> holder.replace(ig.toString()));
+
+        assertStillWaiting(load);
+        release.countDown();
+        sequence.get(5, TimeUnit.SECONDS);
+        load.get(5, TimeUnit.SECONDS);
+    }
+
+    @Test
     void aValidationRunStartedDuringAPackageLoad_waitsForTheLoad() throws Exception {
         CountDownLatch loadStarted = new CountDownLatch(1);
         CountDownLatch endLoad = new CountDownLatch(1);

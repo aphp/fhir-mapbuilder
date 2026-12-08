@@ -8,14 +8,13 @@ import fr.aphp.mapbuilder.model.ParsingError;
 import fr.aphp.mapbuilder.model.TransformationError;
 import fr.aphp.mapbuilder.model.ValidationError;
 import fr.aphp.mapbuilder.packages.PackageLoad;
-import fr.aphp.mapbuilder.utils.FileUtils;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -26,6 +25,7 @@ import org.hl7.fhir.r4.formats.JsonParser;
 import org.hl7.fhir.r4.model.StructureMap;
 import org.hl7.fhir.services.fhirpath.FHIRLexer;
 import org.hl7.fhir.utilities.validation.ValidationMessage;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -34,51 +34,54 @@ public class MatchBoxService {
     private static final Pattern LEXER_POSITION_PREFIX = Pattern.compile("^Error @\\d+, \\d+: ");
 
     private final EngineHolder engineHolder;
+    private final Clock clock;
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(MatchBoxService.class);
 
-    private String paramsPath;
-    private String resultPath;
-    private String qualityAssessmentPath;
-
+    @Autowired
     public MatchBoxService(EngineHolder engineHolder) {
-        this.engineHolder = engineHolder;
+        this(engineHolder, Clock.systemDefaultZone());
     }
 
-    // method that set path to files for each case with a datetime formated
-    public void setPaths(String outputPath) throws IOException {
-        if (outputPath == null) {
-            log.error("outputPath is null!");
-            return; // You should exit early to prevent null usage below
+    // The clock names the files of each run
+    MatchBoxService(EngineHolder engineHolder, Clock clock) {
+        this.engineHolder = engineHolder;
+        this.clock = clock;
+    }
+
+    /**
+     * A validation run: compiles the FML, validates the StructureMap, then transforms the data with it, and leaves its
+     * files in the output folder. Its state is its own, so runs may be called concurrently. It keeps the engine from
+     * the parse to the transformation: a package load waits for the whole run (ADR 0011).
+     */
+    public RunResult run(String source, String data, String outputFolder)
+            throws ParsingError, FileUnreadableError, ValidationError, TransformationError, IOException {
+        try (EngineHolder.Hold held = engineHolder.hold()) {
+            // Named once it has the engine: a run that waited for a package load starts when the load ends
+            RunFiles files = RunFiles.startingNow(outputFolder, clock);
+            StructureMap structureMap = compile(source, files);
+            List<ValidationMessage> qualityReport = validate(structureMap, files);
+            String transformationResult = transform(structureMap, data, files);
+            log.info("All files can be found inside {}", files.folder());
+            return new RunResult(
+                    structureMap,
+                    transformationResult,
+                    qualityReport,
+                    files.paramsLog(),
+                    files.result(),
+                    files.writtenQualityReport());
         }
-
-        String folder = FileUtils.createOrRetrieveFolderPath(outputPath);
-        String dateTime = FileUtils.generateDateTimeFormatForPath();
-
-        paramsPath = Paths.get(folder, dateTime + "_params.log").toString();
-        resultPath = Paths.get(folder, dateTime + "_result.json").toString();
-        qualityAssessmentPath = Paths.get(folder, dateTime + "_qa.json").toString();
     }
 
     // A parse error passes through as is: it carries the position the extension shows (ADR 0008)
-    public StructureMap compile(String source) throws ParsingError, FileUnreadableError, IOException {
+    private StructureMap compile(String source, RunFiles files) throws ParsingError, FileUnreadableError, IOException {
         log.info("Start Compiling fml");
         StructureMap sm = parse(source);
-        if (sm == null) {
-            log.error("StructureMap is null!");
-            return null;
-        }
-
-        FileUtils.writeFile(paramsPath, "FML : \n\n" + sm + "\n\n", false);
+        files.createParamsLog("FML : \n\n" + sm + "\n\n");
         log.info("End compiling");
         return sm;
     }
 
-    public StructureMap parse(String source) throws ParsingError, FileUnreadableError, IOException {
-        if (source == null) {
-            log.error("Source is null!");
-            return null;
-        }
-
+    public StructureMap parse(String source) throws ParsingError, FileUnreadableError {
         String content;
         try {
             content = Files.readString(Path.of(source));
@@ -119,32 +122,32 @@ public class MatchBoxService {
         return new ParsingError("Error during parsing process: " + message, detail, line, column, exception);
     }
 
-    // method that validate structureMap passed when called
-    public void validate(StructureMap structureMap) throws ValidationError {
+    // The quality report: the validator's messages on the StructureMap, written when it has any
+    private List<ValidationMessage> validate(StructureMap structureMap, RunFiles files) throws ValidationError {
         try {
             final List<ValidationMessage> messages = new ArrayList<>();
 
             final String json = new JsonParser().composeString(structureMap);
             final ByteArrayInputStream stream = new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8));
 
-            final List<ValidationMessage> validate = engineHolder.withEngine(engine -> {
+            final List<ValidationMessage> qualityReport = engineHolder.withEngine(engine -> {
                 engine.getValidator(FhirFormat.JSON)
                         .validate(null, messages, stream, FhirFormat.JSON, new ArrayList<>());
                 return engine.filterValidationMessages(messages);
             });
 
-            // Write the json to a file to ensure the persistence of the information if we need to persist information
-            if (!messages.isEmpty()) {
-                FileUtils.writeFile(qualityAssessmentPath, FileUtils.serializeListObject(validate), false);
+            if (!qualityReport.isEmpty()) {
+                files.writeQualityReport(qualityReport);
             }
+            return qualityReport;
 
         } catch (Exception exception) {
             throw new ValidationError("Error during validation process", exception);
         }
     }
 
-    // method that transform the data send in args with engine and structureMap give in parameters
-    public void transform(final StructureMap structureMap, String data, String output)
+    // The data transformed with the StructureMap, written to the result file
+    private String transform(final StructureMap structureMap, String data, RunFiles files)
             throws TransformationError, FileUnreadableError, IOException {
         log.info("Start data transformation");
         final String stringData;
@@ -156,7 +159,7 @@ public class MatchBoxService {
         }
 
         // Writing to the output folder is not part of the transformation: its failures are the server's (ADR 0004)
-        FileUtils.writeFile(this.paramsPath, "DATA : \n\n" + stringData, true);
+        files.appendToParamsLog("DATA : \n\n" + stringData);
 
         final String result;
         try {
@@ -167,22 +170,22 @@ public class MatchBoxService {
             throw serverFailure;
         } catch (Exception | Error exception) {
             // The engine refuses some maps with a bare java.lang.Error ("Cannot set property X on Y", #296)
-            throw transformationError(exception);
+            throw transformationError(exception, files);
         }
-        FileUtils.writeFile(this.resultPath, result, false);
+        files.writeResult(result);
 
         log.info("End of transformation");
-        log.info("All files can be found inside " + FileUtils.createOrRetrieveFolderPath(output));
+        return result;
     }
 
     // The engine's failure stays the error the user sees; failing to record it in the result file must not hide it
-    private TransformationError transformationError(Throwable exception) {
+    private static TransformationError transformationError(Throwable exception, RunFiles files) {
         TransformationError error = new TransformationError(
                 Objects.requireNonNullElse(
                         exception.getMessage(), "The engine could not transform the data with the map."),
                 exception);
         try {
-            FileUtils.writeFile(this.resultPath, "Error during transformation process: " + exception, false);
+            files.writeResult("Error during transformation process: " + exception);
         } catch (IOException writeFailure) {
             error.addSuppressed(writeFailure);
         }

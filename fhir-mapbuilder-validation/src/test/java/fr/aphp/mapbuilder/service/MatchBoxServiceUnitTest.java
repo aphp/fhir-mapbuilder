@@ -1,11 +1,12 @@
 package fr.aphp.mapbuilder.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -15,10 +16,19 @@ import fr.aphp.mapbuilder.model.ParsingError;
 import fr.aphp.mapbuilder.model.TransformationError;
 import fr.aphp.mapbuilder.model.ValidationError;
 import fr.aphp.mapbuilder.packages.TestPackages;
+import fr.aphp.mapbuilder.utils.FileUtils;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -26,8 +36,11 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.hl7.fhir.exceptions.FHIRException;
+import org.hl7.fhir.model.utilities.formats.FhirFormat;
 import org.hl7.fhir.r4.model.StructureMap;
 import org.hl7.fhir.standalone.context.SimpleWorkerContext;
+import org.hl7.fhir.utilities.validation.ValidationMessage;
+import org.hl7.fhir.validation.instance.InstanceValidator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,17 +49,24 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
- * Branch and edge coverage for {@link MatchBoxService} that the real-engine
- * {@link MatchBoxServiceIntegrationTest} does not reach: null guards and the
- * {@code validate} failure path.
+ * Branch and edge coverage for {@link MatchBoxService} that the real-engine {@link MatchBoxServiceIntegrationTest} does
+ * not reach: engine failures, quality findings and concurrency, on a mocked engine.
  */
 @ExtendWith(MockitoExtension.class)
 class MatchBoxServiceUnitTest {
 
+    private static final String MAP_URL = "http://example.org/map";
+
     @Mock
     MatchboxEngine engine;
 
+    @Mock
+    InstanceValidator validator;
+
     MatchBoxService service;
+    Path source;
+    Path data;
+    Path out;
 
     @BeforeEach
     void init() {
@@ -54,43 +74,195 @@ class MatchBoxServiceUnitTest {
     }
 
     @Test
-    void setPaths_returnsEarly_whenOutputPathIsNull() {
-        assertThatCode(() -> service.setPaths(null)).doesNotThrowAnyException();
-    }
-
-    @Test
-    void parse_returnsNull_whenSourceIsNull() throws Exception {
-        assertThat(service.parse(null)).isNull();
-    }
-
-    @Test
-    void compile_returnsNull_whenParseYieldsNull() throws Exception {
-        // source == null -> parse() returns null -> compile() sees a null StructureMap
-        assertThat(service.compile(null)).isNull();
-    }
-
-    @Test
-    void transform_doesNotReportAnOutputWriteFailure_asATransformationError(@TempDir Path tmp) throws Exception {
+    void run_doesNotReportAnOutputWriteFailure_asATransformationError(@TempDir Path tmp) throws Exception {
         // ADR 0004 / 0008: only the engine's own failure is a domain error; an I/O failure on the output folder is not,
         // and its text (which names the path) must not reach the response as a "transformation" problem.
-        Path data = Files.writeString(tmp.resolve("input.json"), "{}");
-        service.setPaths(tmp.resolve("out").toString()); // the params file is never created, so appending to it fails
+        Path map = Files.writeString(tmp.resolve("map.fml"), "map");
+        Path input = Files.writeString(tmp.resolve("input.json"), "{}");
+        Path notAFolder = Files.writeString(tmp.resolve("out"), "a file where the output folder should be");
 
-        assertThatThrownBy(() -> service.transform(new StructureMap(), data.toString(), tmp.toString()))
-                .isInstanceOf(java.nio.file.NoSuchFileException.class);
+        assertThatThrownBy(() -> service.run(map.toString(), input.toString(), notAFolder.toString()))
+                .isInstanceOf(IOException.class);
     }
 
     @Test
-    void transform_reportsAnEngineError_asATransformationError(@TempDir Path tmp) throws Exception {
+    void runsIntoTheSameFolderWithinTheSameSecond_writeDistinctFiles(@TempDir Path tmp) throws Exception {
+        service = new MatchBoxService(
+                new EngineHolder(() -> engine, TestPackages.noSource()),
+                Clock.fixed(Instant.parse("2026-12-08T10:15:30Z"), ZoneOffset.UTC));
+        aMapThatValidates(tmp);
+        // The engine's result is the data it was given, so each result file shows which run wrote it
+        when(engine.transform(anyString(), eq(true), eq(MAP_URL), eq(true)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        Path otherData = Files.writeString(tmp.resolve("other.json"), "{\"other\": true}");
+
+        RunResult first = service.run(source.toString(), data.toString(), out.toString());
+        RunResult second = service.run(source.toString(), otherData.toString(), out.toString());
+        RunResult third = service.run(source.toString(), data.toString(), out.toString());
+
+        assertThat(first.resultFile())
+                .hasFileName("2026_12_08_10_15_30_result.json")
+                .hasContent("{}");
+        assertThat(second.resultFile())
+                .hasFileName("2026_12_08_10_15_30-2_result.json")
+                .hasContent("{\"other\": true}");
+        assertThat(third.resultFile()).hasFileName("2026_12_08_10_15_30-3_result.json");
+        assertThat(second.paramsLogFile()).hasFileName("2026_12_08_10_15_30-2_params.log");
+        assertThat(Files.readString(first.paramsLogFile())).doesNotContain("other");
+        assertThat(Files.readString(second.paramsLogFile())).contains("{\"other\": true}");
+    }
+
+    @Test
+    void twoRunsStartedConcurrently_intoDifferentFolders_eachWriteTheirOwnFiles(@TempDir Path tmp) throws Exception {
+        aMapThatValidates(tmp);
+        validatorFinds(new ValidationMessage().setMessage("Unknown code"));
+        when(engine.transform(anyString(), eq(true), eq(MAP_URL), eq(true)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        Path dataA = Files.writeString(tmp.resolve("a.json"), "{\"run\": \"a\"}");
+        Path dataB = Files.writeString(tmp.resolve("b.json"), "{\"run\": \"b\"}");
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService threads = Executors.newFixedThreadPool(2);
+        try {
+            Future<RunResult> runA = threads.submit(() -> {
+                start.await();
+                return service.run(
+                        source.toString(), dataA.toString(), tmp.resolve("a").toString());
+            });
+            Future<RunResult> runB = threads.submit(() -> {
+                start.await();
+                return service.run(
+                        source.toString(), dataB.toString(), tmp.resolve("b").toString());
+            });
+            start.countDown();
+
+            assertOwnFiles(runA.get(5, TimeUnit.SECONDS), tmp.resolve("a"), "{\"run\": \"a\"}", "\"b\"");
+            assertOwnFiles(runB.get(5, TimeUnit.SECONDS), tmp.resolve("b"), "{\"run\": \"b\"}", "\"a\"");
+        } finally {
+            threads.shutdownNow();
+        }
+    }
+
+    private static void assertOwnFiles(RunResult run, Path folder, String data, String otherRun) throws IOException {
+        try (var files = Files.list(folder)) {
+            assertThat(files.toList())
+                    .containsExactlyInAnyOrder(
+                            run.paramsLogFile(),
+                            run.resultFile(),
+                            run.qualityReportFile().orElseThrow());
+        }
+        assertThat(run.resultFile()).hasContent(data);
+        assertThat(Files.readString(run.paramsLogFile())).contains(data).doesNotContain(otherRun);
+    }
+
+    @Test
+    void aPackageLoadStartedDuringAValidationRun_waitsForTheWholeRun(@TempDir Path tmp) throws Exception {
+        // A load must not slip between two steps of a run: the transformation would use another engine (ADR 0011)
+        List<String> events = Collections.synchronizedList(new ArrayList<>());
+        AtomicInteger enginesBuilt = new AtomicInteger();
+        EngineHolder holder = new EngineHolder(
+                () -> {
+                    if (enginesBuilt.getAndIncrement() == 0) {
+                        return engine;
+                    }
+                    events.add("new engine");
+                    return mock(MatchboxEngine.class);
+                },
+                TestPackages.noSource());
+        service = new MatchBoxService(holder);
+        aMapThatValidates(tmp);
+        CountDownLatch validating = new CountDownLatch(1);
+        CountDownLatch endValidation = new CountDownLatch(1);
+        doAnswer(invocation -> {
+                    validating.countDown();
+                    endValidation.await();
+                    return null;
+                })
+                .when(validator)
+                .validate(any(), anyList(), any(InputStream.class), any(FhirFormat.class), anyList());
+        when(engine.transform(anyString(), eq(true), eq(MAP_URL), eq(true))).thenAnswer(invocation -> {
+            events.add("transform");
+            return "{}";
+        });
+        Path ig = Files.write(
+                tmp.resolve("ig.tgz"),
+                TestPackages.tgz(Map.of("package.json", TestPackages.manifest("my.ig", "0.1.0"))));
+        ExecutorService threads = Executors.newFixedThreadPool(2);
+        try {
+            Future<RunResult> run =
+                    threads.submit(() -> service.run(source.toString(), data.toString(), out.toString()));
+            validating.await();
+            Future<?> load = threads.submit(() -> holder.replace(ig.toString()));
+
+            Thread.sleep(300);
+            assertThat(load).isNotDone();
+            endValidation.countDown();
+
+            run.get(5, TimeUnit.SECONDS);
+            load.get(5, TimeUnit.SECONDS);
+            assertThat(events).containsExactly("transform", "new engine");
+        } finally {
+            threads.shutdownNow();
+        }
+    }
+
+    @Test
+    void run_returnsTheQualityReportItWrote(@TempDir Path tmp) throws Exception {
+        aMapThatValidates(tmp);
+        ValidationMessage finding =
+                new ValidationMessage().setMessage("Unknown code").setRuleDate("2023-03-01");
+        validatorFinds(finding);
+        when(engine.transform(anyString(), eq(true), eq(MAP_URL), eq(true)))
+                .thenReturn("{\"resourceType\":\"Patient\"}");
+
+        RunResult run = service.run(source.toString(), data.toString(), out.toString());
+
+        assertThat(run.qualityReport()).singleElement().isSameAs(finding);
+        assertThat(run.qualityReportFile())
+                .hasValueSatisfying(qa -> assertThat(qa)
+                        .hasFileName(run.resultFile().getFileName().toString().replace("_result.json", "_qa.json"))
+                        .hasContent(FileUtils.serializeListObject(List.of(finding))));
+    }
+
+    @Test
+    void run_withoutQualityFindings_writesNoQualityReport(@TempDir Path tmp) throws Exception {
+        aMapThatValidates(tmp);
+        when(engine.transform(anyString(), eq(true), eq(MAP_URL), eq(true)))
+                .thenReturn("{\"resourceType\":\"Patient\"}");
+
+        RunResult run = service.run(source.toString(), data.toString(), out.toString());
+
+        assertThat(run.qualityReport()).isEmpty();
+        assertThat(run.qualityReportFile()).isEmpty();
+        try (var files = Files.list(out)) {
+            assertThat(files.map(f -> f.getFileName().toString())).noneMatch(name -> name.endsWith("_qa.json"));
+        }
+    }
+
+    @Test
+    void run_whoseFindingsTheEngineFiltersOut_writesNoQualityReport(@TempDir Path tmp) throws Exception {
+        aMapThatValidates(tmp);
+        validatorFinds(new ValidationMessage().setMessage("A message the engine does not report"));
+        when(engine.filterValidationMessages(any())).thenReturn(List.of());
+        when(engine.transform(anyString(), eq(true), eq(MAP_URL), eq(true))).thenReturn("{}");
+
+        RunResult run = service.run(source.toString(), data.toString(), out.toString());
+
+        assertThat(run.qualityReport()).isEmpty();
+        assertThat(run.qualityReportFile()).isEmpty();
+        try (var files = Files.list(out)) {
+            assertThat(files.map(f -> f.getFileName().toString())).noneMatch(name -> name.endsWith("_qa.json"));
+        }
+    }
+
+    @Test
+    void run_reportsAnEngineError_asATransformationError(@TempDir Path tmp) throws Exception {
         // #296: matchbox-engine refuses some maps with a bare java.lang.Error ("Cannot set property X on Y"). It is
         // the map's error, so it is a "transformation" problem (ADR 0008), and its text goes to the result file.
-        Path out = tmp.resolve("out");
-        StructureMap sm = compileAMap(tmp, out);
-        Path data = Files.writeString(tmp.resolve("input.json"), "{}");
-        when(engine.transform(anyString(), eq(true), eq("http://example.org/map"), eq(true)))
+        aMapThatValidates(tmp);
+        when(engine.transform(anyString(), eq(true), eq(MAP_URL), eq(true)))
                 .thenThrow(new Error("Cannot set property not_a_column on omop-person"));
 
-        assertThatThrownBy(() -> service.transform(sm, data.toString(), out.toString()))
+        assertThatThrownBy(() -> service.run(source.toString(), data.toString(), out.toString()))
                 .isInstanceOf(TransformationError.class)
                 .hasMessage("Cannot set property not_a_column on omop-person");
         try (var files = Files.list(out)) {
@@ -102,51 +274,56 @@ class MatchBoxServiceUnitTest {
     }
 
     @Test
-    void transform_letsAVirtualMachineErrorThrough_asAServerFailure(@TempDir Path tmp) throws Exception {
+    void run_letsAVirtualMachineErrorThrough_asAServerFailure(@TempDir Path tmp) throws Exception {
         // An exhausted JVM is the server's failure, not the map's: it stays "internal" (ADR 0008, #296)
-        Path out = tmp.resolve("out");
-        StructureMap sm = compileAMap(tmp, out);
-        Path data = Files.writeString(tmp.resolve("input.json"), "{}");
-        when(engine.transform(anyString(), eq(true), eq("http://example.org/map"), eq(true)))
-                .thenThrow(new StackOverflowError());
+        aMapThatValidates(tmp);
+        when(engine.transform(anyString(), eq(true), eq(MAP_URL), eq(true))).thenThrow(new StackOverflowError());
 
-        assertThatThrownBy(() -> service.transform(sm, data.toString(), out.toString()))
+        assertThatThrownBy(() -> service.run(source.toString(), data.toString(), out.toString()))
                 .isInstanceOf(StackOverflowError.class);
     }
 
     @Test
-    void transform_letsALinkageErrorThrough_asAServerFailure(@TempDir Path tmp) throws Exception {
+    void run_letsALinkageErrorThrough_asAServerFailure(@TempDir Path tmp) throws Exception {
         // A class missing from the classpath is the server's failure, not the map's (ADR 0008, #296)
-        Path out = tmp.resolve("out");
-        StructureMap sm = compileAMap(tmp, out);
-        Path data = Files.writeString(tmp.resolve("input.json"), "{}");
-        when(engine.transform(anyString(), eq(true), eq("http://example.org/map"), eq(true)))
+        aMapThatValidates(tmp);
+        when(engine.transform(anyString(), eq(true), eq(MAP_URL), eq(true)))
                 .thenThrow(new NoClassDefFoundError("org/hl7/fhir/Missing"));
 
-        assertThatThrownBy(() -> service.transform(sm, data.toString(), out.toString()))
+        assertThatThrownBy(() -> service.run(source.toString(), data.toString(), out.toString()))
                 .isInstanceOf(NoClassDefFoundError.class);
     }
 
     @Test
-    void transform_letsAnAssertionErrorThrough_asAServerFailure(@TempDir Path tmp) throws Exception {
+    void run_letsAnAssertionErrorThrough_asAServerFailure(@TempDir Path tmp) throws Exception {
         // A broken assertion inside the engine is a bug of the server, not of the map (ADR 0008, #296)
-        Path out = tmp.resolve("out");
-        StructureMap sm = compileAMap(tmp, out);
-        Path data = Files.writeString(tmp.resolve("input.json"), "{}");
-        when(engine.transform(anyString(), eq(true), eq("http://example.org/map"), eq(true)))
+        aMapThatValidates(tmp);
+        when(engine.transform(anyString(), eq(true), eq(MAP_URL), eq(true)))
                 .thenThrow(new AssertionError("unexpected state"));
 
-        assertThatThrownBy(() -> service.transform(sm, data.toString(), out.toString()))
+        assertThatThrownBy(() -> service.run(source.toString(), data.toString(), out.toString()))
                 .isInstanceOf(AssertionError.class);
     }
 
-    // Sets the output paths and compiles a map, which creates the params file that transform appends to
-    private StructureMap compileAMap(Path tmp, Path out) throws Exception {
-        service.setPaths(out.toString());
-        Path source = Files.writeString(tmp.resolve("map.fml"), "map");
-        when(engine.parseMap(anyString())).thenReturn(new StructureMap().setUrl("http://example.org/map"));
+    // The validator reports the finding on every map it validates
+    private void validatorFinds(ValidationMessage finding) {
+        doAnswer(invocation -> {
+                    invocation.<List<ValidationMessage>>getArgument(1).add(finding);
+                    return null;
+                })
+                .when(validator)
+                .validate(any(), anyList(), any(InputStream.class), any(FhirFormat.class), anyList());
+        when(engine.filterValidationMessages(any())).thenAnswer(invocation -> invocation.getArgument(0));
+    }
+
+    // A map the engine parses and validates without findings, with its data and output folder
+    private void aMapThatValidates(Path tmp) throws Exception {
+        source = Files.writeString(tmp.resolve("map.fml"), "map");
+        data = Files.writeString(tmp.resolve("input.json"), "{}");
+        out = tmp.resolve("out");
+        when(engine.parseMap(anyString())).thenReturn(new StructureMap().setUrl(MAP_URL));
         when(engine.getContext()).thenReturn(mock(SimpleWorkerContext.class));
-        return service.compile(source.toString());
+        when(engine.getValidator(any())).thenReturn(validator);
     }
 
     @Test
@@ -216,10 +393,11 @@ class MatchBoxServiceUnitTest {
     }
 
     @Test
-    void validate_wrapsEngineFailureInValidationError() throws Exception {
+    void run_wrapsAValidationEngineFailureInValidationError(@TempDir Path tmp) throws Exception {
+        aMapThatValidates(tmp);
         when(engine.getValidator(any())).thenThrow(new FHIRException("boom"));
 
-        assertThatThrownBy(() -> service.validate(new StructureMap()))
+        assertThatThrownBy(() -> service.run(source.toString(), data.toString(), out.toString()))
                 .isInstanceOf(ValidationError.class)
                 .hasRootCauseMessage("boom"); // #288: the engine's exception reaches the log
     }

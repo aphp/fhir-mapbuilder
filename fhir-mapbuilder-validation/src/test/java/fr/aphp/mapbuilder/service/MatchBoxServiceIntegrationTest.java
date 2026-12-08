@@ -10,11 +10,12 @@ import fr.aphp.mapbuilder.model.FileUnreadableError;
 import fr.aphp.mapbuilder.model.ParsingError;
 import fr.aphp.mapbuilder.model.TransformationError;
 import fr.aphp.mapbuilder.packages.TestPackages;
+import fr.aphp.mapbuilder.utils.FileUtils;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import org.hl7.fhir.r4.model.StructureMap;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -49,7 +50,6 @@ class MatchBoxServiceIntegrationTest {
         // tiny.map with the "->" of the rule on line 7 removed
         brokenFml = copyResource("integration/broken-syntax.map", "broken-syntax.map");
         inputJson = copyResource("integration/input.json", "input.json");
-        service.setPaths(outDir.toString());
     }
 
     private String copyResource(String classpath, String name) throws IOException {
@@ -74,14 +74,24 @@ class MatchBoxServiceIntegrationTest {
     }
 
     @Test
-    void compile_parsesFmlIntoAStructureMap() throws Exception {
-        StructureMap sm = service.compile(fml);
+    void run_returnsTheResultAndTheQualityReportItWrote(@TempDir Path out) throws Exception {
+        RunResult run = service.run(fml, inputJson, out.toString());
 
-        assertThat(sm).isNotNull();
-        assertThat(sm.getUrl()).isEqualTo(MAP_URL);
-        try (var files = Files.list(outDir)) {
-            assertThat(files.anyMatch(p -> p.toString().endsWith("_params.log")))
-                    .isTrue();
+        assertThat(run.structureMap().getUrl()).isEqualTo(MAP_URL);
+        assertThat((String) JsonPath.read(run.transformationResult(), "$.gender"))
+                .isEqualTo("female");
+        assertThat(run.resultFile()).hasContent(run.transformationResult());
+        assertThat(run.paramsLogFile().getFileName().toString())
+                .matches("\\d{4}_\\d{2}_\\d{2}_\\d{2}_\\d{2}_\\d{2}_params\\.log");
+        assertThat(Files.readString(run.paramsLogFile())).startsWith("FML : ").contains("DATA : ");
+        // The quality report file is written when the validator has something to say, and holds what the run returns
+        run.qualityReportFile()
+                .ifPresent(qa -> assertThat(qa).hasContent(FileUtils.serializeListObject(run.qualityReport())));
+        try (var files = Files.list(out)) {
+            assertThat(files.toList())
+                    .containsExactlyInAnyOrderElementsOf(Stream.concat(
+                                    Stream.of(run.paramsLogFile(), run.resultFile()), run.qualityReportFile().stream())
+                            .toList());
         }
     }
 
@@ -100,28 +110,15 @@ class MatchBoxServiceIntegrationTest {
     }
 
     @Test
-    void validate_runsWithoutThrowing_forACompiledMap() throws Exception {
-        StructureMap sm = service.compile(fml);
-        service.validate(sm);
-    }
+    void run_appliesTheMapAndWritesTheResult(@TempDir Path out) throws Exception {
+        String result =
+                Files.readString(service.run(fml, inputJson, out.toString()).resultFile());
 
-    @Test
-    void transform_appliesTheMapAndWritesTheResult() throws Exception {
-        StructureMap sm = service.compile(fml);
-        service.transform(sm, inputJson, outDir.toString());
-
-        Path result;
-        try (var files = Files.list(outDir)) {
-            result = files.filter(p -> p.toString().endsWith("_result.json"))
-                    .findFirst()
-                    .orElseThrow();
-        }
-        String out = Files.readString(result);
-        assertThat((String) JsonPath.read(out, "$.resourceType")).isEqualTo("Patient");
-        assertThat((String) JsonPath.read(out, "$.id")).isEqualTo("pat1");
-        assertThat((String) JsonPath.read(out, "$.gender")).isEqualTo("female");
-        assertThat((Boolean) JsonPath.read(out, "$.active")).isTrue();
-        assertThat((String) JsonPath.read(out, "$.birthDate")).isEqualTo("1985-03-12");
+        assertThat((String) JsonPath.read(result, "$.resourceType")).isEqualTo("Patient");
+        assertThat((String) JsonPath.read(result, "$.id")).isEqualTo("pat1");
+        assertThat((String) JsonPath.read(result, "$.gender")).isEqualTo("female");
+        assertThat((Boolean) JsonPath.read(result, "$.active")).isTrue();
+        assertThat((String) JsonPath.read(result, "$.birthDate")).isEqualTo("1985-03-12");
     }
 
     @Test
@@ -146,8 +143,8 @@ class MatchBoxServiceIntegrationTest {
     }
 
     @Test
-    void compile_reportsTheFmlSyntaxErrorWithItsPosition_andKeepsTheParserExceptionForTheLog() {
-        assertThatThrownBy(() -> service.compile(brokenFml))
+    void run_reportsTheFmlSyntaxErrorWithItsPosition_andKeepsTheParserExceptionForTheLog(@TempDir Path out) {
+        assertThatThrownBy(() -> service.run(brokenFml, inputJson, out.toString()))
                 .isInstanceOfSatisfying(ParsingError.class, error -> {
                     assertThat(error.getDetail()).isEqualTo("Found \"tgt\" expecting \";\"");
                     assertThat(error.getLine()).isEqualTo(7);
@@ -181,17 +178,16 @@ class MatchBoxServiceIntegrationTest {
     }
 
     @Test
-    void compile_reportsAnUnreadableSource() {
-        assertThatThrownBy(() -> service.compile(outDir.resolve("nope.map").toString()))
+    void run_reportsAnUnreadableSource(@TempDir Path out) {
+        assertThatThrownBy(() -> service.run(outDir.resolve("nope.map").toString(), inputJson, out.toString()))
                 .isInstanceOf(FileUnreadableError.class);
     }
 
     @Test
-    void transform_reportsTheEngineFailure_withItsMessageAndCause() throws Exception {
-        StructureMap sm = service.compile(fml);
+    void run_reportsTheEngineFailure_withItsMessageAndCause(@TempDir Path out) throws Exception {
         String badData = copyResource("integration/input-not-json.json", "input-not-json.json");
 
-        assertThatThrownBy(() -> service.transform(sm, badData, outDir.toString()))
+        assertThatThrownBy(() -> service.run(fml, badData, out.toString()))
                 .isInstanceOf(TransformationError.class)
                 .hasMessage(
                         "Error parsing JSON source: One or more parenthesis were not closed: [{] at Line 2 (path=[/id])")
@@ -199,10 +195,8 @@ class MatchBoxServiceIntegrationTest {
     }
 
     @Test
-    void transform_reportsAnUnreadableDataFile_withoutEchoingTheExceptionText() throws Exception {
-        StructureMap sm = service.compile(fml);
-        assertThatThrownBy(
-                        () -> service.transform(sm, outDir.resolve("nope.json").toString(), outDir.toString()))
+    void run_reportsAnUnreadableDataFile_withoutEchoingTheExceptionText(@TempDir Path out) {
+        assertThatThrownBy(() -> service.run(fml, outDir.resolve("nope.json").toString(), out.toString()))
                 .isInstanceOf(FileUnreadableError.class)
                 .hasMessage("The data file could not be read. See the validation server logs.")
                 .hasCauseInstanceOf(java.nio.file.NoSuchFileException.class);
