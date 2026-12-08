@@ -42,7 +42,7 @@ class ApiTokenAuthenticationTest {
     private MatchBoxService matchBoxService;
 
     @MockitoBean
-    private EngineHolder engines;
+    private EngineHolder engineHolder;
 
     @Test
     void api_returns401_whenTokenIsMissing() throws Exception {

@@ -33,15 +33,15 @@ public class MatchBoxService {
 
     private static final Pattern LEXER_POSITION_PREFIX = Pattern.compile("^Error @\\d+, \\d+: ");
 
-    private final EngineHolder engines;
+    private final EngineHolder engineHolder;
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(MatchBoxService.class);
 
     private String paramsPath;
     private String resultPath;
     private String qualityAssessmentPath;
 
-    public MatchBoxService(EngineHolder engines) {
-        this.engines = engines;
+    public MatchBoxService(EngineHolder engineHolder) {
+        this.engineHolder = engineHolder;
     }
 
     // method that set path to files for each case with a datetime formated
@@ -87,7 +87,7 @@ public class MatchBoxService {
         }
 
         // Parsing registers the map: the engine is written to, so the parse and the registration run as one operation
-        return engines.withEngine(engine -> {
+        return engineHolder.withEngine(engine -> {
             StructureMap sm;
             try {
                 sm = engine.parseMap(content);
@@ -126,7 +126,7 @@ public class MatchBoxService {
             final String json = new JsonParser().composeString(structureMap);
             final ByteArrayInputStream stream = new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8));
 
-            final List<ValidationMessage> validate = engines.withEngine(engine -> {
+            final List<ValidationMessage> validate = engineHolder.withEngine(engine -> {
                 engine.getValidator(FhirFormat.JSON)
                         .validate(null, messages, stream, FhirFormat.JSON, new ArrayList<>());
                 return engine.filterValidationMessages(messages);
@@ -159,7 +159,7 @@ public class MatchBoxService {
 
         final String result;
         try {
-            result = engines.withEngine(engine -> engine.transform(stringData, true, structureMap.getUrl(), true));
+            result = engineHolder.withEngine(engine -> engine.transform(stringData, true, structureMap.getUrl(), true));
         } catch (VirtualMachineError | LinkageError | AssertionError serverFailure) {
             // An exhausted JVM, a broken classpath or a failed assertion is the server's failure, not the map's: it
             // stays "internal" (ADR 0008)
@@ -190,7 +190,7 @@ public class MatchBoxService {
 
     /** A new engine with the IG package and its dependencies (ADR 0009); a failed load keeps the previous engine. */
     public PackageLoad resetAndLoadEngine(String packagePath) throws PackageUnloadableError {
-        return engines.replace(packagePath);
+        return engineHolder.replace(packagePath);
     }
 
     // A map parsed again replaces the one registered under its URL

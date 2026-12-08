@@ -9,15 +9,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class HealthController {
 
-    private final EngineHolder engines;
+    private final EngineHolder engineHolder;
 
-    public HealthController(EngineHolder engines) {
-        this.engines = engines;
+    public HealthController(EngineHolder engineHolder) {
+        this.engineHolder = engineHolder;
     }
 
     @GetMapping("/health")
     public ResponseEntity<String> health() {
-        if (engines.isReady()) {
+        if (engineHolder.isReady()) {
             String message = "Application is running and fully initialized!";
             return ResponseEntity.ok(message);
         } else {
