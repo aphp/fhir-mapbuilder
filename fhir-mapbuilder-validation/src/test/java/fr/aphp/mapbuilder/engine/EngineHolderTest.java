@@ -15,6 +15,8 @@ import fr.aphp.mapbuilder.packages.PackageId;
 import fr.aphp.mapbuilder.packages.TestPackages;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -148,6 +150,38 @@ class EngineHolderTest {
         endLoad.countDown();
         startup.get(5, TimeUnit.SECONDS);
         assertThat(holder.isReady()).isTrue();
+    }
+
+    @Test
+    void anOperationStartedDuringTheStartupLoad_waitsForEveryIg() throws Exception {
+        Path otherIg = Files.write(
+                tmp.resolve("other-ig.tgz"),
+                TestPackages.tgz(Map.of("package.json", TestPackages.manifest("other.ig", "0.1.0"))));
+        List<String> events = Collections.synchronizedList(new ArrayList<>());
+        CountDownLatch firstIgStarted = new CountDownLatch(1);
+        CountDownLatch endFirstIg = new CountDownLatch(1);
+        MatchboxEngine engine = mock(MatchboxEngine.class);
+        doAnswer(invocation -> {
+                    if (events.isEmpty()) {
+                        firstIgStarted.countDown();
+                        endFirstIg.await();
+                    }
+                    events.add("ig");
+                    return null;
+                })
+                .when(engine)
+                .loadPackage(any());
+        EngineHolder holder = new EngineHolder(() -> engine, TestPackages.noSource());
+
+        Future<?> startup = threads.submit(() -> holder.loadAtStartup(List.of(ig.toString(), otherIg.toString())));
+        firstIgStarted.await();
+        Future<?> operation = threads.submit(() -> holder.withEngine(current -> events.add("operation")));
+        assertStillWaiting(operation);
+        endFirstIg.countDown();
+
+        startup.get(5, TimeUnit.SECONDS);
+        operation.get(5, TimeUnit.SECONDS);
+        assertThat(events).containsExactly("ig", "ig", "operation");
     }
 
     // An engine whose package load signals that it started, then waits to be let through

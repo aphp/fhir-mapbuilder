@@ -57,9 +57,11 @@ public class EngineHolder {
 
     /**
      * Startup (-ig): loads each IG into the current engine, then marks the engine ready, even when an IG failed. A
-     * package that cannot be loaded is logged, and the server still starts.
+     * package that cannot be loaded is logged, and the server still starts. The lock is held for the whole load, so no
+     * other operation runs between two IGs.
      */
     public void loadAtStartup(List<String> igs) {
+        lock.lock();
         try {
             log.info("Initializing Packages. Memory Info: {}", VersionUtil.getMemory());
             if (igs.isEmpty()) {
@@ -67,7 +69,7 @@ public class EngineHolder {
             }
             for (String ig : igs) {
                 try {
-                    PackageLoad load = withEngine(current -> packages.load(current, ig));
+                    PackageLoad load = packages.load(engine, ig);
                     log.info("Packages loaded: {}, missing: {}", load.loaded(), load.missing());
                 } catch (PackageUnloadableError e) {
                     log.error("Error loading package. IG path: {}", ig, e);
@@ -75,6 +77,7 @@ public class EngineHolder {
             }
         } finally {
             ready = true;
+            lock.unlock();
         }
     }
 
