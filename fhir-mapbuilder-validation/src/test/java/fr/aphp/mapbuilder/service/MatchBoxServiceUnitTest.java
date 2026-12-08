@@ -17,6 +17,12 @@ import fr.aphp.mapbuilder.model.ValidationError;
 import fr.aphp.mapbuilder.packages.TestPackages;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.hl7.fhir.exceptions.FHIRException;
 import org.hl7.fhir.r4.model.StructureMap;
 import org.hl7.fhir.standalone.context.SimpleWorkerContext;
@@ -139,6 +145,40 @@ class MatchBoxServiceUnitTest {
         when(engine.parseMap(anyString())).thenReturn(new StructureMap().setUrl("http://example.org/map"));
         when(engine.getContext()).thenReturn(mock(SimpleWorkerContext.class));
         return service.compile(source.toString());
+    }
+
+    @Test
+    void aParseStartedDuringAnotherParse_waitsForItToEnd(@TempDir Path tmp) throws Exception {
+        // Parsing registers the map, so it writes to the engine: two parses never run on it at once (ADR 0011)
+        Path source = Files.writeString(tmp.resolve("map.fml"), "map");
+        CountDownLatch firstParseStarted = new CountDownLatch(1);
+        CountDownLatch endFirstParse = new CountDownLatch(1);
+        AtomicInteger parsesStarted = new AtomicInteger();
+        when(engine.getContext()).thenReturn(mock(SimpleWorkerContext.class));
+        when(engine.parseMap(anyString())).thenAnswer(invocation -> {
+            if (parsesStarted.incrementAndGet() == 1) {
+                firstParseStarted.countDown();
+                endFirstParse.await();
+            }
+            return new StructureMap().setUrl("http://example.org/map");
+        });
+        ExecutorService threads = Executors.newFixedThreadPool(2);
+        try {
+            Future<StructureMap> first = threads.submit(() -> service.parse(source.toString()));
+            firstParseStarted.await();
+            Future<StructureMap> second = threads.submit(() -> service.parse(source.toString()));
+
+            Thread.sleep(300);
+            assertThat(second).isNotDone();
+            assertThat(parsesStarted).hasValue(1);
+
+            endFirstParse.countDown();
+            assertThat(first.get(5, TimeUnit.SECONDS)).isNotNull();
+            assertThat(second.get(5, TimeUnit.SECONDS)).isNotNull();
+            assertThat(parsesStarted).hasValue(2);
+        } finally {
+            threads.shutdownNow();
+        }
     }
 
     @Test
