@@ -41,6 +41,50 @@ export function edgesJoining(scene: Scene, from: Port, to: Port): Edge[] {
 
 const EPSILON = 0.5;
 
+/**
+ * The input columns of a group diagram (#336): the source inputs left-aligned on the scene's left edge, the target
+ * inputs right-aligned on its right edge.
+ */
+export function assertInputColumns(scene: Scene): void {
+    const left = Math.min(...scene.boxes.map((box) => box.x));
+    const right = Math.max(...scene.boxes.map((box) => box.x + box.width));
+    for (const box of boxesOf(scene, "source")) {
+        assert.ok(Math.abs(box.x - left) <= EPSILON, `${box.label} is not in the source column`);
+    }
+    for (const box of boxesOf(scene, "target")) {
+        assert.ok(Math.abs(box.x + box.width - right) <= EPSILON, `${box.label} is not in the target column`);
+    }
+}
+
+/** How many times a segment of one edge crosses a segment of another, where neither ends. */
+export function crossingsOf(scene: Scene): number {
+    const segments = scene.edges.map((edge) => edge.points.slice(1).map((point, i) => [edge.points[i], point]));
+    const strictlyBetween = (value: number, a: number, b: number) =>
+        value > Math.min(a, b) + EPSILON && value < Math.max(a, b) - EPSILON;
+    let crossings = 0;
+    for (let i = 0; i < segments.length; i++) {
+        for (let j = 0; j < segments.length; j++) {
+            if (i === j) {
+                continue;
+            }
+            for (const [a, b] of segments[i]) {
+                for (const [c, d] of segments[j]) {
+                    // a-b horizontal, c-d vertical: each crossing is counted once, from its horizontal segment
+                    if (
+                        Math.abs(a.y - b.y) <= EPSILON &&
+                        Math.abs(c.x - d.x) <= EPSILON &&
+                        strictlyBetween(c.x, a.x, b.x) &&
+                        strictlyBetween(a.y, c.y, d.y)
+                    ) {
+                        crossings++;
+                    }
+                }
+            }
+        }
+    }
+    return crossings;
+}
+
 function near(a: { x: number; y: number }, b: { x: number; y: number }): boolean {
     return Math.abs(a.x - b.x) <= EPSILON && Math.abs(a.y - b.y) <= EPSILON;
 }

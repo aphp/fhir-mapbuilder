@@ -6,7 +6,16 @@ import * as assert from "assert";
 import { buildGroupDiagram, buildOverview } from "../../MapDiagram";
 import type { Scene } from "../../MapDiagramScene";
 import type { StructureMapJson } from "../../ValidationServer";
-import { assertWellFormed, boxesOf, boxNamed, edgesBetween, edgesJoining, portOf } from "./_scene";
+import {
+    assertInputColumns,
+    assertWellFormed,
+    boxesOf,
+    boxNamed,
+    crossingsOf,
+    edgesBetween,
+    edgesJoining,
+    portOf,
+} from "./_scene";
 
 function map(body: Record<string, unknown>): StructureMapJson {
     return { resourceType: "StructureMap", name: "Test", ...body };
@@ -622,6 +631,74 @@ suite("MapDiagram group diagram", () => {
             1,
         );
         assert.strictEqual(scene.edges.length, 1);
+    });
+
+    test("aligns the source inputs on the left edge and the target inputs on the right edge, unused ones included", async () => {
+        const inputs = [
+            { name: "a", mode: "source", type: "A" },
+            { name: "longerSourceName", mode: "source", type: "B" },
+            { name: "unread", mode: "source" },
+            { name: "x", mode: "target", type: "X" },
+            { name: "readBack", mode: "target", type: "Y" },
+            { name: "unfilled", mode: "target" },
+        ];
+        const rules = [
+            { name: "direct", source: [{ context: "a", element: "p" }], target: [{ context: "x", element: "p" }] },
+            {
+                name: "chained",
+                source: [{ context: "longerSourceName", element: "q", variable: "q" }],
+                target: [
+                    { variable: "v", transform: "copy", parameter: [{ valueId: "q" }] },
+                    { context: "x", element: "q", transform: "copy", parameter: [{ valueId: "v" }] },
+                ],
+            },
+            // A rule that reads a target back: the target still sits in the right column
+            { name: "back", source: [{ context: "readBack", element: "z" }], target: [{ context: "x", element: "z" }] },
+            { name: "fill", source: [{ context: "a", element: "r" }], target: [{ context: "readBack", element: "z" }] },
+        ];
+        const scene = await groupDiagram(map({ group: [{ name: "Main", input: inputs, rule: rules }] }), "Main");
+
+        assert.strictEqual(boxesOf(scene, "source").length, 3);
+        assert.strictEqual(boxesOf(scene, "target").length, 3);
+        assertInputColumns(scene);
+        assertWellFormed(scene);
+    });
+
+    test("keeps no room for a target column in a group without target inputs", async () => {
+        const inputs = [{ name: "src", mode: "source" }];
+        const rules = [{ name: "loop", source: [{ context: "src", element: "a", variable: "a" }] }];
+        const scene = await groupDiagram(map({ group: [{ name: "Main", input: inputs, rule: rules }] }), "Main");
+
+        assert.deepStrictEqual(boxesOf(scene, "target"), []);
+        // The scene ends at its rightmost box, past the padding elkjs keeps on each side
+        const right = Math.max(...scene.boxes.map((box) => box.x + box.width));
+        assert.ok(scene.width - right <= 12 + 0.5, `${scene.width - right} px kept on the right`);
+        assertInputColumns(scene);
+        assertWellFormed(scene);
+    });
+
+    test("orders an input column to cross fewest edges, not as the inputs are declared", async () => {
+        const inputs = [
+            { name: "a", mode: "source" },
+            { name: "b", mode: "source" },
+            { name: "x", mode: "target" },
+            { name: "y", mode: "target" },
+        ];
+        // a feeds y and b feeds x: in declaration order on both sides, the two edges would cross
+        const rules = [
+            { name: "ay", source: [{ context: "a", element: "p" }], target: [{ context: "y", element: "p" }] },
+            { name: "bx", source: [{ context: "b", element: "q" }], target: [{ context: "x", element: "q" }] },
+        ];
+        const scene = await groupDiagram(map({ group: [{ name: "Main", input: inputs, rule: rules }] }), "Main");
+
+        const order = (kind: "source" | "target") =>
+            boxesOf(scene, kind)
+                .sort((first, second) => first.y - second.y)
+                .map((box) => box.label);
+        assert.notDeepStrictEqual([...order("source"), ...order("target")], ["a", "b", "x", "y"]);
+        assert.strictEqual(crossingsOf(scene), 0);
+        assertInputColumns(scene);
+        assertWellFormed(scene);
     });
 
     test("has no diagram for a group the map does not have", async () => {

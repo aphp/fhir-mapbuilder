@@ -454,7 +454,7 @@ export async function buildGroupDiagram(structureMap: StructureMapJson, groupNam
         (rule.rule ?? []).forEach((child) => addRule(child, ruleScope));
     };
     (group.rule ?? []).forEach((rule) => addRule(rule, scope));
-    return layout(draft);
+    return layout(draft, { inputColumns: true });
 }
 
 // ---- Layout -------------------------------------------------------------------------------------------------------
@@ -475,10 +475,18 @@ function portOffset(box: PlainBox, port: PlainPort): number {
     return TEXT.padding / 2 + (line + 1.5) * TEXT.lineHeight;
 }
 
-async function layout(draft: Draft): Promise<Scene> {
+/** The layer elkjs must put a box in: the group diagram's inputs each get a layer of their own, at either end. */
+const LAYER_CONSTRAINT: Partial<Record<BoxKind, string>> = { source: "FIRST_SEPARATE", target: "LAST_SEPARATE" };
+
+/**
+ * The scene of the draft, laid out by elkjs. With `inputColumns`, for a group diagram, the inputs go to their columns
+ * (`pinInputColumns`): elkjs must then lay out the whole diagram at once, an input without edges included.
+ */
+async function layout(draft: Draft, { inputColumns = false } = {}): Promise<Scene> {
     const graph: ElkNode = {
         id: "root",
         layoutOptions: {
+            ...(inputColumns && { "elk.separateConnectedComponents": "false" }),
             "elk.algorithm": "layered",
             "elk.direction": "RIGHT",
             "elk.edgeRouting": "ORTHOGONAL",
@@ -488,11 +496,15 @@ async function layout(draft: Draft): Promise<Scene> {
         },
         children: draft.boxes.map((box) => {
             const { width, height } = sizeOf(box);
+            const constraint = inputColumns ? LAYER_CONSTRAINT[box.kind] : undefined;
             return {
                 id: box.id,
                 width,
                 height,
-                layoutOptions: { "elk.portConstraints": "FIXED_POS" },
+                layoutOptions: {
+                    "elk.portConstraints": "FIXED_POS",
+                    ...(constraint && { "elk.layered.layering.layerConstraint": constraint }),
+                },
                 ports: box.ports.map((port) => ({
                     id: port.id,
                     x: port.side === "west" ? 0 : width,
@@ -508,7 +520,7 @@ async function layout(draft: Draft): Promise<Scene> {
     const laid = await elk.layout(graph);
     const nodes = new Map((laid.children ?? []).map((node) => [node.id, node]));
     const routes = new Map((laid.edges ?? []).map((edge) => [edge.id, edge]));
-    return {
+    const scene: Scene = {
         width: laid.width ?? 0,
         height: laid.height ?? 0,
         boxes: draft.boxes.map((box) => {
@@ -534,4 +546,40 @@ async function layout(draft: Draft): Promise<Scene> {
             return { ...edge, points: points.map(({ x, y }) => ({ x, y })) };
         }),
     };
+    return inputColumns ? pinInputColumns(scene) : scene;
+}
+
+/**
+ * The input columns of a group diagram (#336). elkjs puts the source inputs alone in the first layer and the target
+ * inputs alone in the last, in the order that crosses fewest edges, each at the height of what it feeds or what fills
+ * it. Only their alignment is left: the sources share the scene's left edge, the targets its right edge. A target a
+ * rule reads back stays in its column. Boxes move sideways only, so the edges at their ports just lengthen: elkjs
+ * routes an edge leaving a read-back target past the widest box of the last layer, so it still leaves forwards.
+ * Centring each column on the mid-line was tried and dropped: it crossed twice as many edges.
+ */
+function pinInputColumns(scene: Scene): Scene {
+    const left = Math.min(...scene.boxes.map((box) => box.x));
+    const right = Math.max(...scene.boxes.map((box) => box.x + box.width));
+    const xOf: Partial<Record<BoxKind, (box: Box) => number>> = {
+        source: () => left,
+        target: (box) => right - box.width,
+    };
+    const ports = new Map<string, Port>();
+    for (const box of scene.boxes) {
+        const dx = (xOf[box.kind]?.(box) ?? box.x) - box.x;
+        box.x += dx;
+        for (const port of box.ports) {
+            port.x += dx;
+            ports.set(port.id, port);
+        }
+    }
+    // Each end segment is horizontal, so moving its end along x keeps it so
+    for (const edge of scene.edges) {
+        const [first, last] = [edge.points[0], edge.points[edge.points.length - 1]];
+        if (first && last) {
+            first.x = ports.get(edge.from)!.x;
+            last.x = ports.get(edge.to)!.x;
+        }
+    }
+    return scene;
 }
