@@ -8,7 +8,7 @@ import * as path from "path";
 import { buildGroupDiagram, buildOverview } from "../../MapDiagram";
 import type { Box, Scene } from "../../MapDiagramScene";
 import type { StructureMapJson } from "../../ValidationServer";
-import { assertWellFormed, boxesOf, ownerOf } from "./_scene";
+import { assertInputColumns, assertWellFormed, boxesOf, ownerOf } from "./_scene";
 
 // out/test/unit → repository root.
 const EXPECTED = path.resolve(
@@ -130,6 +130,7 @@ suite("MapDiagram on the reference corpus", function () {
                 assert.ok(built, `no group diagram for ${group.name}`);
                 const scene: Scene = built;
                 assertWellFormed(scene);
+                assertInputColumns(scene);
                 const inputs = new Set((group.input ?? []).map((input) => input.name));
 
                 /** `introduced` maps a variable name to the rule that introduced it, nearest ancestor first. */
