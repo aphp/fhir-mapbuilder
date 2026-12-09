@@ -13,7 +13,6 @@ import { loadedMessage, reportMissingDependencies } from "./PackageLoadMessages"
 import { ValidationServer } from "./ValidationServer";
 import { executeWithProgress, getDataFile, logData } from "./utils";
 import { UiConstants } from "./constants/UiConstants";
-import path from "path";
 
 export class FmlValidation {
     logger: OutputChannel;
@@ -95,14 +94,6 @@ export class FmlValidation {
         });
     }
 
-    private getPackagePath(): string {
-        const workspaceFolders = workspace.workspaceFolders;
-        if (workspaceFolders && workspaceFolders.length > 0) {
-            return path.join(workspaceFolders[0].uri.fsPath, "output", "package.tgz");
-        }
-        return "";
-    }
-
     private async chooseFilesAndContinue() {
         const editor = window.activeTextEditor;
         const keepGoing = await this.openFileDialog();
@@ -136,16 +127,17 @@ export class FmlValidation {
         return false;
     }
 
+    /** Whether the working package the server loads exists. */
     public async isPackagePath(): Promise<boolean> {
-        const path: string = this.getPackagePath();
-        return new Promise<boolean>(async (resolve) => {
-            fs.access(path.replaceAll(" ", ""), fs.constants.F_OK, (err) => {
-                if (err) {
-                    resolve(false);
-                } else {
-                    resolve(true);
-                }
-            });
-        });
+        const packagePath = this.server.packagePath;
+        if (!packagePath) {
+            return false;
+        }
+        try {
+            await fs.promises.access(packagePath, fs.constants.F_OK);
+            return true;
+        } catch {
+            return false;
+        }
     }
 }

@@ -131,6 +131,13 @@ suite("ValidationServer", () => {
         return new ValidationServer(config(overrides), http, launcher, logger, onTokenMismatch);
     }
 
+    test("tells where the working package it loads is, spaces kept, without a server", () => {
+        const packagePath = "C:\\Users\\Jane Doe\\ig\\output\\package.tgz";
+        assert.strictEqual(server({ packagePath }).packagePath, packagePath);
+        assert.strictEqual(server({ packagePath: undefined }).packagePath, undefined);
+        assert.strictEqual(http.calls.length, 0);
+    });
+
     suite("ensureRunning", () => {
         test("reuses a server that already answers /health", async () => {
             http.running = true;
