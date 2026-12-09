@@ -5,10 +5,12 @@
 import * as assert from "assert";
 import * as sinon from "sinon";
 import fs from "fs";
+import os from "os";
+import path from "path";
 import { FmlDiagnostics } from "../../FmlDiagnostics";
 import { FmlValidation } from "../../FmlValidation";
 import type { ValidationServer } from "../../ValidationServer";
-import { DiagnosticCollectionLike, languages, setConfig, setWorkspaceFolders, Uri, window } from "./vscode.mock";
+import { DiagnosticCollectionLike, languages, setConfig, Uri, window } from "./vscode.mock";
 import { LOADED, MISSING_WARNING, noopChannel, PARTLY_LOADED, priv, standardTeardown } from "./_helpers";
 
 function makeServer(): ValidationServer {
@@ -180,21 +182,34 @@ suite("FmlValidation", () => {
     });
 
     suite("isPackagePath", () => {
-        test("resolves true when fs.access succeeds", async () => {
-            setWorkspaceFolders(["/ws"]);
-            sinon
-                .stub(fs, "access")
-                .callsFake(((_p: string, _mode: number, cb: (err: unknown) => void) =>
-                    cb(null)) as unknown as typeof fs.access);
-            assert.strictEqual(await val.isPackagePath(), true);
+        let folder: string;
+
+        setup(() => {
+            // A space in the path, as in C:\Users\Jane Doe\…
+            folder = fs.mkdtempSync(path.join(os.tmpdir(), "fml validation "));
         });
 
-        test("resolves false when fs.access reports an error", async () => {
-            sinon
-                .stub(fs, "access")
-                .callsFake(((_p: string, _mode: number, cb: (err: unknown) => void) =>
-                    cb(new Error("ENOENT"))) as unknown as typeof fs.access);
-            assert.strictEqual(await val.isPackagePath(), false);
+        teardown(() => fs.rmSync(folder, { recursive: true, force: true }));
+
+        /** A validation whose server loads the working package from `packagePath`. */
+        function validationFor(packagePath: string | undefined): FmlValidation {
+            const withPackage = { ...makeServer(), packagePath } as unknown as ValidationServer;
+            return new FmlValidation(noopChannel, withPackage, new FmlDiagnostics(diagnostics as never));
+        }
+
+        test("accepts a package path containing spaces when the file exists", async () => {
+            const packagePath = path.join(folder, "output", "package.tgz");
+            fs.mkdirSync(path.dirname(packagePath));
+            fs.writeFileSync(packagePath, "");
+            assert.strictEqual(await validationFor(packagePath).isPackagePath(), true);
+        });
+
+        test("rejects a package path whose file does not exist", async () => {
+            assert.strictEqual(await validationFor(path.join(folder, "output", "package.tgz")).isPackagePath(), false);
+        });
+
+        test("rejects a missing package path: no workspace folder", async () => {
+            assert.strictEqual(await validationFor(undefined).isPackagePath(), false);
         });
     });
 });

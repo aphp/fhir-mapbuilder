@@ -117,6 +117,11 @@ export class ValidationServer {
         this.address = serverAddress(config.port, config.apiToken);
     }
 
+    /** The working package the server loads, if any: `extension.ts` decides where it is. */
+    public get packagePath(): string | undefined {
+        return this.config.packagePath;
+    }
+
     /**
      * `started` is true only when this call launched the process. One start at a time: every caller during a start
      * awaits the same promise. It is dropped once settled, so a server that crashes later is launched again.
