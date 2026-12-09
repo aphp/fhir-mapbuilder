@@ -1,5 +1,22 @@
 # Change Log
 
+## [1.13.0](https://github.com/aphp/fhir-mapbuilder/compare/v1.12.1...v1.13.0) (2026-12-09)
+
+
+### Features
+
+* **extension:** offer the agent tools to VS Code and MCP clients ([a31854a](https://github.com/aphp/fhir-mapbuilder/commit/a31854a529187d80b2cc3fad946b51c6e5cf639b)), closes [#339](https://github.com/aphp/fhir-mapbuilder/issues/339)
+* **extension:** pin the group diagram's inputs to its side columns ([657c20f](https://github.com/aphp/fhir-mapbuilder/commit/657c20f21592e68bce4c3d7d8cc28841d831600e)), closes [#336](https://github.com/aphp/fhir-mapbuilder/issues/336)
+* **validation:** give the engine one owner and one lock ([2b90bcd](https://github.com/aphp/fhir-mapbuilder/commit/2b90bcd8e9ff559df77a80498ed03c4dd5c5f105)), closes [#340](https://github.com/aphp/fhir-mapbuilder/issues/340)
+* **validation:** serve the agent tools over MCP ([7966bd8](https://github.com/aphp/fhir-mapbuilder/commit/7966bd8479139c12079ab1e6a07641a3eb930b68)), closes [#338](https://github.com/aphp/fhir-mapbuilder/issues/338)
+
+
+### Bug Fixes
+
+* **extension:** accept package paths that contain spaces ([7710bbe](https://github.com/aphp/fhir-mapbuilder/commit/7710bbe52e4467d2b198110f196a75433ca07218)), closes [#341](https://github.com/aphp/fhir-mapbuilder/issues/341)
+* **validation:** give each validation run its own state ([da6a188](https://github.com/aphp/fhir-mapbuilder/commit/da6a18840dc0eb427a1015ca53788b90a837dd45)), closes [#337](https://github.com/aphp/fhir-mapbuilder/issues/337)
+* **validation:** hold the engine lock for the whole startup load ([5e2ee86](https://github.com/aphp/fhir-mapbuilder/commit/5e2ee8610019cf15bb32f2b014ce6974e6d1d657))
+
 ## [1.12.1](https://github.com/aphp/fhir-mapbuilder/compare/v1.12.0...v1.12.1) (2026-12-07)
 
 
