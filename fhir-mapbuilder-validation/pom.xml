@@ -38,7 +38,7 @@
 
     <groupId>fr.aphp</groupId>
     <artifactId>fhir-mapbuilder-validation</artifactId>
-    <version>1.13.0</version>
+    <version>1.13.1</version>
 
     <dependencies>
         <!-- Spring Boot Web MVC Starter -->

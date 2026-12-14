@@ -1,5 +1,13 @@
 # Change Log
 
+## [1.13.1](https://github.com/aphp/fhir-mapbuilder/compare/v1.13.0...v1.13.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **deps:** bump io.modelcontextprotocol.sdk:mcp ([140bbdf](https://github.com/aphp/fhir-mapbuilder/commit/140bbdf38679618b65f392cbfef0305cd6a3af73))
+* **deps:** bump tar in /vscode-extension in the prod-minor-patch group ([67507a4](https://github.com/aphp/fhir-mapbuilder/commit/67507a43aca0fade5bb8ee9f15068a8055e7e422))
+
 ## [1.13.0](https://github.com/aphp/fhir-mapbuilder/compare/v1.12.1...v1.13.0) (2026-12-09)
 
 
