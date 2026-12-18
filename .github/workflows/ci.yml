@@ -81,6 +81,24 @@ jobs:
         run: mvn -B compile spotless:check spotbugs:check
         working-directory: fhir-mapbuilder-validation
 
+  skills:
+    # scripts/sync-skills.py gère .agents/skills, .claude/skills et skills-lock.json :
+    # une retouche à la main échoue ici, sur la PR, et non au prochain run
+    # hebdomadaire de sync-skills.yml. Hors ligne : ne lit que le lock.
+    name: skills
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Managed skill files match the lock
+        run: python3 scripts/sync-skills.py --check
+
+      - name: Sync script tests
+        run: python3 -m unittest discover -s scripts/tests
+
   typecheck:
     name: typecheck
     runs-on: ubuntu-latest

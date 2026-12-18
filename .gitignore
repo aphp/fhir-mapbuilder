@@ -29,5 +29,8 @@ coverage
 # Codex
 .codex/**/*.local.toml
 
+# Python bytecode (scripts/tests)
+__pycache__/
+
 # Cygwin/Git Bash crash dumps (bash.exe.stackdump), written next to the working directory
 *.stackdump

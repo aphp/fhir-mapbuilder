@@ -12,11 +12,11 @@ jobs:
   update:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 10 # non mesuré : un fetch superficiel et une archive, < 1 min attendu
     permissions:
-      contents: write
-      pull-requests: write
-      actions: write
+      contents: write # pousser la branche chore/sync-skills-*
+      pull-requests: write # ouvrir la PR de mise à jour
+      actions: write # `gh workflow run` : déclencher les checks requis sur la PR
     steps:
       - uses: actions/checkout@v7
       - name: Fetch and compare the selected skills
