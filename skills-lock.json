@@ -1,5 +1,5 @@
 {
-  "commit": "61703f8f71d668e40369940cc95e0d758d02e67b",
+  "commit": "349eb107553f051004ac8fb48323ba4e0e804193",
   "exclude": [
     "setup-matt-pocock-skills"
   ],
@@ -72,7 +72,7 @@
     ".agents/skills/wayfinder/agents/openai.yaml": "88bc81a11a6d52ac67aeaa76b8b619e387020d47c5133a4dd4927fd15c4ad073",
     ".agents/skills/wizard/SKILL.md": "bdf31d48211ea559878f95a4f344aeabf8d85897488ba564382bab0b000daac1",
     ".agents/skills/wizard/agents/openai.yaml": "98f44d682d58e262f160dc59a8befc365e0aa65820dd0261864af26aa8e59d83",
-    ".agents/skills/wizard/template.sh": "d7f7010abe1d2b55b014025aab9fec00a02a09d305dfdd61adce89ceb174fea1",
+    ".agents/skills/wizard/template.sh": "50acbae873cab02ded55e61be817275b83fad4e7f562b2aea49719fe2920dd64",
     ".agents/skills/writing-for-agents/SKILL-MECHANICS.md": "c768e6307c7c10728c401c213f2c4ba71c542127eeb7ad2956aabd15a0fa0059",
     ".agents/skills/writing-for-agents/SKILL.md": "551adca942227b44192edba88acd4e8db911f0121ce58ad16944ccf6a896a74a",
     ".agents/skills/writing-for-agents/agents/openai.yaml": "eacb24b2a618cfb81dacb0416f4fdd75ddf3a8060f8ddb99aae1b1e301907e4b",
