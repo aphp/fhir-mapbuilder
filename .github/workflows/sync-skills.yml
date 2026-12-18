@@ -1,0 +1,52 @@
+name: Sync skills
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+concurrency: sync-skills
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch and compare the selected skills
+        run: python3 scripts/sync-skills.py --update
+      - name: Propose changes for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git add -- skills-lock.json .agents/skills .agents/LICENSE-mattpocock .claude/skills
+          if git diff --cached --quiet; then
+            echo "Skills are current."
+            exit 0
+          fi
+          pending=$(gh pr list --base main --state open --author 'app/github-actions' \
+            --json headRefName,url --jq '.[] | select(.headRefName | startswith("chore/sync-skills-")) | .url')
+          if [[ -n "$pending" ]]; then
+            echo "Review the pending update first: $pending"
+            exit 0
+          fi
+          branch="chore/sync-skills-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          title="chore(skills): update Matt Pocock skills"
+          git switch -c "$branch"
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit --signoff -m "$title"
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" --title "$title" \
+            --body 'Review the pinned revision, license, skill instructions and bundled scripts before merging.'
+          # Follow release.yml for PRs created with GITHUB_TOKEN.
+          for workflow in ci.yml commit-policy.yml dependency-review.yml; do
+            gh workflow run "$workflow" --ref "$branch"
+          done

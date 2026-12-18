@@ -26,5 +26,8 @@ coverage
 .mcp.json
 .playwright-mcp/
 
+# Codex
+.codex/**/*.local.toml
+
 # Cygwin/Git Bash crash dumps (bash.exe.stackdump), written next to the working directory
 *.stackdump
