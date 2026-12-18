@@ -22,5 +22,9 @@ coverage
 # Claude Code: the project settings in .claude/ are shared; personal overrides (*.local.json) stay local
 .claude/**/*.local.json
 
+# Personal MCP client config and Playwright MCP output
+.mcp.json
+.playwright-mcp/
+
 # Cygwin/Git Bash crash dumps (bash.exe.stackdump), written next to the working directory
 *.stackdump
