@@ -2,7 +2,9 @@
 
 FHIR MapBuilder combines a VS Code extension for FHIR Mapping Language with a local Java validation service.
 
-Use the guides below directly if your assistant lacks the named skills. Each assistant uses its own permissions. Keep credentials private, preserve unrelated edits, and avoid force pushes, direct pushes to main and PR merges.
+Keep credentials private and preserve unrelated edits. Push your work to a branch and open a pull request; a maintainer merges it. Never force-push, push to `main` or merge a pull request.
+
+Edit this file, not `CLAUDE.md` or `GEMINI.md`: they only import it.
 
 ## Working in parallel
 
@@ -10,21 +12,19 @@ Check `git status --short` before editing. Assign each independent ticket a bran
 
 ## Checks
 
-Follow [CONTRIBUTING.md](CONTRIBUTING.md) for prerequisites, formatting and commit sign-off.
+Run the checks in [CONTRIBUTING.md](CONTRIBUTING.md) for each module you change, and both suites when you change the contract between the extension and the service.
 
-- In `vscode-extension/`, install with `npm ci`, then run `npm run lint` and `npm test` (on Linux, `xvfb-run -a npm test`).
-- In `fhir-mapbuilder-validation/`, run `mvn -B verify`.
-- Run both suites when changing the contract between the extension and service.
+## Skills
 
-## Shared skills
+The [Matt Pocock skills](.agents/skills/) are vendored in this checkout. If your tool does not discover them, open `.agents/skills/<name>/SKILL.md` when a skill is requested and resolve its supporting files from that folder. The skills are written for Claude Code; read them this way:
 
-Use the [Matt Pocock skills](.agents/skills/) from this checkout. If your tool does not discover skills automatically, open `.agents/skills/<name>/SKILL.md` on request and resolve supporting files relative to that directory. Claude Code uses generated shortcuts in `.claude/skills/`. No global installation is required.
+- "the Skill tool", or `/<name>`: open `.agents/skills/<name>/SKILL.md` and follow it.
+- A sub-agent: if your tool has none, do its brief yourself, one sub-agent after another, and keep each report separate.
+- `/clear` or a fresh session: drop what you no longer need, or start a new session.
 
-[skills.json](skills.json) selects the upstream plugin and branch. [skills-lock.json](skills-lock.json) pins the revision and hashes of managed files. See the [upstream license](.agents/LICENSE-mattpocock).
+Don't edit `.agents/`, `.claude/skills/` or `skills-lock.json` by hand: `scripts/sync-skills.py` manages them, and CI fails on any drift. See [docs/agents/skills.md](docs/agents/skills.md) to restore, update or exclude skills.
 
-Run `python scripts/sync-skills.py` with Python 3.10+ and Git to restore missing files. Add `--update` to refresh from upstream. Local edits to managed files block replacement. The Sync skills workflow checks weekly or on manual dispatch. Review changes to instructions, scripts and licenses before merging. The repository must allow GitHub Actions to create pull requests.
-
-## Project guides
+## Agent skills
 
 ### Issue tracker
 
