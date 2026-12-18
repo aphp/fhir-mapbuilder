@@ -339,6 +339,7 @@
       "PowerShell(iex *)",
       "PowerShell(Start-Process *)",
       "Edit(/CLAUDE.md)",
+      "Edit(/AGENTS.md)",
       "WebSearch",
       "PowerShell(del *)",
       "PowerShell(erase *)",
@@ -511,17 +512,5 @@
       "mcp__github__delete_repository",
       "mcp__github__fork_repository"
     ]
-  },
-  "extraKnownMarketplaces": {
-    "mattpocock": {
-      "source": {
-        "source": "git",
-        "url": "https://github.com/mattpocock/skills.git"
-      },
-      "autoUpdate": true
-    }
-  },
-  "enabledPlugins": {
-    "mattpocock-skills@mattpocock": true
   }
 }
