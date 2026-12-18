@@ -1,5 +1,8 @@
 {
   "commit": "61703f8f71d668e40369940cc95e0d758d02e67b",
+  "exclude": [
+    "setup-matt-pocock-skills"
+  ],
   "files": {
     ".agents/LICENSE-mattpocock": "0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5",
     ".agents/skills/ask-matt/PHASE-BOUNDARIES.md": "a8aa20158609ef39e2b308b6ba0660c91066838d07a867202e63a7744a88a3ed",
@@ -44,13 +47,6 @@
     ".agents/skills/research/agents/openai.yaml": "9b4c470d63221c1f68f22df70b83e2f12401b317babe0d1b7b5f24a974474d0d",
     ".agents/skills/retro/SKILL.md": "627dbb53d8d985bac9c0b13013e0f343ae975edd8ab0a213f6a18c649f2ff0e1",
     ".agents/skills/retro/agents/openai.yaml": "cb6fb9d7e6b4be5975f41f6def1dd00a1255bad5d9b02696b124c924a8b8745c",
-    ".agents/skills/setup-matt-pocock-skills/SKILL.md": "f127d9014f637ee69c6544477c81835fa675da82490e06aff6d3e6028092cacd",
-    ".agents/skills/setup-matt-pocock-skills/agents/openai.yaml": "9527de0110541c45712319025155aeab8dc7d77c6ed6e5e83271bab1851ab939",
-    ".agents/skills/setup-matt-pocock-skills/domain.md": "593a7042218689f1d24df89df14eaf0a20e19e0d0a7d479a01947ac78f0784b9",
-    ".agents/skills/setup-matt-pocock-skills/issue-tracker-github.md": "ba87daa828db9353ba130f75a5d116a4cac77cffd0b349bf9ab10db72a9e3eb3",
-    ".agents/skills/setup-matt-pocock-skills/issue-tracker-gitlab.md": "d488d0f902b46549c6ac6818f065c6f4de910a80dfa77aaf8a87c5e3ab43cb29",
-    ".agents/skills/setup-matt-pocock-skills/issue-tracker-local.md": "53615e49ad8a9d0bcfc2435274bff8c8e9802b769f2565f729324390b3d67f8d",
-    ".agents/skills/setup-matt-pocock-skills/triage-labels.md": "ae512af838c78b8750471c42cd2b20fa32319553e61d84c9a23d171b40ce14aa",
     ".agents/skills/tdd/SKILL.md": "b180fc844c93498d5b159496f6b6a8c70c91fcf758119b3a1d3137d67c3c55de",
     ".agents/skills/tdd/agents/openai.yaml": "ea6f01cf1b8c06a4b0f5b649d74b1b8ce8685e72af1b38d70d877693e092af0b",
     ".agents/skills/tdd/mocking.md": "3ceb807fdf4a47d6a93d4d9a891e5ba6d362a6247bd08adc451feebfc17361ef",
@@ -96,7 +92,6 @@
     ".claude/skills/prototype/SKILL.md": "61fab1867cad8e905a5d15233e17588f88c5d328c6f298b7a0a3c2978a95ae45",
     ".claude/skills/research/SKILL.md": "ca83c1b7794384500a0ed62a61241b417681d762863acdad66c5f14519adebc2",
     ".claude/skills/retro/SKILL.md": "d48c2d196244f34e6397cbd1f142b12ce5d443ecc27c7b317462f6bae5cbd497",
-    ".claude/skills/setup-matt-pocock-skills/SKILL.md": "d0e45c7758626129a754eb4863d2a9477b05e5212a34b017541276f33764ee2f",
     ".claude/skills/tdd/SKILL.md": "782a8f3c1a4294b2f0ed8b8d07051a803d1acc53b6dbe94de0d6351d6b4b27fc",
     ".claude/skills/teach/SKILL.md": "bf96a43a410f544f36b44b03697681d84501bb738cec0785db05f036f4eb1d42",
     ".claude/skills/to-questionnaire/SKILL.md": "c7d4199e4f619a7c0e1ed16fa515fd878bccb10d980f44566916291281cda92d",
