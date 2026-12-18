@@ -8,8 +8,8 @@ The skills in `.agents/skills/` come from the upstream plugin that [skills.json]
 | --- | --- | --- |
 | `python scripts/sync-skills.py --check` | Compares the managed files with the lock. CI runs it on every PR. | No |
 | `python scripts/sync-skills.py` | Restores missing managed files from the locked revision. | Yes |
-| `python scripts/sync-skills.py --update` | Moves the lock to the tip of the configured branch. | Yes |
-| `python scripts/sync-skills.py --update <ref>` | Rewrites the lock at `<ref>`, for example the locked commit after changing `exclude`. | Yes |
+| `python scripts/sync-skills.py --update` | Moves the lock to the latest upstream release (highest `vX.Y.Z` tag). Never moves it back: a lock at or past that version is kept. | Yes |
+| `python scripts/sync-skills.py --update <ref>` | Rewrites the lock at `<ref>`: the locked commit after changing `exclude`, or an unreleased upstream fix you need now. | Yes |
 
 Add `--mirror <path>` to fetch from a local Git mirror, offline.
 
@@ -23,4 +23,4 @@ The script refuses to overwrite a managed file you edited, or to put a file wher
 
 ## Weekly update
 
-The Sync skills workflow (`.github/workflows/sync-skills.yml`) runs `--update` every Monday, or on manual dispatch, and opens a `chore/sync-skills-*` PR when upstream moved. It needs the repository setting that allows GitHub Actions to create pull requests. Before merging, review the pinned revision, the license, the skill instructions and any bundled script.
+The Sync skills workflow (`.github/workflows/sync-skills.yml`) runs `--update` every Monday, or on manual dispatch, and opens a `chore/sync-skills-*` PR when upstream published a newer release. It needs the repository setting that allows GitHub Actions to create pull requests. Before merging, review the pinned revision, the license, the skill instructions and any bundled script.

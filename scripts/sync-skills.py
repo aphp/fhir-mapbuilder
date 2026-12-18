@@ -16,6 +16,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 LOCK = "skills-lock.json"
 LICENSE = ".agents/LICENSE-mattpocock"
+RELEASE_TAG = re.compile(r"refs/tags/v(\d+)\.(\d+)\.(\d+)")
 MANAGED_PATH = re.compile(r"\.agents/LICENSE-mattpocock|\.(agents|claude)/skills/[\w-]+/[\w./-]+")
 
 
@@ -33,6 +34,26 @@ def read_json(path, missing):
     return json.loads(path.read_bytes())
 
 
+def version_key(version):
+    return tuple(int(part) for part in version.removeprefix("v").split("."))
+
+
+def latest_release(repository):
+    """Return the highest vX.Y.Z tag of the repository."""
+    try:
+        refs = subprocess.check_output(["git", "ls-remote", "--tags", "--refs", repository, "v*"]).decode()
+    except subprocess.CalledProcessError as error:
+        raise SyncError(f"Cannot list the release tags of {repository}") from error
+    releases = []
+    for line in refs.splitlines():
+        match = RELEASE_TAG.fullmatch(line.split("\t")[-1])
+        if match:
+            releases.append(tuple(int(part) for part in match.groups()))
+    if not releases:
+        raise SyncError(f"{repository} has no vX.Y.Z release tag")
+    return "v{}.{}.{}".format(*max(releases))
+
+
 def snapshot(repository, ref):
     with tempfile.TemporaryDirectory() as tmp:
         def git(*args):
@@ -41,7 +62,7 @@ def snapshot(repository, ref):
         try:
             git("init", "-q")
             git("fetch", "-q", "--depth=1", "--no-tags", repository, ref)
-            sha = git("rev-parse", "FETCH_HEAD").decode().strip()
+            sha = git("rev-parse", "FETCH_HEAD^{commit}").decode().strip()
             archive = git("archive", sha, ".claude-plugin/plugin.json", "skills", "LICENSE")
         except subprocess.CalledProcessError as error:
             raise SyncError(f"Cannot read {ref} from {repository}: git {error.cmd[3]} failed") from error
@@ -119,16 +140,22 @@ def apply(root, pending, files):
 
 
 def sync(root, update=None, mirror=None):
-    """Restore the locked revision, or with `update` (a ref, or "" for the configured branch) move the lock."""
+    """Restore the locked revision, or with `update` (a ref, or "" for the latest release) move the lock."""
     config = read_json(root / "skills.json", "Missing skills.json")
     exclude = sorted(config.get("exclude", []))
     if update is None:
         locked = read_json(root / LOCK, f"Missing {LOCK}. Use --update to initialize.")
     else:
         locked = json.loads((root / LOCK).read_bytes()) if (root / LOCK).exists() else {"files": {}}
-    ref = locked["commit"] if update is None else update or config["branch"]
-    sha, source = snapshot(mirror or config["repository"], ref)
+    repository = mirror or config["repository"]
+    release = latest_release(repository) if update == "" else None
+    if release and "version" in locked and version_key(release) <= version_key(locked["version"]):
+        return f"{config['plugin']} {locked['version']} at {locked['commit']} is not older than {release}, kept"
+    ref = locked["commit"] if update is None else update or f"refs/tags/{release}"
+    sha, source = snapshot(repository, ref)
     version, files = managed_files(source, config["plugin"], exclude)
+    if release and release != f"v{version}":
+        raise SyncError(f"Release {release} declares version {version} in its plugin.json")
     fetched = dict(repository=config["repository"], plugin=config["plugin"], version=version,
                    commit=sha, exclude=exclude, files={key: digest(data) for key, data in files.items()})
     if update is None and locked != fetched:
@@ -165,7 +192,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--update", nargs="?", const="", metavar="REF",
-                      help="Follow the configured branch, or REF, and rewrite the lock")
+                      help="Move the lock to the latest vX.Y.Z release, or to REF")
     mode.add_argument("--check", action="store_true", help="Compare managed files with the lock, offline")
     parser.add_argument("--mirror", help="Fetch from a local Git mirror instead of the configured repository")
     args = parser.parse_args(argv)

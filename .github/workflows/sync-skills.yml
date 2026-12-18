@@ -19,7 +19,7 @@ jobs:
       actions: write # `gh workflow run` : déclencher les checks requis sur la PR
     steps:
       - uses: actions/checkout@v7
-      - name: Fetch and compare the selected skills
+      - name: Fetch the latest release of the selected skills
         run: python3 scripts/sync-skills.py --update
       - name: Propose changes for review
         env:
@@ -38,7 +38,8 @@ jobs:
             exit 0
           fi
           branch="chore/sync-skills-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          title="chore(skills): update Matt Pocock skills"
+          version=$(python3 -c 'import json; print(json.load(open("skills-lock.json"))["version"])')
+          title="chore(skills): update Matt Pocock skills to v$version"
           git switch -c "$branch"
           git -c user.name='github-actions[bot]' \
               -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
