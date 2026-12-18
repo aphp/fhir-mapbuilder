@@ -16,8 +16,12 @@ _Avoid_: API key, password, session
 A validation server that answers `/health` but rejects the extension's API token, because whoever started it used a different one.
 _Avoid_: Stale server, foreign server
 
+**Validation run**:
+One compilation, validation and transformation of a StructureMap on a data file, which leaves its files in an **output folder**.
+_Avoid_: Execution, job
+
 **Output folder**:
-The per-run folder that receives the parameters log, the transformation result and the quality report.
+The folder that receives the files of each **validation run** (parameters log, transformation result, quality report), each prefixed with the run's timestamp.
 _Avoid_: Results directory, generated folder
 
 **Wrong result**:
@@ -40,6 +44,18 @@ _Avoid_: Map graph, call graph
 The part of a map diagram that shows, inside one group, how data flows from its variables through its rules to other variables and to the groups it calls.
 _Avoid_: Rule graph, flow chart
 
+**Source input**:
+A `source` parameter of the group a **group diagram** shows.
+_Avoid_: Source (alone: a rule's sources are something else)
+
+**Target input**:
+A `target` parameter of the group a **group diagram** shows.
+_Avoid_: Target (alone: a rule's targets are something else)
+
 **Source locator**:
 What finds, in the FML text, the group or rule a map diagram box stands for, so a click on the box can select it in the editor.
 _Avoid_: Source map, position index
+
+**Agent tool**:
+An operation of the **validation server** that an AI agent can call on its own, from VS Code or from another client.
+_Avoid_: MCP tool, LM tool, command
