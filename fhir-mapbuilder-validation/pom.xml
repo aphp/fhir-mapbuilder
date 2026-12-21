@@ -10,7 +10,7 @@
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
         <commons.io.version>2.22.0</commons.io.version>
-        <health.matchbox.version>5.0.0</health.matchbox.version>
+        <health.matchbox.version>5.0.1</health.matchbox.version>
         <mcp.sdk.version>2.2.1</mcp.sdk.version>
 
         <!-- Correctifs de sécurité : le BOM de Spring Boot 4 couvre toutes les
