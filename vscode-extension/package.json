@@ -227,7 +227,7 @@
     "prettier": "^3.10.3",
     "rimraf": "^6.1.5",
     "sinon": "^22.1.0",
-    "typescript": "^5.4.5",
+    "typescript": "^5.9.3",
     "typescript-eslint": "^8.76.0"
   },
   "//overrides": "Correctifs de sécurité forcés sur des dépendances transitives (toutes sous devDependencies, aucune bundlée par esbuild). OSV-Scanner / issue #167. Retirer une entrée dès que le parent direct tire au moins cette version. diff est imbriqué sous mocha@11.8.0 (et non `diff@7.0.0`) : npm 10.9.2 (packageManager, utilisé par Dependabot) ignore la forme `pkg@version` sur ce nœud imbriqué et casse npm ci (#255).",
