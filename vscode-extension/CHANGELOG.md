@@ -1,5 +1,14 @@
 # Change Log
 
+## [1.13.2](https://github.com/aphp/fhir-mapbuilder/compare/v1.13.1...v1.13.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* **deps:** bump health.matchbox:matchbox-engine ([79f3777](https://github.com/aphp/fhir-mapbuilder/commit/79f3777ab6646b54744a165ee2717e483e56f949))
+* **deps:** bump org.springframework.boot:spring-boot-starter-parent ([a0c8b3b](https://github.com/aphp/fhir-mapbuilder/commit/a0c8b3b38f88f5f371fb684dbca1644d7712a211))
+* **deps:** bump tar in /vscode-extension in the prod-minor-patch group ([0b9582e](https://github.com/aphp/fhir-mapbuilder/commit/0b9582e644f46bfa117fe0e67f01648da2f34a78))
+
 ## [1.13.1](https://github.com/aphp/fhir-mapbuilder/compare/v1.13.0...v1.13.1) (2026-12-14)
 
 
