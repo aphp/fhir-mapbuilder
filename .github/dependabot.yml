@@ -96,6 +96,13 @@ updates:
       # "@types/vscode greater than engines.vscode". Bump it by hand alongside
       # an engines.vscode bump instead.
       - dependency-name: "@types/vscode"
+      # typescript-eslint pins a peer range on typescript (">=4.8.4 <6.1.0" in
+      # 8.76), so a major bump breaks `npm ci` before anything compiles.
+      # TypeScript 7 is also the Go rewrite, with a different JS API. Plan the
+      # major upgrades by hand, once typescript-eslint supports them.
+      - dependency-name: "typescript"
+        update-types:
+          - "version-update:semver-major"
 
   - package-ecosystem: "github-actions"
     directory: "/"
