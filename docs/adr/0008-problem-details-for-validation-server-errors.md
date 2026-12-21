@@ -105,3 +105,7 @@ and the compiler pointed at that import.
   _Amended 2026-12-06:_ since matchbox-engine 5.0.0 (#248), both come back as `fml-syntax` with a
   position: "premature termination expecting 'endgroup'" and
   "Unfinished comment". `MatchBoxServiceIntegrationTest` pins them.
+
+  _Amended 2026-12-21:_ until matchbox-engine 5.0.1 (HAPI core 7.0.10), the lexer counted each
+  character of a `/* */` comment twice, so an error later on the same line got too large a
+  column. `MatchBoxServiceIntegrationTest` pins the fixed column.

@@ -172,8 +172,24 @@ class MatchBoxServiceIntegrationTest {
 
         assertThatThrownBy(() -> service.parse(unclosed)).isInstanceOfSatisfying(ParsingError.class, error -> {
             assertThat(error.getDetail()).isEqualTo("Unfinished comment");
+            // The last character the lexer read: the line feed after the closing "}"
             assertThat(error.getLine()).isEqualTo(11);
-            assertThat(error.getColumn()).isEqualTo(4);
+            assertThat(error.getColumn()).isEqualTo(2);
+        });
+    }
+
+    @Test
+    void parse_placesAnErrorAfterABlockCommentAtTheEndOfItsToken() throws Exception {
+        // HAPI core 7.0.8 (matchbox-engine 5.0.0) counted each character of a /* */ comment twice, which put every
+        // later error on the line too far right: column 31 here. Core 7.0.10 (matchbox-engine 5.0.1) fixed it.
+        String commented =
+                writeMap("commented.map", tinyMapWithLf().replaceFirst("src[.]id as s", "/* note */ src.id ss s"));
+
+        assertThatThrownBy(() -> service.parse(commented)).isInstanceOfSatisfying(ParsingError.class, error -> {
+            assertThat(error.getDetail()).isEqualTo("Found \"ss\" expecting \";\"");
+            // "  /* note */ src.id ss s": "ss" spans columns 21-22, and the column ends the token (ADR 0008)
+            assertThat(error.getLine()).isEqualTo(7);
+            assertThat(error.getColumn()).isEqualTo(23);
         });
     }
 
