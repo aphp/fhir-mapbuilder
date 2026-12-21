@@ -295,7 +295,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: '24'
 
       - name: Publish to the VS Code Marketplace
         env:
@@ -329,7 +329,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: '24'
 
       - name: Publish to Open VSX
         # Open VSX ne propose pas (encore) de trusted publishing OIDC et la CLI
