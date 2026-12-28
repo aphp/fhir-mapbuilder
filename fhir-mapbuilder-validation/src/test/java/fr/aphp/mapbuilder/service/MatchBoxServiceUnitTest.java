@@ -3,10 +3,9 @@ package fr.aphp.mapbuilder.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doAnswer;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -40,13 +39,13 @@ import org.hl7.fhir.model.utilities.formats.FhirFormat;
 import org.hl7.fhir.r4.model.StructureMap;
 import org.hl7.fhir.standalone.context.SimpleWorkerContext;
 import org.hl7.fhir.utilities.validation.ValidationMessage;
-import org.hl7.fhir.validation.instance.InstanceValidator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.stubbing.OngoingStubbing;
 
 /**
  * Branch and edge coverage for {@link MatchBoxService} that the real-engine {@link MatchBoxServiceIntegrationTest} does
@@ -59,9 +58,6 @@ class MatchBoxServiceUnitTest {
 
     @Mock
     MatchboxEngine engine;
-
-    @Mock
-    InstanceValidator validator;
 
     MatchBoxService service;
     Path source;
@@ -115,7 +111,7 @@ class MatchBoxServiceUnitTest {
     @Test
     void twoRunsStartedConcurrently_intoDifferentFolders_eachWriteTheirOwnFiles(@TempDir Path tmp) throws Exception {
         aMapThatValidates(tmp);
-        validatorFinds(new ValidationMessage().setMessage("Unknown code"));
+        engineFinds(new ValidationMessage().setMessage("Unknown code"));
         when(engine.transform(anyString(), eq(true), eq(MAP_URL), eq(true)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
         Path dataA = Files.writeString(tmp.resolve("a.json"), "{\"run\": \"a\"}");
@@ -172,13 +168,11 @@ class MatchBoxServiceUnitTest {
         aMapThatValidates(tmp);
         CountDownLatch validating = new CountDownLatch(1);
         CountDownLatch endValidation = new CountDownLatch(1);
-        doAnswer(invocation -> {
-                    validating.countDown();
-                    endValidation.await();
-                    return null;
-                })
-                .when(validator)
-                .validate(any(), anyList(), any(InputStream.class), any(FhirFormat.class), anyList());
+        whenTheEngineValidates().thenAnswer(invocation -> {
+            validating.countDown();
+            endValidation.await();
+            return List.of();
+        });
         when(engine.transform(anyString(), eq(true), eq(MAP_URL), eq(true))).thenAnswer(invocation -> {
             events.add("transform");
             return "{}";
@@ -210,7 +204,7 @@ class MatchBoxServiceUnitTest {
         aMapThatValidates(tmp);
         ValidationMessage finding =
                 new ValidationMessage().setMessage("Unknown code").setRuleDate("2023-03-01");
-        validatorFinds(finding);
+        engineFinds(finding);
         when(engine.transform(anyString(), eq(true), eq(MAP_URL), eq(true)))
                 .thenReturn("{\"resourceType\":\"Patient\"}");
 
@@ -228,22 +222,6 @@ class MatchBoxServiceUnitTest {
         aMapThatValidates(tmp);
         when(engine.transform(anyString(), eq(true), eq(MAP_URL), eq(true)))
                 .thenReturn("{\"resourceType\":\"Patient\"}");
-
-        RunResult run = service.run(source.toString(), data.toString(), out.toString());
-
-        assertThat(run.qualityReport()).isEmpty();
-        assertThat(run.qualityReportFile()).isEmpty();
-        try (var files = Files.list(out)) {
-            assertThat(files.map(f -> f.getFileName().toString())).noneMatch(name -> name.endsWith("_qa.json"));
-        }
-    }
-
-    @Test
-    void run_whoseFindingsTheEngineFiltersOut_writesNoQualityReport(@TempDir Path tmp) throws Exception {
-        aMapThatValidates(tmp);
-        validatorFinds(new ValidationMessage().setMessage("A message the engine does not report"));
-        when(engine.filterValidationMessages(any())).thenReturn(List.of());
-        when(engine.transform(anyString(), eq(true), eq(MAP_URL), eq(true))).thenReturn("{}");
 
         RunResult run = service.run(source.toString(), data.toString(), out.toString());
 
@@ -305,15 +283,14 @@ class MatchBoxServiceUnitTest {
                 .isInstanceOf(AssertionError.class);
     }
 
-    // The validator reports the finding on every map it validates
-    private void validatorFinds(ValidationMessage finding) {
-        doAnswer(invocation -> {
-                    invocation.<List<ValidationMessage>>getArgument(1).add(finding);
-                    return null;
-                })
-                .when(validator)
-                .validate(any(), anyList(), any(InputStream.class), any(FhirFormat.class), anyList());
-        when(engine.filterValidationMessages(any())).thenAnswer(invocation -> invocation.getArgument(0));
+    // The service validates a map against its resource type only: no profile
+    private OngoingStubbing<List<ValidationMessage>> whenTheEngineValidates() throws Exception {
+        return when(engine.validate(any(FhirFormat.class), any(InputStream.class), isNull(String.class)));
+    }
+
+    // The engine reports the finding on every map it validates
+    private void engineFinds(ValidationMessage finding) throws Exception {
+        whenTheEngineValidates().thenReturn(List.of(finding));
     }
 
     // A map the engine parses and validates without findings, with its data and output folder
@@ -323,7 +300,6 @@ class MatchBoxServiceUnitTest {
         out = tmp.resolve("out");
         when(engine.parseMap(anyString())).thenReturn(new StructureMap().setUrl(MAP_URL));
         when(engine.getContext()).thenReturn(mock(SimpleWorkerContext.class));
-        when(engine.getValidator(any())).thenReturn(validator);
     }
 
     @Test
@@ -395,7 +371,7 @@ class MatchBoxServiceUnitTest {
     @Test
     void run_wrapsAValidationEngineFailureInValidationError(@TempDir Path tmp) throws Exception {
         aMapThatValidates(tmp);
-        when(engine.getValidator(any())).thenThrow(new FHIRException("boom"));
+        whenTheEngineValidates().thenThrow(new FHIRException("boom"));
 
         assertThatThrownBy(() -> service.run(source.toString(), data.toString(), out.toString()))
                 .isInstanceOf(ValidationError.class)

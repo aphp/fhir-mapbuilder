@@ -15,7 +15,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
@@ -125,16 +124,12 @@ public class MatchBoxService {
     // The quality report: the validator's messages on the StructureMap, written when it has any
     private List<ValidationMessage> validate(StructureMap structureMap, RunFiles files) throws ValidationError {
         try {
-            final List<ValidationMessage> messages = new ArrayList<>();
-
             final String json = new JsonParser().composeString(structureMap);
             final ByteArrayInputStream stream = new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8));
 
-            final List<ValidationMessage> qualityReport = engineHolder.withEngine(engine -> {
-                engine.getValidator(FhirFormat.JSON)
-                        .validate(null, messages, stream, FhirFormat.JSON, new ArrayList<>());
-                return engine.filterValidationMessages(messages);
-            });
+            // No profile: the map is validated against its resource type only
+            final List<ValidationMessage> qualityReport =
+                    engineHolder.withEngine(engine -> engine.validate(FhirFormat.JSON, stream, (String) null));
 
             if (!qualityReport.isEmpty()) {
                 files.writeQualityReport(qualityReport);
