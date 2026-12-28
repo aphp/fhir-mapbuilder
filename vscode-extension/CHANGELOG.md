@@ -1,5 +1,13 @@
 # Change Log
 
+## [1.13.3](https://github.com/aphp/fhir-mapbuilder/compare/v1.13.2...v1.13.3) (2026-12-28)
+
+
+### Bug Fixes
+
+* **deps:** bump matchbox-engine from 5.0.1 to 5.0.4 ([c9bd88f](https://github.com/aphp/fhir-mapbuilder/commit/c9bd88fc0f8d659acac8355d8de82d4c0f07fdb1))
+* **deps:** bump the prod-minor-patch group ([777825c](https://github.com/aphp/fhir-mapbuilder/commit/777825c91f6c234951f3e483b588f3ec70b0a878))
+
 ## [1.13.2](https://github.com/aphp/fhir-mapbuilder/compare/v1.13.1...v1.13.2) (2026-12-21)
 
 
