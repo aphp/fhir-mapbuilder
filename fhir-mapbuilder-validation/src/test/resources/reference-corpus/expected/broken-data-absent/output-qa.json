@@ -14,7 +14,8 @@
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",
-  "type" : "INVALID"
+  "type" : "INVALID",
+  "validationContext" : "http://hl7.org/fhir/StructureDefinition/StructureMap|4.0.1"
 }, {
   "col" : 2655,
   "count" : 0,
@@ -31,7 +32,8 @@
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",
-  "type" : "INVALID"
+  "type" : "INVALID",
+  "validationContext" : "http://hl7.org/fhir/StructureDefinition/StructureMap|4.0.1"
 }, {
   "col" : 3319,
   "count" : 0,
@@ -48,7 +50,8 @@
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",
-  "type" : "INVALID"
+  "type" : "INVALID",
+  "validationContext" : "http://hl7.org/fhir/StructureDefinition/StructureMap|4.0.1"
 }, {
   "col" : 3627,
   "count" : 0,
@@ -65,7 +68,8 @@
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",
-  "type" : "INVALID"
+  "type" : "INVALID",
+  "validationContext" : "http://hl7.org/fhir/StructureDefinition/StructureMap|4.0.1"
 }, {
   "col" : 3822,
   "count" : 0,
@@ -82,7 +86,8 @@
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",
-  "type" : "INVALID"
+  "type" : "INVALID",
+  "validationContext" : "http://hl7.org/fhir/StructureDefinition/StructureMap|4.0.1"
 }, {
   "col" : 4065,
   "count" : 0,
@@ -99,7 +104,8 @@
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",
-  "type" : "INVALID"
+  "type" : "INVALID",
+  "validationContext" : "http://hl7.org/fhir/StructureDefinition/StructureMap|4.0.1"
 }, {
   "col" : 4307,
   "count" : 0,
@@ -116,5 +122,6 @@
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",
-  "type" : "INVALID"
+  "type" : "INVALID",
+  "validationContext" : "http://hl7.org/fhir/StructureDefinition/StructureMap|4.0.1"
 } ]

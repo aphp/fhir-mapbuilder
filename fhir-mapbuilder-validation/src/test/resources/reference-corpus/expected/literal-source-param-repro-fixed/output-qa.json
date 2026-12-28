@@ -14,5 +14,6 @@
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",
-  "type" : "INVALID"
+  "type" : "INVALID",
+  "validationContext" : "http://hl7.org/fhir/StructureDefinition/StructureMap|4.0.1"
 } ]

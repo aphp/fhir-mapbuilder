@@ -14,7 +14,8 @@
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",
-  "type" : "INVALID"
+  "type" : "INVALID",
+  "validationContext" : "http://hl7.org/fhir/StructureDefinition/StructureMap|4.0.1"
 }, {
   "col" : 2871,
   "count" : 0,
@@ -31,7 +32,8 @@
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",
-  "type" : "INVALID"
+  "type" : "INVALID",
+  "validationContext" : "http://hl7.org/fhir/StructureDefinition/StructureMap|4.0.1"
 }, {
   "col" : 2641,
   "count" : 0,
@@ -48,7 +50,8 @@
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",
-  "type" : "INVALID"
+  "type" : "INVALID",
+  "validationContext" : "http://hl7.org/fhir/StructureDefinition/StructureMap|4.0.1"
 }, {
   "col" : 3305,
   "count" : 0,
@@ -65,7 +68,8 @@
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",
-  "type" : "INVALID"
+  "type" : "INVALID",
+  "validationContext" : "http://hl7.org/fhir/StructureDefinition/StructureMap|4.0.1"
 }, {
   "col" : 3613,
   "count" : 0,
@@ -82,7 +86,8 @@
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",
-  "type" : "INVALID"
+  "type" : "INVALID",
+  "validationContext" : "http://hl7.org/fhir/StructureDefinition/StructureMap|4.0.1"
 }, {
   "col" : 3808,
   "count" : 0,
@@ -99,7 +104,8 @@
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",
-  "type" : "INVALID"
+  "type" : "INVALID",
+  "validationContext" : "http://hl7.org/fhir/StructureDefinition/StructureMap|4.0.1"
 }, {
   "col" : 4051,
   "count" : 0,
@@ -116,7 +122,8 @@
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",
-  "type" : "INVALID"
+  "type" : "INVALID",
+  "validationContext" : "http://hl7.org/fhir/StructureDefinition/StructureMap|4.0.1"
 }, {
   "col" : 4293,
   "count" : 0,
@@ -133,5 +140,6 @@
   "signpost" : false,
   "slicingHint" : false,
   "source" : "InstanceValidator",
-  "type" : "INVALID"
+  "type" : "INVALID",
+  "validationContext" : "http://hl7.org/fhir/StructureDefinition/StructureMap|4.0.1"
 } ]

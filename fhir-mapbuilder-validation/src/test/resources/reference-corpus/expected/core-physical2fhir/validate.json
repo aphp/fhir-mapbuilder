@@ -1,6 +1,6 @@
 {
   "body" : {
-    "detail" : "Cannot invoke \"org.hl7.fhir.model.core.StructureDefinition.getKind()\" because \"sd\" is null",
+    "detail" : "Unable to find source StructureDefinition https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreDataSet",
     "status" : 422,
     "title" : "Transformation error",
     "type" : "urn:fhir-mapbuilder:problem:transformation"

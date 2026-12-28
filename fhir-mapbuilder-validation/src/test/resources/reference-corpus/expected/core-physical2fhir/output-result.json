@@ -1,1 +1,1 @@
-Error during transformation process: java.lang.NullPointerException: Cannot invoke "org.hl7.fhir.model.core.StructureDefinition.getKind()" because "sd" is null
+Error during transformation process: org.hl7.fhir.exceptions.FHIRException: Unable to find source StructureDefinition https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreDataSet

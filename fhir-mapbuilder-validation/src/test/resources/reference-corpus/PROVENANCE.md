@@ -45,6 +45,11 @@ Les sorties attendues (`expected/`) sont capturées sur l'état de `main` du 202
 
 Le cas `literal-source-param-repro-fails` ne change pas : le bug n'est pas corrigé en 5.0.0.
 
+**Régénération du 2026-12-28** (remplace #370, matchbox-engine 5.0.1 → 5.0.4, `org.hl7.fhir.*` 7.0.10 → 7.0.11) : 15 cas sur 18 changent. Chaque écart a été revu et accepté.
+
+- **Erreur de transformation :** quand la StructureDefinition source est introuvable, le moteur lève depuis la 5.0.2 une `FHIRException` qui la nomme, au lieu d'une `NullPointerException`. L'erreur de `core-physical2fhir` change donc de texte et reste en `422 transformation`.
+- **Validation (QA) :** chaque constat porte maintenant le champ `validationContext`, le profil contre lequel la map est validée (`http://hl7.org/fhir/StructureDefinition/StructureMap|4.0.1`). En 5.0.1, seuls 20 constats sur 782 l'avaient, 10 dans `core-business2physical` et 10 dans `core-physical2fhir`, avec la même valeur. Les constats eux-mêmes ne changent pas.
+
 ## Paquets des IG (`packages/`)
 
 Ces paquets sont publiés par GitHub Pages via GitHub Actions. Ils n'ont pas de branche `gh-pages` à figer : on fige donc le fichier téléchargé lui-même.
@@ -58,7 +63,7 @@ Ces paquets sont publiés par GitHub Pages via GitHub Actions. Ils n'ont pas de 
 
 Les dépendances publiques (`hl7.fhir.uv.sdc` 3.0.0, `hl7.fhir.fr.core` 2.1.0, `ans.fhir.fr.annuaire` 1.1.0, `ans.fr.nos` 1.3.0, `org.sql-on-fhir.ig` 2.0.0) **ne sont pas copiées**. Elles viennent de packages.fhir.org (voir `README.md`). `org.sql-on-fhir.ig` est un IG R5 : le serveur ne le charge pas dans le moteur R4 et le signale dans `missing` (#294).
 
-**Le paquet publié de `aphp.fhir.fr.dm` est en décalage avec les maps du commit figé.** Il ne contient ni `StructureDefinition/CoreDataSet` (et les tables `Core*` du modèle physique), ni `ConceptMap/LabAnalyses`. Les cas `core-business2physical`, `core-physical2fhir` et `core-simpleobservation2omop-measurement` échouent donc à la transformation (`422 transformation`), faute de ces définitions. Ce n'est pas un défaut du moteur, mais c'est le comportement réel du serveur avec ces fichiers, donc il est figé tel quel. Ces cas couvrent quand même le parsing, la compilation et la validation de leurs maps. L'erreur de `core-physical2fhir` est le texte d'une `NullPointerException` de la JVM (« Cannot invoke … because "sd" is null ») : ce format de message existe depuis Java 14, donc le plancher Java 17 (#247) ne devrait pas le changer, mais un écart sur ce texte seul n'indiquerait pas un wrong result. Le jour où le paquet publié se resynchronise, une nouvelle copie demandera une régénération revue.
+**Le paquet publié de `aphp.fhir.fr.dm` est en décalage avec les maps du commit figé.** Il ne contient ni `StructureDefinition/CoreDataSet` (et les tables `Core*` du modèle physique), ni `ConceptMap/LabAnalyses`. Les cas `core-business2physical`, `core-physical2fhir` et `core-simpleobservation2omop-measurement` échouent donc à la transformation (`422 transformation`), faute de ces définitions. Ce n'est pas un défaut du moteur, mais c'est le comportement réel du serveur avec ces fichiers, donc il est figé tel quel. Ces cas couvrent quand même le parsing, la compilation et la validation de leurs maps. L'erreur de `core-physical2fhir` nomme la définition absente (`Unable to find source StructureDefinition …/CoreDataSet`). Le jour où le paquet publié se resynchronise, une nouvelle copie demandera une régénération revue.
 
 ## Maps (`maps/`)
 
