@@ -38,6 +38,8 @@ and their inputs are filesystem paths.
 - Domain problems (ADR 0008: `fml-syntax`, `transformation`, `file-unreadable`,
   `package-unloadable`) come back as tool results with `isError`, so the agent
   can correct itself; internal faults stay protocol errors.
+  _Amended 2026-12-29:_ `definition-missing` too, with every missing definition
+  in its text (#377).
 - `/mcp` sits behind the same `ApiTokenFilter` as the rest of the API. No
   `Origin` check is added: a browser cannot send `X-MapBuilder-Token` without a
   CORS preflight, which the server does not allow, so DNS rebinding cannot reach

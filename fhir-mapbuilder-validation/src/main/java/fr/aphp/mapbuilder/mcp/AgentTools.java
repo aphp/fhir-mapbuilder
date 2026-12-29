@@ -287,10 +287,10 @@ public final class AgentTools {
         }
     }
 
-    // Many clients only show the text of an error to the agent, which needs what it can choose from
+    // Many clients only show the text of an error to the agent, which needs what it can choose from, or what is missing
     private String text(ValidationServerProblem problem) {
         Map<String, Object> help = new LinkedHashMap<>(problem.members());
-        help.keySet().retainAll(List.of("candidates", "suggestion", "mapNotUsed"));
+        help.keySet().retainAll(List.of("candidates", "suggestion", "mapNotUsed", "missingDefinitions"));
 
         String position =
                 problem.line() == null ? "" : " (line " + problem.line() + ", column " + problem.column() + ")";

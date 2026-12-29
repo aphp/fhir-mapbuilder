@@ -1,9 +1,40 @@
 {
   "body" : {
-    "detail" : "Unable to find StructureDefinition for canonical URL 'https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreDataSet' and version 'null' in the context",
+    "detail" : "StructureDefinition https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreDataSet is not in the loaded packages.",
+    "missingDefinitions" : [ {
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreDataSet"
+    }, {
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CorePatient"
+    }, {
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreAddress"
+    }, {
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreSejour"
+    }, {
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreBiology"
+    }, {
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreClinical"
+    }, {
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreDiag"
+    }, {
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreActe"
+    }, {
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreMedicationAdm"
+    }, {
+      "mode" : "target",
+      "url" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/CoreMedicationPre"
+    } ],
     "status" : 422,
-    "title" : "Transformation error",
-    "type" : "urn:fhir-mapbuilder:problem:transformation"
+    "title" : "Missing definition",
+    "type" : "urn:fhir-mapbuilder:problem:definition-missing"
   },
   "contentType" : "application/problem+json",
   "status" : 422

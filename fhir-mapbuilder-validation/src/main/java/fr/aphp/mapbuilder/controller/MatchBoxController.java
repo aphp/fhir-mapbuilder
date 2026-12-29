@@ -1,6 +1,7 @@
 package fr.aphp.mapbuilder.controller;
 
 import fr.aphp.mapbuilder.model.DataInvalidError;
+import fr.aphp.mapbuilder.model.DefinitionMissingError;
 import fr.aphp.mapbuilder.model.FhirPathError;
 import fr.aphp.mapbuilder.model.FileUnreadableError;
 import fr.aphp.mapbuilder.model.PackageUnloadableError;
@@ -41,7 +42,8 @@ public class MatchBoxController {
     @GetMapping("/validate")
     public ResponseEntity<String> validate(
             @RequestParam String source, @RequestParam String data, @RequestParam String output)
-            throws ParsingError, FileUnreadableError, ValidationError, TransformationError, IOException {
+            throws ParsingError, FileUnreadableError, ValidationError, TransformationError, DefinitionMissingError,
+                    IOException {
 
         log.info("Get Validate Request, source:{}, data:{}, output:{}", source, data, output);
 

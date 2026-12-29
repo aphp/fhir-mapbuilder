@@ -65,6 +65,20 @@ Groups that call each other more than 500 levels deep are always stopped: no pro
   `validate_structure_map` agent tool (see [the fields of a validation run](#the-fields-of-a-validation-run)).
 
 - ```422 Unprocessable Content``` - The FML has a syntax error, or the engine cannot transform the data with the map.
+  When it fails because the first source or the first target structure of the map is not in the loaded packages, the
+  `application/problem+json` body (ADR 0008) is of type `urn:fhir-mapbuilder:problem:definition-missing`. Its
+  `missingDefinitions` lists every source and target structure that is absent, the blocking one first: load the IG
+  package that has them, then validate again.
+
+  ```json
+  {
+    "type": "urn:fhir-mapbuilder:problem:definition-missing",
+    "title": "Missing definition",
+    "status": 422,
+    "detail": "StructureDefinition http://example.org/StructureDefinition/A is not in the loaded packages.",
+    "missingDefinitions": [{ "url": "http://example.org/StructureDefinition/A", "mode": "source" }]
+  }
+  ```
 
 - ```500 Internal Server Error``` - A file cannot be read, or an unexpected issue.
 
@@ -253,9 +267,10 @@ In each case the transformation succeeded: errors on the result never fail the r
 
 ### Failures
 
-A domain problem of ADR 0008 (`fml-syntax`, `transformation`, `fhirpath`, `data-invalid`, `file-unreadable`,
-`package-unloadable`) comes back as a tool result with `isError: true`, with its type, its message, the line and column
-of a syntax error, and the `unboundVariables` of a FHIRPath expression with their `candidates`. Any other failure of a tool is a JSON-RPC error with a generic message; its detail goes to the server log. A malformed MCP
+A domain problem of ADR 0008 (`fml-syntax`, `transformation`, `definition-missing`, `fhirpath`, `data-invalid`,
+`file-unreadable`, `package-unloadable`) comes back as a tool result with `isError: true`, with its type, its message,
+the line and column of a syntax error, the `unboundVariables` of a FHIRPath expression with their `candidates`, and the `missingDefinitions` of
+a map. Any other failure of a tool is a JSON-RPC error with a generic message; its detail goes to the server log. A malformed MCP
 request gets the SDK's own JSON-RPC error. `/shutdown` is not a tool.
 
 Example configuration of an MCP client, for a server on port 9031 (the port the extension starts it on, unless
