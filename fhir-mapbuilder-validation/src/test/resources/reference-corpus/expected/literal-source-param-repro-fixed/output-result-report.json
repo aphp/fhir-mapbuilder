@@ -1,0 +1,22 @@
+{
+  "findings" : [ {
+    "col" : 2,
+    "count" : 0,
+    "criticalSignpost" : false,
+    "html" : "Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation)",
+    "ignorableError" : false,
+    "invId" : "http://hl7.org/fhir/StructureDefinition/DomainResource#dom-6",
+    "level" : "WARNING",
+    "line" : 1,
+    "location" : "Patient",
+    "matched" : false,
+    "message" : "Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation)",
+    "messageId" : "http://hl7.org/fhir/StructureDefinition/DomainResource#dom-6",
+    "signpost" : false,
+    "slicingHint" : false,
+    "source" : "InstanceValidator",
+    "type" : "INVARIANT",
+    "validationContext" : "http://hl7.org/fhir/StructureDefinition/Patient|4.0.1"
+  } ],
+  "status" : "checked"
+}

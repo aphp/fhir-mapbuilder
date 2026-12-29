@@ -105,6 +105,10 @@ class AgentToolsIntegrationTest {
         assertThat(validate.annotations().destructiveHint()).isFalse();
         assertThat(required(validate)).containsExactlyInAnyOrder("source", "data", "output");
         assertThat(description(validate, "output")).contains("fml-generated");
+        assertThat(validate.description()).contains("result report");
+        assertThat(validate.outputSchema().get("required"))
+                .asInstanceOf(InstanceOfAssertFactories.LIST)
+                .contains("resultReport", "resultReportFile");
 
         McpSchema.Tool load = tools.get("load_ig_package");
         assertThat(load.annotations().destructiveHint()).isTrue();
@@ -128,7 +132,7 @@ class AgentToolsIntegrationTest {
     }
 
     @Test
-    void validateStructureMap_givesTheResultAndTheQualityReport_andThePathsOfTheFilesWritten() throws Exception {
+    void validateStructureMap_givesTheResultAndTheReports_andThePathsOfTheFilesWritten() throws Exception {
         Path output = tmp.resolve("fml-generated");
 
         McpSchema.CallToolResult result = call(
@@ -142,6 +146,13 @@ class AgentToolsIntegrationTest {
                 .containsEntry("resourceType", "Patient")
                 .containsEntry("gender", "female");
         assertThat(run.get("qualityReport")).isInstanceOf(List.class);
+        assertThat(run.get("resultReport"))
+                .asInstanceOf(InstanceOfAssertFactories.MAP)
+                .containsEntry("status", "checked")
+                .containsKey("findings");
+        assertThat(Path.of((String) run.get("resultReportFile")))
+                .hasParent(output)
+                .exists();
         assertThat(Path.of((String) run.get("resultFile"))).hasParent(output).exists();
         assertThat(Path.of((String) run.get("paramsLogFile"))).hasParent(output).exists();
     }

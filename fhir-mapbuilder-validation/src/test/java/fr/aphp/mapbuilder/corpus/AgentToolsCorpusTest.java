@@ -14,6 +14,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -26,6 +27,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -97,9 +99,11 @@ class AgentToolsCorpusTest {
         assertThat(tree(TestAgentClient.structured(parse))).isEqualTo(restParse);
 
         Path restOutput = tmp.resolve("rest");
-        rest(
-                "/api/matchbox/validate",
-                Map.of("source", MAP.toString(), "data", DATA.toString(), "output", restOutput.toString()));
+        Map<String, Object> restRun = JSON.readValue(
+                rest(
+                        "/api/matchbox/validate",
+                        Map.of("source", MAP.toString(), "data", DATA.toString(), "output", restOutput.toString())),
+                new TypeReference<>() {});
         McpSchema.CallToolResult validate = tool(
                 "validate_structure_map",
                 Map.of(
@@ -112,6 +116,12 @@ class AgentToolsCorpusTest {
         Map<String, Object> run = TestAgentClient.structured(validate);
         assertThat(tree(run.get("transformationResult"))).isEqualTo(JSON.readTree(file(restOutput, "_result.json")));
         assertThat(tree(run.get("qualityReport"))).isEqualTo(JSON.readTree(file(restOutput, "_qa.json")));
+        assertThat(tree(run.get("resultReport"))).isEqualTo(JSON.readTree(file(restOutput, "_result-report.json")));
+        // The same object, but for the paths: each run has its own output folder
+        assertThat(run.keySet()).isEqualTo(restRun.keySet());
+        for (String field : List.of("transformationResult", "qualityReport", "resultReport")) {
+            assertThat(tree(run.get(field))).as(field).isEqualTo(tree(restRun.get(field)));
+        }
     }
 
     private McpSchema.CallToolResult tool(String name, Map<String, Object> arguments) {

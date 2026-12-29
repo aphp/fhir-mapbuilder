@@ -1,0 +1,38 @@
+{
+  "findings" : [ {
+    "col" : 2,
+    "count" : 0,
+    "criticalSignpost" : false,
+    "html" : "omop-death.death-date: minimum required = 1, but only found 0 (from https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-death|0.1.0)",
+    "ignorableError" : false,
+    "level" : "ERROR",
+    "line" : 1,
+    "location" : "omop-death",
+    "matched" : false,
+    "message" : "omop-death.death-date: minimum required = 1, but only found 0 (from https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-death|0.1.0)",
+    "messageId" : "Validation_VAL_Profile_Minimum",
+    "signpost" : false,
+    "slicingHint" : false,
+    "source" : "InstanceValidator",
+    "type" : "STRUCTURE",
+    "validationContext" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-death|0.1.0"
+  }, {
+    "col" : 2,
+    "count" : 0,
+    "criticalSignpost" : false,
+    "html" : "omop-death.person-id: minimum required = 1, but only found 0 (from https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-death|0.1.0)",
+    "ignorableError" : false,
+    "level" : "ERROR",
+    "line" : 1,
+    "location" : "omop-death",
+    "matched" : false,
+    "message" : "omop-death.person-id: minimum required = 1, but only found 0 (from https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-death|0.1.0)",
+    "messageId" : "Validation_VAL_Profile_Minimum",
+    "signpost" : false,
+    "slicingHint" : false,
+    "source" : "InstanceValidator",
+    "type" : "STRUCTURE",
+    "validationContext" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-death|0.1.0"
+  } ],
+  "status" : "checked"
+}

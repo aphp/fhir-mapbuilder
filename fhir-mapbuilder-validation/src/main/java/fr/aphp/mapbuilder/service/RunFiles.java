@@ -16,7 +16,8 @@ import org.hl7.fhir.utilities.validation.ValidationMessage;
 
 /**
  * The files of one validation run, flat in its output folder, each named after the second the run started:
- * {@code <prefix>_params.log}, {@code <prefix>_result.json} and {@code <prefix>_qa.json}.
+ * {@code <prefix>_params.log}, {@code <prefix>_result.json}, {@code <prefix>_qa.json} and
+ * {@code <prefix>_result-report.json}.
  *
  * <p>The run claims its prefix when it creates its parameters log, its first file. When another run of the same
  * second already holds the prefix, this one takes {@code <prefix>-2}, {@code <prefix>-3}... so no run overwrites the
@@ -71,6 +72,10 @@ final class RunFiles {
         qualityReportWritten = true;
     }
 
+    void writeResultReport(ResultReport report) throws IOException {
+        FileUtils.writeFile(resultReport().toString(), RunJson.of(report), false);
+    }
+
     Path folder() {
         return folder;
     }
@@ -81,6 +86,10 @@ final class RunFiles {
 
     Path result() {
         return folder.resolve(claimedPrefix() + "_result.json");
+    }
+
+    Path resultReport() {
+        return folder.resolve(claimedPrefix() + "_result-report.json");
     }
 
     /** The quality report file, if the run wrote one. */

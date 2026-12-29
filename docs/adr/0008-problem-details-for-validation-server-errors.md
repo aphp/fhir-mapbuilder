@@ -47,6 +47,12 @@ Spring's `ProblemDetail`), with `type` = `urn:fhir-mapbuilder:problem:<name>`:
 - Responses on success do not change (`200`, `text/plain`).
   _Amended 2026-12-05:_ `/parse` now answers the parsed StructureMap as
   `200 application/fhir+json` (ADR 0010, #312). Its errors do not change.
+  _Amended 2026-12-29:_ `/validate` now answers the validation run as
+  `200 application/json` (#375), the same object as the `validate_structure_map`
+  agent tool. The validator's findings on the transformation result go to
+  `_result-report.json` and, like those on the map, never fail a request. A
+  validator that fails on the result does not either: the report says that the
+  result was not checked.
 - Spring's own errors, such as a missing parameter or a type mismatch, keep
   their status and headers: the advice extends `ResponseEntityExceptionHandler`,
   and Spring picks the most specific handler before the catch-all.

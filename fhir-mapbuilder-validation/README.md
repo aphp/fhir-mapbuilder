@@ -41,9 +41,12 @@ MAPBUILDER_API_TOKEN=change-me java -jar fhir-mapbuilder-validation.jar
 
 **Response:**
 
-- ```200 OK``` - Validation and transformation successful.
+- ```200 OK``` - The transformation succeeded. The body is JSON, the same as the result of the
+  `validate_structure_map` agent tool (see [the fields of a validation run](#the-fields-of-a-validation-run)).
 
-- ```500 Internal Server Error``` - Error during validation, transformation, or an unexpected issue.
+- ```422 Unprocessable Content``` - The FML has a syntax error, or the engine cannot transform the data with the map.
+
+- ```500 Internal Server Error``` - A file cannot be read, or an unexpected issue.
 
 **Example Request:**
 
@@ -124,8 +127,29 @@ parameter is an absolute filesystem path.
 | Tool | Parameters | Result |
 | --- | --- | --- |
 | `parse_structure_map` | `source` | The StructureMap, as FHIR JSON. Read-only. |
-| `validate_structure_map` | `source`, `data`, `output` | Compiles, validates and transforms, like `/api/matchbox/validate`: the transformation result, the quality report and the paths of the files written in `output`. |
+| `validate_structure_map` | `source`, `data`, `output` | Compiles, validates, transforms and checks the result, like `/api/matchbox/validate`: see [the fields of a validation run](#the-fields-of-a-validation-run). |
 | `load_ig_package` | `path` | Resets the engine and loads the IG package, like `/api/matchbox/resetAndLoadEngine`: the packages loaded and missing. The engine is shared by every client. |
+
+### The fields of a validation run
+
+| Field | Content |
+| --- | --- |
+| `transformationResult` | The transformation result. |
+| `qualityReport` | The validator's findings on the StructureMap. |
+| `resultReport` | The validator's findings on the transformation result: `status`, `reason` and `findings`. |
+| `paramsLogFile`, `resultFile`, `resultReportFile` | The paths of the files written in `output`. |
+| `qualityReportFile` | The path of the quality report, only when it has findings. |
+
+The result is checked against its own type, FHIR resource or logical model, and against the profiles of its
+`meta.profile`. The `status` of the result report says how much was checked, not whether the result conforms:
+
+- `checked`: everything was checked. The result may still have errors: read `findings`.
+- `partially-checked`: a profile was not found, or an entry of a Bundle has an unknown type. `reason` says which.
+- `not-checked`: the type of the result is unknown, or the validator failed. `reason` says why.
+
+In each case the transformation succeeded: errors on the result never fail the run.
+
+### Failures
 
 A domain problem of ADR 0008 (`fml-syntax`, `transformation`, `file-unreadable`, `package-unloadable`) comes back as a
 tool result with `isError: true`, with its type, its message and, for an FML syntax error, its line and column. Any

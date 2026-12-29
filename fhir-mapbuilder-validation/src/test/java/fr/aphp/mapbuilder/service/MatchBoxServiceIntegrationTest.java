@@ -90,7 +90,8 @@ class MatchBoxServiceIntegrationTest {
         try (var files = Files.list(out)) {
             assertThat(files.toList())
                     .containsExactlyInAnyOrderElementsOf(Stream.concat(
-                                    Stream.of(run.paramsLogFile(), run.resultFile()), run.qualityReportFile().stream())
+                                    Stream.of(run.paramsLogFile(), run.resultFile(), run.resultReportFile()),
+                                    run.qualityReportFile().stream())
                             .toList());
         }
     }
