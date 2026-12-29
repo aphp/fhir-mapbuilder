@@ -143,32 +143,41 @@ The "Show log" button of the message opens the "FHIR MapBuilder Service" output 
 To try an expression of a `where`, a `check` or an `evaluate` without running the map:
 
 1. Open the FML file and select the expression, if it is already written.
-2. Run "Evaluate FHIRPath Expression" from the context menu or the command palette. The expression is evaluated on the
-   data file of the validation commands; you are asked for one if there is none.
-3. Check the expression in the input box. **It is evaluated on the input resource, not on the current element of a
+2. Run "Evaluate FHIRPath Expression in FML" from the context menu or the command palette.
+3. Check the data file, shown with its folder: it is the one of the validation commands, and may come from another
+   project. Press Enter to keep it, or choose another file, which the validation commands will use too.
+4. If asked, pick the group that holds the expression. The group the cursor is in is used without asking, and so is the
+   only group of a map. Otherwise the cursor is outside any group, which happens when you right-click below the text:
+   pick a group, or "No group" for an expression without the variables of the map.
+5. Check the expression in the input box. **It is evaluated on the input resource, not on the current element of a
    rule**: `where (url = 'latitude')` has to be written from the root, such as
    `Patient.address.extension.where(url = 'latitude')`.
-4. If asked, say what a variable of the map stands for. The extension follows the rules of the map, without running it,
-   up to the group the cursor is in, and finds the elements of the data file each variable can hold:
+6. If asked, say what a variable of the map stands for. The extension follows the rules of the map, without running it,
+   up to that group, and finds the elements of the data file each variable can hold:
    - **one element**: it is used without asking;
    - **several**: pick one in the list, or "Type a value...". When the expression is written as such in the group, the
      list only has the elements of its rules;
-   - **none**: the title says why, for example "produced by the map" for the id of a resource the map creates. Give a
-     type and a value, as plain text without quotes.
+   - **none**: give a type and a value, as plain text without quotes.
 
-The result opens beside the editor, as JSON: the expression, the variables used, each with its type and its path or
-value, and the items found, each with its type, its path in the data file and its value. An empty list means that
-nothing was found.
+   A variable the map creates, such as the id of a resource, has no value in the data file: a message says so, and the
+   evaluation stops. For a variable of another group, written with its `%`, pick the right group, or keep the group and
+   type a value.
+
+The result opens beside the editor, as JSON: the expression, the data file, the group, the variables used, each with
+its type and its path or value, and the items found, each with its type, its path in the data file and its value. An
+empty list means that nothing was found.
 
 A variable of the group written without its `%`, as in `where (acte.patientId = '1')`, is read as the variable. In the
 argument of a function, such as `Patient.name.where(family = 'X')`, a field of the element comes first, as in a map.
+Without its `%`, a variable of another group is read as a field of the resource, often with an empty result: check the
+group in the result.
 
 Limits:
 
 - The map and the data file are read from the disk: save them first. The maps it imports must have been opened or be in
   the IG package.
-- When the map does not parse, or the cursor is outside any group, the variables are not inferred: write them with their
-  `%`, and give each a type and a value.
+- When the map does not parse, or with "No group", the variables are not inferred: write them with their `%`, and give
+  each a type and a value.
 - A group that nothing calls has no elements unless its source input has a type, for example `source src : Patient`.
 - On a logical model, write the path without the type: `patient.nom`, not `ehr.patient.nom`, which finds nothing.
 - The data file is in JSON and has a `resourceType`.

@@ -15,6 +15,12 @@ import { standardTeardown } from "./_helpers";
 const FML = `map "x" = "x"
 group names(source src, target tgt) { src.name as nom -> tgt.id = (%nom.family) "r"; }`;
 
+const TWO_GROUPS = `${FML}
+group acts(source src, target tgt) { src.act as acte -> tgt.id = (%acte.id) "a"; }`;
+
+/** The map and the group of a request in the only group of FML. */
+const IN_NAMES = { source: "/ws/map.fml", group: "names" };
+
 const ITEMS = [{ type: "date", path: "Patient.birthDate", value: "1965-09-21" }];
 
 suite("FhirPathEvaluation", () => {
@@ -22,6 +28,10 @@ suite("FhirPathEvaluation", () => {
     let dataFile: string;
     let evaluate: sinon.SinonStub;
     let input: sinon.SinonStub;
+    let fml: string;
+    // Each list the command shows, by what it asks for: the variables' ones are in `pick`
+    let pickFile: sinon.SinonStub;
+    let pickGroup: sinon.SinonStub;
     let pick: sinon.SinonStub;
     let showError: sinon.SinonStub;
     let show: sinon.SinonStub;
@@ -34,8 +44,8 @@ suite("FhirPathEvaluation", () => {
             document: {
                 uri: Uri.file("/ws/map.fml"),
                 languageId: "fml",
-                getText: (range?: unknown) => (range ? text : FML),
-                offsetAt: () => FML.indexOf(cursor),
+                getText: (range?: unknown) => (range ? text : fml),
+                offsetAt: () => fml.indexOf(cursor),
             },
         } as never;
     }
@@ -47,6 +57,9 @@ suite("FhirPathEvaluation", () => {
 
     const answer = (variables: object, more: object = {}) => ({ ok: true, data: { items: ITEMS, variables, ...more } });
 
+    /** The labels of the list a call shows. */
+    const labels = (call: sinon.SinonSpyCall) => call.args[0].map((choice: { label: string }) => choice.label);
+
     const shown = () => JSON.parse(command.results.provideTextDocumentContent());
 
     setup(() => {
@@ -54,11 +67,18 @@ suite("FhirPathEvaluation", () => {
         dataFile = path.join(tmp, "patient.json");
         fs.writeFileSync(dataFile, "{}");
         setConfig("dataFile", dataFile);
+        fml = FML;
         cursor = "map";
         select("");
         evaluate = sinon.stub().resolves(answer({}));
         input = sinon.stub(window, "showInputBox").resolves("birthDate");
-        pick = sinon.stub(window, "showQuickPick");
+        pickFile = sinon.stub().callsFake((choices) => Promise.resolve(choices[0]));
+        pickGroup = sinon.stub().callsFake((choices) => Promise.resolve(choices[0]));
+        pick = sinon.stub();
+        sinon.stub(window, "showQuickPick").callsFake(((choices: unknown, options: { title: string }) => {
+            const ask = /^Data file/.test(options.title) ? pickFile : /^Group/.test(options.title) ? pickGroup : pick;
+            return ask(choices, options);
+        }) as never);
         showError = sinon.stub(window, "showErrorMessage");
         sinon.stub(workspace, "openTextDocument").resolves("the document");
         show = sinon.stub(window, "showTextDocument").resolves();
@@ -73,8 +93,16 @@ suite("FhirPathEvaluation", () => {
     test("evaluates what the user types on the configured data file, and shows the result beside", async () => {
         await command.run();
 
-        assert.deepStrictEqual(evaluate.firstCall.args, [{ expression: "birthDate", data: dataFile, variables: {} }]);
-        assert.deepStrictEqual(shown(), { expression: "birthDate", data: dataFile, variables: {}, items: ITEMS });
+        assert.deepStrictEqual(evaluate.firstCall.args, [
+            { expression: "birthDate", data: dataFile, ...IN_NAMES, variables: {} },
+        ]);
+        assert.deepStrictEqual(shown(), {
+            expression: "birthDate",
+            data: dataFile,
+            group: "names",
+            variables: {},
+            items: ITEMS,
+        });
         assert.strictEqual(show.calledOnce, true);
         assert.strictEqual(show.firstCall.args[0], "the document");
         assert.strictEqual(show.firstCall.args[1].viewColumn, -2);
@@ -132,6 +160,7 @@ suite("FhirPathEvaluation", () => {
             setConfig("dataFile", setting);
             const open = sinon.stub(window, "showOpenDialog").resolves([Uri.file(dataFile)]);
             await command.run();
+            assert.strictEqual(pickFile.called, false, "there is no current file to show");
             assert.strictEqual(open.calledOnce, true);
             assert.strictEqual(evaluate.firstCall.args[0].data, dataFile);
             assert.strictEqual(workspace.getConfiguration().get("dataFile"), dataFile);
@@ -151,6 +180,114 @@ suite("FhirPathEvaluation", () => {
         await command.run();
         assert.strictEqual(input.called, false);
         assert.strictEqual(evaluate.called, false);
+    });
+
+    suite("data file (#390)", () => {
+        test("shows the current file with its folder first, at each evaluation", async () => {
+            await command.run();
+            await command.run();
+            assert.strictEqual(pickFile.callCount, 2);
+            const [current, other] = pickFile.firstCall.args[0];
+            assert.strictEqual(current.label, "patient.json");
+            assert.strictEqual(current.description, tmp);
+            assert.match(other.label, /Choose another file/);
+        });
+
+        test("evaluates on another file, and shows it first the next time", async () => {
+            const another = path.join(tmp, "another.json");
+            fs.writeFileSync(another, "{}");
+            sinon.stub(window, "showOpenDialog").resolves([Uri.file(another)]);
+            pickFile.onFirstCall().callsFake((choices) => Promise.resolve(choices[1]));
+            await command.run();
+            assert.strictEqual(evaluate.firstCall.args[0].data, another);
+
+            await command.run();
+            assert.strictEqual(pickFile.secondCall.args[0][0].label, "another.json");
+        });
+
+        test("stops when the list or the dialog is cancelled", async () => {
+            pickFile.onFirstCall().resolves(undefined);
+            await command.run();
+            pickFile.onSecondCall().callsFake((choices) => Promise.resolve(choices[1]));
+            sinon.stub(window, "showOpenDialog").resolves(undefined);
+            await command.run();
+            assert.strictEqual(input.called, false);
+            assert.strictEqual(evaluate.called, false);
+        });
+    });
+
+    suite("group (#390)", () => {
+        setup(() => {
+            fml = TWO_GROUPS;
+        });
+
+        test("uses the only group of the map without asking, when the cursor is outside it", async () => {
+            fml = FML;
+            await command.run();
+            assert.strictEqual(pickGroup.called, false);
+            assert.strictEqual(evaluate.firstCall.args[0].group, "names");
+        });
+
+        test("lists the groups when the cursor is outside them, and says so", async () => {
+            pickGroup.callsFake((choices) => Promise.resolve(choices[1]));
+            await command.run();
+            assert.deepStrictEqual(labels(pickGroup.firstCall), ["names", "acts", "No group"]);
+            assert.match(pickGroup.firstCall.args[1].placeHolder, /cursor is outside any group/);
+            assert.strictEqual(evaluate.firstCall.args[0].source, "/ws/map.fml");
+            assert.strictEqual(evaluate.firstCall.args[0].group, "acts");
+            assert.strictEqual(shown().group, "acts");
+        });
+
+        test("offers the last choice for that file first", async () => {
+            pickGroup.onFirstCall().callsFake((choices) => Promise.resolve(choices[1]));
+            await command.run();
+            pickGroup.onSecondCall().callsFake((choices) => Promise.resolve(choices[2]));
+            await command.run();
+            assert.deepStrictEqual(labels(pickGroup.secondCall), ["acts", "names", "No group"]);
+            await command.run();
+            assert.deepStrictEqual(labels(pickGroup.thirdCall), ["No group", "names", "acts"]);
+
+            window.activeTextEditor!.document.uri.fsPath = "/ws/other.fml";
+            await command.run();
+            assert.deepStrictEqual(labels(pickGroup.getCall(3)), ["names", "acts", "No group"]);
+        });
+
+        test("uses the group at the cursor, even after another choice", async () => {
+            await command.run();
+            cursor = "%acte";
+            await command.run();
+            assert.strictEqual(pickGroup.callCount, 1);
+            assert.strictEqual(evaluate.secondCall.args[0].group, "acts");
+        });
+
+        test("shows the group in the input box", async () => {
+            cursor = "%acte";
+            await command.run();
+            assert.match(input.firstCall.args[0].prompt, /Group: acts/);
+        });
+
+        for (const [text, map] of [
+            ['with "No group"', TWO_GROUPS],
+            ["when the file has no group", 'map "x" = "x"'],
+        ]) {
+            test(`sends no map ${text}, and shows that there is no group`, async () => {
+                fml = map;
+                pickGroup.callsFake((choices) => Promise.resolve(choices[2]));
+                await command.run();
+                assert.deepStrictEqual(evaluate.firstCall.args, [
+                    { expression: "birthDate", data: dataFile, variables: {} },
+                ]);
+                assert.match(input.firstCall.args[0].prompt, /Group: none/);
+                assert.strictEqual(shown().group, null);
+            });
+        }
+
+        test("stops when the list is cancelled", async () => {
+            pickGroup.resolves(undefined);
+            await command.run();
+            assert.strictEqual(input.called, false);
+            assert.strictEqual(evaluate.called, false);
+        });
     });
 
     suite("variables", () => {
@@ -294,7 +431,6 @@ suite("FhirPathEvaluation", () => {
         });
 
         for (const [reason, text] of [
-            ["produced-by-map", /produced by the map/],
             ["no-element", /no element in this data file/],
             ["not-in-group", /not a variable of this group/],
             ["a-newer-reason", /a-newer-reason/],
@@ -304,6 +440,7 @@ suite("FhirPathEvaluation", () => {
                 pick.resolves("string");
                 input.onCall(1).resolves("1");
                 await command.run();
+                assert.strictEqual(pickGroup.called, false, "the map has no other group");
                 assert.match(pick.firstCall.args[1].title, text);
                 assert.strictEqual(pick.firstCall.args[0][0], "string");
                 assert.deepStrictEqual(evaluate.secondCall.args[0].variables, { id: { type: "string", value: "1" } });
@@ -323,6 +460,104 @@ suite("FhirPathEvaluation", () => {
             evaluate.resolves(answer({}, { mapNotUsed: "The map does not parse." }));
             await command.run();
             assert.strictEqual(shown().mapNotUsed, "The map does not parse.");
+        });
+    });
+
+    suite("variables of another group, or that the map creates (#390)", () => {
+        const none = (reasons: Record<string, string>) =>
+            unbound(Object.keys(reasons), {
+                candidates: Object.fromEntries(
+                    Object.entries(reasons).map(([name, reason]) => [name, { elements: [], reason }]),
+                ),
+            });
+        let info: sinon.SinonStub;
+
+        setup(() => {
+            fml = `${TWO_GROUPS}\ngroup third(source src, target tgt) {}`;
+            cursor = "%nom";
+            info = sinon.stub(window, "showInformationMessage");
+            input.onFirstCall().resolves("%acte.id");
+        });
+
+        test("offers the other groups for a variable the group does not have, and evaluates in the one picked", async () => {
+            evaluate.onFirstCall().resolves(none({ acte: "not-in-group" }));
+            await command.run();
+
+            const [, options] = pickGroup.firstCall.args;
+            assert.deepStrictEqual(labels(pickGroup.firstCall).slice(0, 2), ["acts", "third"]);
+            assert.match(labels(pickGroup.firstCall)[2], /Keep the group names/);
+            assert.match(options.placeHolder, /%acte is not a variable of the group names/);
+            assert.deepStrictEqual(evaluate.secondCall.args[0], { ...evaluate.firstCall.args[0], group: "acts" });
+            assert.strictEqual(shown().group, "acts");
+            assert.strictEqual(pick.called, false);
+        });
+
+        test("offers the groups again when the one picked does not fit either", async () => {
+            evaluate.onFirstCall().resolves(none({ acte: "not-in-group" }));
+            evaluate.onSecondCall().resolves(none({ acte: "not-in-group" }));
+            pickGroup.onFirstCall().callsFake((choices) => Promise.resolve(choices[1]));
+            pickGroup.onSecondCall().callsFake((choices) => Promise.resolve(choices[1]));
+            await command.run();
+            assert.deepStrictEqual(labels(pickGroup.secondCall).slice(0, 2), ["names", "acts"]);
+            assert.deepStrictEqual(
+                evaluate.args.map(([request]) => request.group),
+                ["names", "third", "acts"],
+            );
+        });
+
+        test("keeps the group and takes a typed value", async () => {
+            evaluate.onFirstCall().resolves(none({ acte: "not-in-group" }));
+            pickGroup.callsFake((choices) => Promise.resolve(choices[2]));
+            pick.resolves("string");
+            input.onSecondCall().resolves("typed");
+            await command.run();
+            assert.match(pick.firstCall.args[1].title, /not a variable of this group/);
+            assert.strictEqual(evaluate.secondCall.args[0].group, "names");
+            assert.deepStrictEqual(evaluate.secondCall.args[0].variables, { acte: { type: "string", value: "typed" } });
+        });
+
+        test("stops when no group is picked", async () => {
+            evaluate.onFirstCall().resolves(none({ acte: "not-in-group" }));
+            pickGroup.resolves(undefined);
+            await command.run();
+            assert.strictEqual(evaluate.callCount, 1);
+            assert.strictEqual(show.called, false);
+        });
+
+        for (const expression of ["%identifiant", "'Patient/' + %identifiant"]) {
+            test(`stops on a variable the map creates, and says so: ${expression}`, async () => {
+                input.onFirstCall().resolves(expression);
+                evaluate.onFirstCall().resolves(none({ identifiant: "produced-by-map" }));
+                await command.run();
+                assert.deepStrictEqual(info.args, [
+                    ["The map creates %identifiant: the data file has no value for it."],
+                ]);
+                assert.strictEqual(evaluate.callCount, 1);
+                assert.strictEqual(input.callCount, 1);
+                assert.strictEqual(pick.called, false);
+                assert.strictEqual(show.called, false);
+                assert.strictEqual(showError.called, false);
+            });
+        }
+
+        test("asks for no other value when the map creates one of the variables", async () => {
+            evaluate.onFirstCall().resolves(none({ a: "produced-by-map", nom: "no-element", b: "produced-by-map" }));
+            await command.run();
+            assert.deepStrictEqual(info.args, [["The map creates %a, %b: the data file has no value for them."]]);
+            assert.strictEqual(pick.called, false);
+        });
+
+        test("settles the group before the variables the map creates", async () => {
+            evaluate.onFirstCall().resolves(none({ a: "produced-by-map", acte: "not-in-group" }));
+            await command.run();
+            assert.strictEqual(info.called, false);
+            assert.strictEqual(evaluate.secondCall.args[0].group, "acts");
+
+            evaluate.onThirdCall().resolves(none({ a: "produced-by-map", acte: "not-in-group" }));
+            pickGroup.onSecondCall().callsFake((choices) => Promise.resolve(choices[2]));
+            await command.run();
+            assert.strictEqual(info.calledOnce, true);
+            assert.strictEqual(evaluate.callCount, 3);
         });
     });
 

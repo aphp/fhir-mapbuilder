@@ -69,7 +69,7 @@ A `target` parameter of the group a **group diagram** shows.
 _Avoid_: Target (alone: a rule's targets are something else)
 
 **Source locator**:
-What finds, in the FML text, the group or rule a map diagram box stands for, so a click on the box can select it in the editor; and the group a position in the text is in, for a **FHIRPath evaluation**.
+What finds, in the FML text, the group or rule a map diagram box stands for, so a click on the box can select it in the editor; and the groups of the text, with the one a position is in, for a **FHIRPath evaluation**.
 _Avoid_: Source map, position index
 
 **Agent tool**:

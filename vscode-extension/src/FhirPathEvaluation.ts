@@ -13,7 +13,7 @@ import {
 } from "vscode";
 import path from "path";
 import { isFmlFile } from "./MapDiagramPanel";
-import { groupAt } from "./SourceLocator";
+import { groupAt, groupNames } from "./SourceLocator";
 import {
     FhirPathAnswer,
     FhirPathRequest,
@@ -33,14 +33,26 @@ const VARIABLE_TYPES = ["string", "integer", "decimal", "boolean", "date", "date
 type Variables = Record<string, FhirPathVariable>;
 type TypedValue = Extract<FhirPathVariable, { value: string }>;
 
-/** Why a variable has nothing to choose from, by the server's code (#382). */
+/** Why the user has to give a value, by the server's code (#382). It is never asked for one the map creates (#390). */
 const REASONS: Record<string, string> = {
-    "produced-by-map": "produced by the map",
     "no-element": "no element in this data file",
     "not-in-group": "not a variable of this group",
 };
 
 const TYPE_A_VALUE = { label: "$(edit) Type a value..." };
+const CHOOSE_A_FILE = { label: "$(folder-opened) Choose another file..." };
+
+/** The group an expression is evaluated in. Without a name, the map says nothing of the variables. */
+interface GroupChoice {
+    group?: string;
+}
+
+type GroupItem = QuickPickItem & GroupChoice;
+
+const NO_GROUP: GroupItem = {
+    label: "No group",
+    description: "for an expression without the variables of the map",
+};
 
 /** The read-only document that shows the last FHIRPath evaluation: a virtual one, never asked to be saved. */
 class ResultDocument implements TextDocumentContentProvider {
@@ -65,14 +77,17 @@ class ResultDocument implements TextDocumentContentProvider {
 }
 
 /**
- * The command that evaluates a FHIRPath expression on the data file (#376), without running the map. The
- * server infers the variables from the map of the editor (#382), and the user gives those it cannot tell. It keeps the
- * last expression and values of the window. Neither is logged: they may hold patient data.
+ * The command that evaluates a FHIRPath expression on the data file (#376), without running the map. It shows the file
+ * and the group it works on (#390). The server infers the variables from the map of the editor (#382), and the user
+ * gives those it cannot tell. It keeps the last expression and values of the window. Neither is logged: they may hold
+ * patient data.
  */
 export class FhirPathEvaluation {
     readonly results = new ResultDocument();
     private lastExpression = "";
     private readonly lastVariables = new Map<string, TypedValue>();
+    // The last choice for each FML file; the cursor comes first
+    private readonly lastGroups = new Map<string, GroupChoice>();
 
     constructor(private readonly server: ValidationServer) {}
 
@@ -86,37 +101,109 @@ export class FhirPathEvaluation {
         if (data === undefined) {
             return;
         }
-        const expression = await this.askExpression(editor, data);
+        const source = editor.document.uri.fsPath;
+        const groups = groupNames(editor.document.getText());
+        const chosen = await this.chooseGroup(editor, source, groups);
+        if (chosen === undefined) {
+            return;
+        }
+        const { group } = chosen;
+        const expression = await this.askExpression(editor, data, group);
         if (expression === undefined || isEmptyOrBlank(expression)) {
             return;
         }
         this.lastExpression = expression;
 
-        const request: FhirPathRequest = { expression, data, ...mapAtCursor(editor), variables: {} };
-        let result = await this.evaluate(request);
-        const problem = result.ok ? undefined : result.problem;
-        if (problem?.unboundVariables) {
-            const variables = await this.askVariables(problem.unboundVariables, problem);
-            if (variables === undefined) {
-                return;
-            }
-            result = await this.evaluate({ ...request, variables });
+        const request: FhirPathRequest = {
+            expression,
+            data,
+            ...(group === undefined ? {} : { source, group }),
+            variables: {},
+        };
+        const evaluated = await this.evaluateWithVariables(request, groups);
+        if (evaluated === undefined) {
+            return;
         }
+        const { result } = evaluated;
         if (result.ok) {
             const { variables, items, mapNotUsed } = result.data;
-            await this.results.show({ expression, data, mapNotUsed, variables, items });
+            await this.results.show({
+                expression,
+                data,
+                group: evaluated.group ?? null,
+                mapNotUsed,
+                variables,
+                items,
+            });
         } else {
             void window.showErrorMessage(`FHIRPath evaluation failed: ${result.message}`);
         }
     }
 
+    // Settles with the user what the server cannot tell: the group first, since a variable the map creates in one group
+    // may be read from the data file in another. Undefined when the evaluation stops there
+    private async evaluateWithVariables(
+        request: FhirPathRequest,
+        groups: string[],
+    ): Promise<{ group?: string; result: Result<FhirPathAnswer> } | undefined> {
+        const { source, group } = request;
+        const result = await this.evaluate(request);
+        const problem = result.ok ? undefined : result.problem;
+        if (!problem?.unboundVariables) {
+            return { group, result };
+        }
+        const absent = variablesOf(problem, "not-in-group");
+        const others = groups.filter((name) => name !== group);
+        if (source !== undefined && group !== undefined && absent.length > 0 && others.length > 0) {
+            const picked = await askOtherGroup(absent, group, others);
+            if (picked === undefined) {
+                return undefined;
+            }
+            if (picked.group !== group) {
+                this.lastGroups.set(source, { group: picked.group });
+                return this.evaluateWithVariables({ ...request, group: picked.group }, groups);
+            }
+        }
+        const created = variablesOf(problem, "produced-by-map");
+        if (created.length > 0) {
+            const them = created.length === 1 ? "it" : "them";
+            void window.showInformationMessage(
+                `The map creates ${listed(created)}: the data file has no value for ${them}.`,
+            );
+            return undefined;
+        }
+        const variables = await this.askVariables(problem.unboundVariables, problem);
+        return variables && { group, result: await this.evaluate({ ...request, variables }) };
+    }
+
+    // The group at the cursor, or else the only one of the map, or else the user's choice: undefined when they cancel
+    private async chooseGroup(editor: TextEditor, source: string, names: string[]): Promise<GroupChoice | undefined> {
+        const document = editor.document;
+        const group =
+            groupAt(document.getText(), document.offsetAt(editor.selection.start)) ??
+            (names.length === 1 ? names[0] : undefined);
+        if (group !== undefined || names.length === 0) {
+            return { group };
+        }
+        const choices = [...names.map(groupItem), NO_GROUP];
+        const last = this.lastGroups.get(source);
+        const picked = await pickGroup(
+            last ? currentFirst(choices, (choice) => choice.group === last.group) : choices,
+            "The cursor is outside any group: pick the one whose variables the expression uses",
+        );
+        if (picked !== undefined) {
+            this.lastGroups.set(source, { group: picked.group });
+        }
+        return picked;
+    }
+
     // The selection is only a proposal: a `where` clause applies to the current element of a rule, so the user often
     // has to write it from the root of the resource
-    private askExpression(editor: TextEditor, data: string): Thenable<string | undefined> {
+    private askExpression(editor: TextEditor, data: string, group?: string): Thenable<string | undefined> {
         const selected = editor.document.getText(editor.selection).replace(/\s*\r?\n\s*/g, " ");
         return window.showInputBox({
             title: "Evaluate a FHIRPath expression",
-            prompt: `Evaluated on the resource of ${path.basename(data)}, not on the current element of a rule`,
+            prompt: `Evaluated on the resource of ${path.basename(data)}, not on the current element of a rule. Group: ${group ?? "none"}`,
             placeHolder: "Patient.name.where(use = 'official').family",
             value: selected.trim() || this.lastExpression,
             ignoreFocusOut: true,
@@ -174,7 +261,7 @@ export class FhirPathEvaluation {
         const last = this.lastVariables.get(name);
         const why = reason && ` - ${REASONS[reason] ?? reason}`;
         const type = await window.showQuickPick(
-            last ? [last.type, ...VARIABLE_TYPES.filter((other) => other !== last.type)] : VARIABLE_TYPES,
+            currentFirst(VARIABLE_TYPES, (type) => type === last?.type),
             {
                 title: `Type of %${name}${why ?? ""}`,
                 placeHolder: "The value is read as this type",
@@ -206,11 +293,35 @@ export class FhirPathEvaluation {
     }
 }
 
-// The FML file and the group the cursor is in. Outside any group, the map says nothing of the variables
-function mapAtCursor(editor: TextEditor): { source?: string; group?: string } {
-    const document = editor.document;
-    const group = groupAt(document.getText(), document.offsetAt(editor.selection.start));
-    return group === undefined ? {} : { source: document.uri.fsPath, group };
+// The variables without a value the server gives this reason for
+function variablesOf(problem: ServerProblem, reason: "not-in-group" | "produced-by-map"): string[] {
+    return (problem.unboundVariables ?? []).filter((name) => problem.candidates?.[name]?.reason === reason);
+}
+
+function listed(names: string[]): string {
+    return names.map((name) => `%${name}`).join(", ");
+}
+
+// Another group, or the same one to type a value: undefined when the user cancels
+function askOtherGroup(absent: string[], group: string, others: string[]): Thenable<GroupChoice | undefined> {
+    const are = absent.length === 1 ? "is not a variable" : "are not variables";
+    return pickGroup(
+        [...others.map(groupItem), { label: `$(edit) Keep the group ${group} and type a value...`, group }],
+        `${listed(absent)} ${are} of the group ${group}: pick the right group`,
+    );
+}
+
+function groupItem(name: string): GroupItem {
+    return { label: name, group: name };
+}
+
+function pickGroup(choices: GroupItem[], placeHolder: string): Thenable<GroupItem | undefined> {
+    return window.showQuickPick(choices, { title: "Group of the expression", placeHolder, ignoreFocusOut: true });
+}
+
+// A list opens on its first choice
+function currentFirst<T>(choices: T[], isCurrent: (choice: T) => boolean): T[] {
+    return [...choices.filter(isCurrent), ...choices.filter((choice) => !isCurrent(choice))];
 }
 
 /** Registers the command and the document that shows its result. */
@@ -223,11 +334,21 @@ export function registerFhirPathEvaluation(server: ValidationServer, context: Ex
     context.subscriptions.push(...registrations);
 }
 
-// The data file of the validation commands; asked for, and kept for them too, when there is none
+// The data file of the validation commands, always shown: it may come from another project. The choice is kept for them
+// too
 async function chooseDataFile(): Promise<string | undefined> {
     const configured = getDataFile();
-    if (configured && testPath(configured)) {
-        return configured;
+    if (!configured || !testPath(configured)) {
+        return pickDataFile();
     }
-    return pickDataFile();
+    const current = { label: path.basename(configured), description: path.dirname(configured) };
+    const picked = await window.showQuickPick<QuickPickItem>([current, CHOOSE_A_FILE], {
+        title: "Data file of the evaluation",
+        placeHolder: "The expression is evaluated on the resource of this file",
+        ignoreFocusOut: true,
+    });
+    if (picked === undefined) {
+        return undefined;
+    }
+    return picked === CHOOSE_A_FILE ? pickDataFile() : configured;
 }

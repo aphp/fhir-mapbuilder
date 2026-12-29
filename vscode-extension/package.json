@@ -119,7 +119,7 @@
       },
       {
         "command": "fhirMapBuilder.EvaluateFhirPath",
-        "title": "Evaluate FHIRPath Expression",
+        "title": "Evaluate FHIRPath Expression in FML",
         "category": "FHIR MapBuilder"
       },
       {
