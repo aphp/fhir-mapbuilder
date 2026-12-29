@@ -1,4 +1,4 @@
-import { CompletionItem, OutputChannel, ProgressLocation, window, workspace } from "vscode";
+import { CompletionItem, ConfigurationTarget, OutputChannel, ProgressLocation, window, workspace } from "vscode";
 import fs from "fs";
 import path from "path";
 import os from "os";
@@ -245,6 +245,16 @@ export async function executeWithProgress(message: string, task: () => Promise<v
 
 export function isEmptyOrBlank(str: string): boolean {
     return !str || str.trim() === "";
+}
+
+/** Asks for the data file and keeps it in the settings, for every command: undefined when the user cancels. */
+export async function pickDataFile(): Promise<string | undefined> {
+    const picked = await window.showOpenDialog({ canSelectMany: false, filters: { Json: ["json"] } });
+    const file = picked?.[0]?.fsPath;
+    if (file) {
+        await workspace.getConfiguration(UiConstants.configName).update("dataFile", file, ConfigurationTarget.Global);
+    }
+    return file;
 }
 
 export function getDataFile(): string {

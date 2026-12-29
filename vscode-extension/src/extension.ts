@@ -5,6 +5,7 @@ import path from "path";
 import { loadOrCreateApiToken } from "./ApiToken";
 import { FmlCompletionProvider } from "./FmlCompletionProvider";
 import { FhirDefinition } from "./FhirDefinition";
+import { registerFhirPathEvaluation } from "./FhirPathEvaluation";
 import { FmlDiagnostics } from "./FmlDiagnostics";
 import { FmlValidation } from "./FmlValidation";
 import { MapBuilderWatcher } from "./MapBuilderWatcher";
@@ -66,6 +67,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<{
     // Every parse of a map, published once (#312): the diagnostics show its syntax error
     watcher.mapParse.onParsed((file, result) => diagnostics.update(file, result));
     addMapDiagramCommand(watcher.mapParse, context);
+    registerFhirPathEvaluation(validationServer, context);
     addAgentTools(config, validationServer, context);
 
     // Start at launch, without holding up the activation

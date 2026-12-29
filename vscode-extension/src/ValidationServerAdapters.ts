@@ -12,6 +12,10 @@ export const axiosHttpClient: HttpClient = {
         const response = await axios.get(url, { headers, timeout: timeoutMs, validateStatus: () => true });
         return { status: response.status, data: response.data };
     },
+    async post(url, body, headers) {
+        const response = await axios.post(url, body, { headers, validateStatus: () => true });
+        return { status: response.status, data: response.data };
+    },
 };
 
 export const childProcessLauncher: ProcessLauncher = {

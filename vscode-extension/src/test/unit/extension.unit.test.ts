@@ -237,6 +237,7 @@ suite("extension activation", () => {
 
             assert.deepStrictEqual(registered.sort(), [
                 "fhirMapBuilder.CopyMcpServerConfiguration",
+                "fhirMapBuilder.EvaluateFhirPath",
                 "fhirMapBuilder.InsertTemplate",
                 "fhirMapBuilder.ShowMapDiagram",
                 "fhirMapBuilder.Validation",

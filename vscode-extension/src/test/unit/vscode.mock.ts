@@ -109,6 +109,18 @@ export class Diagnostic {
     ) {}
 }
 
+/** Fires its listeners at once. */
+export class EventEmitter<T> {
+    private readonly listeners: ((value: T) => void)[] = [];
+    readonly event = (listener: (value: T) => void): DisposableLike => {
+        this.listeners.push(listener);
+        return { dispose: () => {} };
+    };
+    fire(value: T): void {
+        this.listeners.forEach((listener) => listener(value));
+    }
+}
+
 /** A diagnostic collection keyed by fsPath, readable back by the tests. */
 export class DiagnosticCollectionLike {
     readonly entries = new Map<string, Diagnostic[]>();
@@ -276,6 +288,10 @@ export const workspace = {
         return Promise.resolve([]);
     },
 
+    registerTextDocumentContentProvider(..._args: unknown[]): DisposableLike {
+        return { dispose: () => {} };
+    },
+
     // Stubbed by the suites that open documents (map diagram #314)
     openTextDocument(_uri: Uri): Promise<unknown> {
         return Promise.reject(new Error("openTextDocument is not stubbed"));
@@ -298,6 +314,14 @@ export const window = {
     },
 
     showWarningMessage(..._args: unknown[]): Promise<string | undefined> {
+        return Promise.resolve(undefined);
+    },
+
+    showInputBox(..._args: unknown[]): Promise<string | undefined> {
+        return Promise.resolve(undefined);
+    },
+
+    showQuickPick(..._args: unknown[]): Promise<unknown> {
         return Promise.resolve(undefined);
     },
 

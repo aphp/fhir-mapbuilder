@@ -118,6 +118,11 @@
         "title": "Validate StructureMap (With input selection)"
       },
       {
+        "command": "fhirMapBuilder.EvaluateFhirPath",
+        "title": "Evaluate FHIRPath Expression",
+        "category": "FHIR MapBuilder"
+      },
+      {
         "command": "fhirMapBuilder.InsertTemplate",
         "title": "Insert template FML",
         "category": "Files"
@@ -152,6 +157,10 @@
       ],
       "commandPalette": [
         {
+          "command": "fhirMapBuilder.EvaluateFhirPath",
+          "when": "editorLangId == fml && resourceScheme == file"
+        },
+        {
           "command": "fhirMapBuilder.ShowMapDiagram",
           "when": "editorLangId == fml && resourceScheme == file"
         }
@@ -173,8 +182,13 @@
           "when": "editorLangId == fml"
         },
         {
+          "command": "fhirMapBuilder.EvaluateFhirPath",
+          "group": "navigation@4",
+          "when": "editorLangId == fml && resourceScheme == file"
+        },
+        {
           "command": "fhirMapBuilder.InsertTemplate",
-          "group": "navigation@4"
+          "group": "navigation@5"
         }
       ]
     }

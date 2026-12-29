@@ -119,6 +119,27 @@ The extension cannot stop that server itself (stopping it requires the token). E
 
 The "Show log" button of the message opens the "FHIR MapBuilder Service" output with the same steps.
 
+## FHIRPath evaluation
+
+To try an expression of a `where`, a `check` or an `evaluate` without running the map:
+
+1. Open the FML file and select the expression, if it is already written.
+2. Run "Evaluate FHIRPath Expression" from the context menu or the command palette. The expression is evaluated on the
+   data file of the validation commands; you are asked for one if there is none.
+3. Check the expression in the input box. **It is evaluated on the input resource, not on the current element of a
+   rule**: `where (url = 'latitude')` has to be written from the root, such as
+   `Patient.address.extension.where(url = 'latitude')`.
+4. Give a type and a value to each variable of the map (`%srcBirthDate`). The value is plain text, without quotes.
+
+The result opens beside the editor, as JSON: the expression, the variables and the items found, each with its type, its
+path in the data file and its value. An empty list means that nothing was found.
+
+Limits:
+
+- A variable holds a primitive value, not a whole element: write `Patient.name[0].family` instead of `%name.family`.
+- On a logical model, write the path without the type: `patient.nom`, not `ehr.patient.nom`, which finds nothing.
+- The data file is in JSON and has a `resourceType`.
+
 ## Templates
 
 To use a template, you need to apply it. There are two possible methods.
@@ -172,17 +193,20 @@ message and a link to its position instead of the diagram.
 ## Agent tools (MCP)
 
 AI agents can call the validation server on their own, through the Model Context Protocol (MCP). The server offers
-three agent tools, which take absolute file paths:
+four agent tools, which take absolute file paths:
 
 - `parse_structure_map`: parses an FML file and returns its StructureMap, as FHIR JSON. It changes nothing.
 - `validate_structure_map`: compiles an FML file, validates the StructureMap, transforms a data file with it and
   validates the result, like the validation commands. It returns the transformation result, the quality report and the
   result report, and writes them into the output folder the agent gives (the validation commands use `<workspace>/fml-generated`).
+- `evaluate_fhirpath`: evaluates a FHIRPath expression on a data file, with values for the map's variables, and returns
+  the items found. It changes nothing.
 - `load_ig_package`: resets the engine and loads an IG package (`.tgz`) with its dependencies. The engine is shared by
   every VS Code window and every agent, so agents should ask before they call it.
 
-An FML syntax error, a transformation error, an unreadable file or an IG package that cannot be loaded comes back to
-the agent as the tool's error, with the line and column of a syntax error, so it can correct the map.
+An FML syntax error, a transformation error, a FHIRPath error, an unreadable or invalid file or an IG package that cannot
+be loaded comes back to the agent as the tool's error, with the line and column of a syntax error, so it can correct the
+map or the expression.
 
 **In VS Code**, agents (Copilot agent mode and the other chat extensions that use VS Code's MCP servers) see the
 tools with no setup: the extension declares the server, with its API token. Once the extension is active, it starts

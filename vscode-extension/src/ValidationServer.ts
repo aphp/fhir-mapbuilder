@@ -5,14 +5,24 @@ import { ServerAddress, serverAddress } from "./ServerAddress";
 
 /**
  * A failure the validation server described as `application/problem+json` (ADR 0008). `type` is the short name
- * (`fml-syntax`, `transformation`, `file-unreadable`, `internal`, `package-unloadable`). `line` and `column` are
- * 1-based and mark the end of the offending token; only an FML syntax error has them.
+ * (`fml-syntax`, `fhirpath`...). `line` and `column` are 1-based and mark the end of the offending token; only a syntax
+ * error, in the FML or in a FHIRPath expression, has them. `unboundVariables` names the variables of a FHIRPath
+ * expression that have no value.
  */
-export type ServerProblemType = "fml-syntax" | "transformation" | "file-unreadable" | "internal" | "package-unloadable";
+export type ServerProblemType =
+    | "fml-syntax"
+    | "transformation"
+    | "fhirpath"
+    | "data-invalid"
+    | "file-unreadable"
+    | "internal"
+    | "package-unloadable";
 
 const PROBLEM_TYPES: ReadonlySet<string> = new Set<ServerProblemType>([
     "fml-syntax",
     "transformation",
+    "fhirpath",
+    "data-invalid",
     "file-unreadable",
     "internal",
     "package-unloadable",
@@ -23,6 +33,7 @@ export interface ServerProblem {
     detail: string;
     line?: number;
     column?: number;
+    unboundVariables?: string[];
 }
 
 /**
@@ -32,6 +43,26 @@ export interface ServerProblem {
 export interface PackageLoad {
     loaded: string[];
     missing: { package: string; reason: string }[];
+}
+
+/** The value of a variable of a FHIRPath expression, as text, and the FHIR primitive type it is converted to. */
+export interface FhirPathVariable {
+    type: string;
+    value: string;
+}
+
+/** A FHIRPath evaluation to run (#376). `variables` are named without their `%`. */
+export interface FhirPathRequest {
+    expression: string;
+    data: string;
+    variables: Record<string, FhirPathVariable>;
+}
+
+/** An item a FHIRPath expression gives. It has no `path` when the expression computed it. */
+export interface FhirPathItem {
+    type: string;
+    path?: string;
+    value: unknown;
 }
 
 const RESULT_STATUSES = ["checked", "partially-checked", "not-checked"] as const;
@@ -69,6 +100,8 @@ export interface HttpResponse {
 /** Answers every HTTP status; rejects only when no answer came (network error, timeout). */
 export interface HttpClient {
     get(url: string, headers?: Record<string, string>, timeoutMs?: number): Promise<HttpResponse>;
+    /** Sends the body as JSON. */
+    post(url: string, body: unknown, headers?: Record<string, string>): Promise<HttpResponse>;
 }
 
 export interface LaunchedProcess {
@@ -188,6 +221,32 @@ export class ValidationServer {
         return ok(response.data);
     }
 
+    /**
+     * Success is the items the expression gives on the data file, none when it finds nothing (#376). The expression and
+     * the values go in the body, and are not logged: they may hold patient data.
+     */
+    public async evaluateFhirPath(request: FhirPathRequest): Promise<Result<FhirPathItem[]>> {
+        const running = await this.ensureRunning();
+        if (!running.ok) {
+            return running;
+        }
+        const sent = await this.post("/api/matchbox/evaluateFhirPath", request);
+        if (sent.ok && sent.data.status === 404) {
+            return fail(
+                "the running validation server is older than the extension and cannot evaluate FHIRPath." +
+                    " Stop it, then reload the window.",
+            );
+        }
+        const response = this.read(sent);
+        if (!response.ok) {
+            return response;
+        }
+        const items = (response.data as { items?: unknown } | undefined)?.items;
+        return Array.isArray(items)
+            ? ok(items as FhirPathItem[])
+            : fail("the validation server gave no list of items for the expression");
+    }
+
     /** Success says what was loaded, including the dependencies that could not be. */
     public async resetAndLoadEngine(): Promise<Result<PackageLoad>> {
         const running = await this.ensureRunning();
@@ -257,7 +316,11 @@ export class ValidationServer {
     }
 
     private async call(path: string, params: Record<string, string>): Promise<Result<unknown>> {
-        const response = await this.send(path, params);
+        return this.read(await this.send(path, params));
+    }
+
+    // What an answer means: the data, or the failure it describes
+    private read(response: Result<HttpResponse>): Result<unknown> {
         if (!response.ok) {
             return response;
         }
@@ -289,6 +352,21 @@ export class ValidationServer {
         try {
             const response = await this.http.get(url, this.address.headers, timeoutMs);
             this.logger.log(`Response from ${path}: status ${response.status}, data: ${String(response.data)}`);
+            return ok(response);
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            this.logger.log(`Error invoking ${path}: ${message}`);
+            return fail(message);
+        }
+    }
+
+    // Like send, but the log says nothing of the body nor of the answer
+    private async post(path: string, body: unknown): Promise<Result<HttpResponse>> {
+        const url = this.address.url(path);
+        this.logger.log(`Invoking validation server: URL= ${url}`);
+        try {
+            const response = await this.http.post(url, body, this.address.headers);
+            this.logger.log(`Response from ${path}: status ${response.status}`);
             return ok(response);
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
@@ -498,6 +576,9 @@ function readProblem(data: unknown): ServerProblem | undefined {
     if (typeof body.line === "number" && typeof body.column === "number") {
         problem.line = body.line;
         problem.column = body.column;
+    }
+    if (Array.isArray(body.unboundVariables) && body.unboundVariables.length > 0) {
+        problem.unboundVariables = body.unboundVariables.map(String);
     }
     return problem;
 }
