@@ -21,8 +21,16 @@ One compilation, validation and transformation of a StructureMap on a data file,
 _Avoid_: Execution, job
 
 **Output folder**:
-The folder that receives the files of each **validation run** (parameters log, transformation result, quality report), each prefixed with the run's timestamp.
+The folder that receives the files of each **validation run** (parameters log, transformation result, **quality report**, **result report**), each prefixed with the run's timestamp.
 _Avoid_: Results directory, generated folder
+
+**Quality report**:
+The validator's findings on the StructureMap of a **validation run**.
+_Avoid_: QA, validation report
+
+**Result report**:
+The validator's findings on the transformation result of a **validation run**, with how much of the result could be checked. A checked result may still have errors.
+_Avoid_: Result QA
 
 **Wrong result**:
 The extension reports a validation verdict or a transformation result that differs from what the engine should give for the same StructureMap and inputs: a false success, a false error or a wrong output, whatever the root cause (ours or Matchbox's). Crashes, hangs and UI problems are ordinary bugs.
