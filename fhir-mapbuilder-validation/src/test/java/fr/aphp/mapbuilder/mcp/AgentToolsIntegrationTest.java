@@ -3,6 +3,8 @@ package fr.aphp.mapbuilder.mcp;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.google.gson.Gson;
+import com.google.gson.JsonParser;
 import fr.aphp.mapbuilder.packages.TestPackages;
 import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.spec.McpError;
@@ -90,11 +92,13 @@ class AgentToolsIntegrationTest {
     }
 
     @Test
-    void toolsList_givesTheThreeAgentTools_withTheirSchemasAndHints() {
+    void toolsList_givesTheAgentTools_withTheirSchemasAndHints() {
         Map<String, McpSchema.Tool> tools = client.listTools().tools().stream()
                 .collect(Collectors.toMap(McpSchema.Tool::name, Function.identity()));
 
-        assertThat(tools).containsOnlyKeys("parse_structure_map", "validate_structure_map", "load_ig_package");
+        assertThat(tools)
+                .containsOnlyKeys(
+                        "parse_structure_map", "validate_structure_map", "evaluate_fhirpath", "load_ig_package");
 
         McpSchema.Tool parse = tools.get("parse_structure_map");
         assertThat(parse.annotations().readOnlyHint()).isTrue();
@@ -109,6 +113,11 @@ class AgentToolsIntegrationTest {
         assertThat(validate.outputSchema().get("required"))
                 .asInstanceOf(InstanceOfAssertFactories.LIST)
                 .contains("resultReport", "resultReportFile");
+
+        McpSchema.Tool evaluate = tools.get("evaluate_fhirpath");
+        assertThat(evaluate.annotations().readOnlyHint()).isTrue();
+        assertThat(required(evaluate)).containsExactlyInAnyOrder("expression", "data");
+        assertThat(evaluate.description()).contains("input resource").contains("not on the current element of a rule");
 
         McpSchema.Tool load = tools.get("load_ig_package");
         assertThat(load.annotations().destructiveHint()).isTrue();
@@ -155,6 +164,60 @@ class AgentToolsIntegrationTest {
                 .exists();
         assertThat(Path.of((String) run.get("resultFile"))).hasParent(output).exists();
         assertThat(Path.of((String) run.get("paramsLogFile"))).hasParent(output).exists();
+    }
+
+    @Test
+    void evaluateFhirPath_givesTheSameItemsAsRest() throws Exception {
+        Map<String, Object> request = Map.of(
+                "expression", "gender | %other | name | 1.50",
+                "data", resource("input.json"),
+                "variables", Map.of("other", Map.of("value", "x")));
+
+        McpSchema.CallToolResult result = call("evaluate_fhirpath", request);
+
+        assertThat(result.isError()).isNotEqualTo(Boolean.TRUE);
+        HttpResponse<String> rest = HttpClient.newHttpClient()
+                .send(
+                        HttpRequest.newBuilder(
+                                        URI.create("http://127.0.0.1:" + port + "/api/matchbox/evaluateFhirPath"))
+                                .header("Content-Type", "application/json")
+                                .header(TestAgentClient.HEADER, TOKEN)
+                                .POST(HttpRequest.BodyPublishers.ofString(new Gson().toJson(request)))
+                                .build(),
+                        HttpResponse.BodyHandlers.ofString());
+        assertThat(rest.statusCode()).isEqualTo(200);
+        String tool = new Gson().toJson(structured(result));
+        assertThat(JsonParser.parseString(tool)).isEqualTo(JsonParser.parseString(rest.body()));
+        assertThat(tool).contains("\"value\":\"x\"");
+    }
+
+    @Test
+    void variablesWithoutValue_areAToolError_thatNamesThem() throws Exception {
+        McpSchema.CallToolResult result =
+                call("evaluate_fhirpath", Map.of("expression", "%src.id", "data", resource("input.json")));
+
+        assertThat(result.isError()).isTrue();
+        assertThat(structured(result))
+                .containsEntry("type", "urn:fhir-mapbuilder:problem:fhirpath")
+                .containsEntry("unboundVariables", List.of("src"));
+        assertThat(text(result)).contains("%src");
+    }
+
+    @Test
+    void aFhirPathSyntaxError_andInvalidData_areToolErrors() throws Exception {
+        McpSchema.CallToolResult syntax =
+                call("evaluate_fhirpath", Map.of("expression", "id.nofunc()", "data", resource("input.json")));
+        McpSchema.CallToolResult data =
+                call("evaluate_fhirpath", Map.of("expression", "id", "data", resource("input-not-json.json")));
+
+        assertThat(syntax.isError()).isTrue();
+        assertThat(structured(syntax))
+                .containsEntry("type", "urn:fhir-mapbuilder:problem:fhirpath")
+                .containsEntry("line", 1)
+                .containsKey("column")
+                .doesNotContainKey("unboundVariables");
+        assertThat(data.isError()).isTrue();
+        assertThat(structured(data)).containsEntry("type", "urn:fhir-mapbuilder:problem:data-invalid");
     }
 
     @Test

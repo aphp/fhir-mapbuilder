@@ -3,6 +3,8 @@ package fr.aphp.mapbuilder.service;
 import ch.ahdis.matchbox.engine.MatchboxEngine;
 import com.google.gson.JsonElement;
 import fr.aphp.mapbuilder.engine.EngineHolder;
+import fr.aphp.mapbuilder.model.DataInvalidError;
+import fr.aphp.mapbuilder.model.FhirPathError;
 import fr.aphp.mapbuilder.model.FileUnreadableError;
 import fr.aphp.mapbuilder.model.PackageUnloadableError;
 import fr.aphp.mapbuilder.model.ParsingError;
@@ -18,11 +20,11 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
-import java.util.regex.Pattern;
 import org.hl7.fhir.exceptions.FHIRException;
 import org.hl7.fhir.model.utilities.formats.FhirFormat;
 import org.hl7.fhir.r4.formats.JsonParser;
 import org.hl7.fhir.r4.model.StructureMap;
+import org.hl7.fhir.services.elementmodel.Element;
 import org.hl7.fhir.services.fhirpath.FHIRLexer;
 import org.hl7.fhir.utilities.validation.ValidationMessage;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,8 +32,6 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class MatchBoxService {
-
-    private static final Pattern LEXER_POSITION_PREFIX = Pattern.compile("^Error @\\d+, \\d+: ");
 
     private final EngineHolder engineHolder;
     private final Clock clock;
@@ -120,7 +120,7 @@ public class MatchBoxService {
         if (exception instanceof FHIRLexer.FHIRLexerException lexerError && lexerError.getLocation() != null) {
             line = lexerError.getLocation().getLine();
             column = lexerError.getLocation().getColumn();
-            detail = LEXER_POSITION_PREFIX.matcher(message).replaceFirst("");
+            detail = LexerErrors.withoutPosition(lexerError);
         }
         return new ParsingError("Error during parsing process: " + message, detail, line, column, exception);
     }
@@ -175,13 +175,7 @@ public class MatchBoxService {
     private String transform(final StructureMap structureMap, String data, RunFiles files)
             throws TransformationError, FileUnreadableError, IOException {
         log.info("Start data transformation");
-        final String stringData;
-        try {
-            stringData = Files.readString(Path.of(data));
-        } catch (Exception exception) {
-            throw new FileUnreadableError(
-                    "The data file could not be read. See the validation server logs.", exception);
-        }
+        final String stringData = readData(data);
 
         // Writing to the output folder is not part of the transformation: its failures are the server's (ADR 0004)
         files.appendToParamsLog("DATA : \n\n" + stringData);
@@ -215,6 +209,40 @@ public class MatchBoxService {
             error.addSuppressed(writeFailure);
         }
         return error;
+    }
+
+    /**
+     * A FHIRPath evaluation (#376): one expression on the input resource of a data file, without any map. It writes no
+     * file and logs neither the expression nor the values. The answer is JSON: {@code {"items":[...]}}.
+     */
+    public String evaluateFhirPath(FhirPathRequest request)
+            throws FileUnreadableError, DataInvalidError, FhirPathError, IOException {
+        log.info("Start FHIRPath evaluation");
+        String data = readData(request.data());
+        // Held for both operations: they must see the same engine
+        try (EngineHolder.Hold held = engineHolder.hold()) {
+            Element input = engineHolder.withEngine(engine -> FhirPathEvaluator.parseData(engine, data));
+            return evaluate(request, input);
+        }
+    }
+
+    private String evaluate(FhirPathRequest request, Element input) throws FhirPathError {
+        return engineHolder.withEngine(engine -> {
+            try {
+                return FhirPathEvaluator.evaluate(engine, input, request.expression(), request.variables());
+            } catch (IOException exception) {
+                throw new UncheckedIOException(exception);
+            }
+        });
+    }
+
+    private static String readData(String data) throws FileUnreadableError {
+        try {
+            return Files.readString(Path.of(data));
+        } catch (Exception exception) {
+            throw new FileUnreadableError(
+                    "The data file could not be read. See the validation server logs.", exception);
+        }
     }
 
     /** A new engine with the IG package and its dependencies (ADR 0009); a failed load keeps the previous engine. */

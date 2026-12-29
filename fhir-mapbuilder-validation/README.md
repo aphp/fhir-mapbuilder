@@ -53,6 +53,49 @@ MAPBUILDER_API_TOKEN=change-me java -jar fhir-mapbuilder-validation.jar
 ```shell
 curl -X GET -H "X-MapBuilder-Token: $MAPBUILDER_API_TOKEN" "http://localhost:8080/api/matchbox/validate?source=path.example.fml&data=path.input.json&output=path.output"
 ```
+
+### Evaluate a FHIRPath Expression
+
+#### Endpoint: POST /api/matchbox/evaluateFhirPath
+
+Evaluates one expression on the input resource of a data file, a FHIR resource or an instance of a loaded logical
+model. It runs no map and writes no file. Neither the expression nor the values are logged.
+
+**Body (JSON):**
+
+- ```expression``` (String) - The FHIRPath expression. On a logical model, write the path without the type:
+  `patient.nom`, not `ehr.patient.nom`, which finds nothing.
+
+- ```data``` (String) - The path of the data file, in JSON, with a `resourceType`.
+
+- ```variables``` (Object, optional) - The values of the map's variables, by name without the `%`: `{ "type", "value" }`,
+  where `value` is plain text and `type` is `string` (the default), `integer`, `decimal`, `boolean`, `date`, `dateTime`,
+  `time` or `code`. The standard constants (`%resource`, `%context`, `%ucum`…) cannot be redefined.
+
+**Response:**
+
+- ```200 OK``` - The items found, in the same JSON as the `evaluate_fhirpath` agent tool. An empty list means that
+  nothing was found. `value` is the whole JSON of a complex element; a computed value has no `path`.
+
+  ```json
+  { "items": [{ "type": "date", "path": "Patient.birthDate", "value": "1965-09-21" }] }
+  ```
+
+- ```422 Unprocessable Content``` - `application/problem+json` (ADR 0008) of type `urn:fhir-mapbuilder:problem:fhirpath`
+  when the expression or a variable is refused, with the `line` and `column` of a syntax error, and the variables
+  without a value in `unboundVariables`; of type `urn:fhir-mapbuilder:problem:data-invalid` when the engine cannot parse
+  the data file.
+
+- ```500 Internal Server Error``` - The data file cannot be read, or an unexpected issue.
+
+**Example Request:**
+
+```shell
+curl -X POST -H "X-MapBuilder-Token: $MAPBUILDER_API_TOKEN" -H "Content-Type: application/json" \
+  -d '{"expression":"%birth.toString().substring(0, 4)","data":"path.input.json","variables":{"birth":{"type":"date","value":"1965-09-21"}}}' \
+  "http://localhost:8080/api/matchbox/evaluateFhirPath"
+```
+
 ### Reset and Reload MatchBox Engine
 
 #### Endpoint: GET /api/matchbox/resetAndLoadEngine
@@ -121,13 +164,14 @@ curl -X GET -H "X-MapBuilder-Token: $MAPBUILDER_API_TOKEN" "http://localhost:808
 ## Agent tools (MCP)
 
 The server serves the agent tools to AI agents over MCP on `POST /mcp`, on the same port as the REST API, with the
-stateless HTTP transport (ADR 0011). The endpoint needs the API token in the `X-MapBuilder-Token` header, like the REST API. Every
-parameter is an absolute filesystem path.
+stateless HTTP transport (ADR 0011). The endpoint needs the API token in the `X-MapBuilder-Token` header, like the REST API. The
+files and folders are absolute filesystem paths.
 
 | Tool | Parameters | Result |
 | --- | --- | --- |
 | `parse_structure_map` | `source` | The StructureMap, as FHIR JSON. Read-only. |
 | `validate_structure_map` | `source`, `data`, `output` | Compiles, validates, transforms and checks the result, like `/api/matchbox/validate`: see [the fields of a validation run](#the-fields-of-a-validation-run). |
+| `evaluate_fhirpath` | `expression`, `data`, `variables` (optional) | Evaluates a FHIRPath expression on a data file, like `/api/matchbox/evaluateFhirPath`: the `items` found. Read-only. |
 | `load_ig_package` | `path` | Resets the engine and loads the IG package, like `/api/matchbox/resetAndLoadEngine`: the packages loaded and missing. The engine is shared by every client. |
 
 ### The fields of a validation run
@@ -151,9 +195,9 @@ In each case the transformation succeeded: errors on the result never fail the r
 
 ### Failures
 
-A domain problem of ADR 0008 (`fml-syntax`, `transformation`, `file-unreadable`, `package-unloadable`) comes back as a
-tool result with `isError: true`, with its type, its message and, for an FML syntax error, its line and column. Any
-other failure of a tool is a JSON-RPC error with a generic message; its detail goes to the server log. A malformed MCP
+A domain problem of ADR 0008 (`fml-syntax`, `transformation`, `fhirpath`, `data-invalid`, `file-unreadable`,
+`package-unloadable`) comes back as a tool result with `isError: true`, with its type, its message, the line and column
+of a syntax error, and the `unboundVariables` of a FHIRPath expression. Any other failure of a tool is a JSON-RPC error with a generic message; its detail goes to the server log. A malformed MCP
 request gets the SDK's own JSON-RPC error. `/shutdown` is not a tool.
 
 Example configuration of an MCP client, for a server on port 9031 (the port the extension starts it on, unless

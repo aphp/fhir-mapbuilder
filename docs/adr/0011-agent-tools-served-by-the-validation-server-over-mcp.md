@@ -26,6 +26,11 @@ and their inputs are filesystem paths.
   `load_ig_package`. `/shutdown` is not exposed.
   _Amended 2026-12-29:_ a validation run now also checks the transformation
   result, and both protocols answer it as the same JSON object (#375).
+  _Amended 2026-12-29:_ a fourth agent tool, `evaluate_fhirpath`, evaluates an
+  expression on a data file (#376). Its REST twin is a POST, unlike the others:
+  the extension logs the URLs it calls, and the expression or the values of the
+  variables may hold patient data. Its problems (`fhirpath`, `data-invalid`)
+  come back with `isError` too.
 - Domain problems (ADR 0008: `fml-syntax`, `transformation`, `file-unreadable`,
   `package-unloadable`) come back as tool results with `isError`, so the agent
   can correct itself; internal faults stay protocol errors.

@@ -2,6 +2,7 @@ package fr.aphp.mapbuilder.mcp;
 
 import fr.aphp.mapbuilder.packages.PackageLoad;
 import fr.aphp.mapbuilder.problems.ValidationServerProblem;
+import fr.aphp.mapbuilder.service.FhirPathRequest;
 import fr.aphp.mapbuilder.service.MatchBoxService;
 import fr.aphp.mapbuilder.service.ResultReport;
 import fr.aphp.mapbuilder.service.RunJson;
@@ -38,9 +39,9 @@ public final class AgentTools {
         this.json = json;
     }
 
-    /** The three agent tools. */
+    /** The agent tools. */
     public List<SyncToolSpecification> specifications() {
-        return List.of(parseStructureMap(), validateStructureMap(), loadIgPackage());
+        return List.of(parseStructureMap(), validateStructureMap(), evaluateFhirPath(), loadIgPackage());
     }
 
     private SyncToolSpecification parseStructureMap() {
@@ -137,6 +138,65 @@ public final class AgentTools {
                 List.of("status", "findings"));
     }
 
+    private SyncToolSpecification evaluateFhirPath() {
+        Map<String, Object> variable = inputSchema(
+                Map.of(
+                        "type",
+                        Map.of(
+                                "type",
+                                "string",
+                                "enum",
+                                FhirPathRequest.variableTypes().stream()
+                                        .sorted()
+                                        .toList(),
+                                "description",
+                                "The FHIR type of the value: string when absent."),
+                        "value",
+                        Map.of("type", "string", "description", "The value, as plain text without FHIRPath quotes.")),
+                List.of("value"));
+        McpSchema.Tool tool = McpSchema.Tool.builder()
+                .name("evaluate_fhirpath")
+                .title("Evaluate a FHIRPath expression")
+                .description("Evaluates a FHIRPath expression on a data file, to try an expression of an FML file"
+                        + " without running the map. It is evaluated on the input resource, not on the current element"
+                        + " of a rule: write a `where` clause from the root of the resource. The variables of the map"
+                        + " (%name) need a value in `variables`; those without one come back in `unboundVariables`."
+                        + " Returns the items found, each with its type, its path in the data file unless it is"
+                        + " computed, and its value. An empty list means nothing was found.")
+                .inputSchema(inputSchema(
+                        Map.of(
+                                "expression",
+                                Map.of("type", "string", "description", "The FHIRPath expression."),
+                                "data",
+                                path("The data file, in JSON."),
+                                "variables",
+                                Map.of(
+                                        "type",
+                                        "object",
+                                        "description",
+                                        "The values of the map's variables, by name without the %.",
+                                        "additionalProperties",
+                                        variable)),
+                        List.of("expression", "data")))
+                .outputSchema(Map.of(
+                        "type",
+                        "object",
+                        "properties",
+                        Map.of("items", Map.of("type", "array")),
+                        "required",
+                        List.of("items")))
+                .annotations(ToolAnnotations.builder()
+                        .title("Evaluate a FHIRPath expression")
+                        .readOnlyHint(true)
+                        .build())
+                .build();
+        return new SyncToolSpecification(
+                tool,
+                (context, request) -> answer(() -> json.readValue(
+                        service.evaluateFhirPath(json.convertValue(request.arguments(), FhirPathRequest.class)),
+                        OBJECT)));
+    }
+
     private SyncToolSpecification loadIgPackage() {
         McpSchema.Tool tool = McpSchema.Tool.builder()
                 .name("load_ig_package")
@@ -190,7 +250,7 @@ public final class AgentTools {
                         .message(problem.detail())
                         .build();
             }
-            log.error("{}", problem.title(), failure);
+            problem.logTo(log, failure);
             return CallToolResult.builder()
                     .addTextContent(text(problem))
                     .structuredContent(structured(problem))
@@ -214,6 +274,9 @@ public final class AgentTools {
             structured.put("line", problem.line());
             structured.put("column", problem.column());
         }
+        if (!problem.unboundVariables().isEmpty()) {
+            structured.put("unboundVariables", problem.unboundVariables());
+        }
         return structured;
     }
 
@@ -222,15 +285,11 @@ public final class AgentTools {
     }
 
     private static Map<String, Object> inputSchema(Map<String, Object> properties) {
-        return Map.of(
-                "type",
-                "object",
-                "properties",
-                properties,
-                "required",
-                List.copyOf(properties.keySet()),
-                "additionalProperties",
-                false);
+        return inputSchema(properties, List.copyOf(properties.keySet()));
+    }
+
+    private static Map<String, Object> inputSchema(Map<String, Object> properties, List<String> required) {
+        return Map.of("type", "object", "properties", properties, "required", required, "additionalProperties", false);
     }
 
     private static Map<String, Object> path(String description) {

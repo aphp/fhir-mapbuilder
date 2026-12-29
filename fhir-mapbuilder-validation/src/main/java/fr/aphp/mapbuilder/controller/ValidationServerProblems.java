@@ -1,5 +1,7 @@
 package fr.aphp.mapbuilder.controller;
 
+import fr.aphp.mapbuilder.model.DataInvalidError;
+import fr.aphp.mapbuilder.model.FhirPathError;
 import fr.aphp.mapbuilder.model.FileUnreadableError;
 import fr.aphp.mapbuilder.model.PackageUnloadableError;
 import fr.aphp.mapbuilder.model.ParsingError;
@@ -16,7 +18,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 /**
  * The REST adapter of {@link ValidationServerProblem}: turns the failures of {@link MatchBoxController} into
  * {@code application/problem+json} (RFC 9457, ADR 0008), with a {@code type} the extension can switch on and the
- * position of an FML syntax error.
+ * position of a syntax error.
  */
 @RestControllerAdvice(assignableTypes = MatchBoxController.class)
 public class ValidationServerProblems extends ResponseEntityExceptionHandler {
@@ -27,11 +29,13 @@ public class ValidationServerProblems extends ResponseEntityExceptionHandler {
         ParsingError.class,
         TransformationError.class,
         FileUnreadableError.class,
+        FhirPathError.class,
+        DataInvalidError.class,
         PackageUnloadableError.class
     })
     public ProblemDetail domain(Exception error) {
         ValidationServerProblem problem = ValidationServerProblem.of(error);
-        log.error("{}", problem.title(), error);
+        problem.logTo(log, error);
         return problemDetail(problem);
     }
 
@@ -51,6 +55,9 @@ public class ValidationServerProblems extends ResponseEntityExceptionHandler {
         if (problem.line() != null && problem.column() != null) {
             detail.setProperty("line", problem.line());
             detail.setProperty("column", problem.column());
+        }
+        if (!problem.unboundVariables().isEmpty()) {
+            detail.setProperty("unboundVariables", problem.unboundVariables());
         }
         return detail;
     }

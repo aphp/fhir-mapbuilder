@@ -16,6 +16,9 @@ Amended by ADR 0011 (#338): the mapping is framework-free, shared by REST and
 the agent tools over MCP, and a rejected API token answers the
 `token-rejected` type.
 
+Amended for #376: the FHIRPath evaluation adds the `fhirpath` and `data-invalid`
+types.
+
 ## Context
 
 Every failure of `/api/matchbox/parse` and `/api/matchbox/validate` came back
@@ -40,6 +43,8 @@ Spring's `ProblemDetail`), with `type` = `urn:fhir-mapbuilder:problem:<name>`:
 |---|---|---|---|
 | `fml-syntax` | 422 | the FML parser rejects the map (a `FHIRException`) | the parser's text, without its `Error @l, c: ` prefix, plus `line` and `column` when the lexer gives them |
 | `transformation` | 422 | the engine cannot transform the data with the map (writing the output folder is not part of it) | the engine's text |
+| `fhirpath` | 422 | `/evaluateFhirPath` only: the expression, or the value of a variable, is refused | the engine's text, or ours for a variable, plus `line` and `column` in the expression when the lexer gives them, and `unboundVariables`, the names without a value |
+| `data-invalid` | 422 | `/evaluateFhirPath` only: the data file can be read, but the engine cannot parse it; a validation run answers `transformation` | the engine's text |
 | `file-unreadable` | 500 | the `.fml` or the data file cannot be read | a generic text |
 | `internal` | 500 | anything else | `Unexpected error. See the validation server logs.` |
 | `package-unloadable` | 500 | `/resetAndLoadEngine` only: the IG package itself cannot be read or loaded (ADR 0009); a missing dependency is not an error | a generic text |
@@ -61,6 +66,9 @@ Spring's `ProblemDetail`), with `type` = `urn:fhir-mapbuilder:problem:<name>`:
 - Every exception keeps its cause, so the log has the full trace. Only the two
   domain types (`fml-syntax`, `transformation`) carry the engine's text in the
   response. The others stay generic, as ADR 0004 requires.
+  _Amended 2026-12-29:_ `fhirpath` and `data-invalid` carry the engine's text
+  too, but only the class of their cause is logged: their messages quote the
+  expression, its values or the data, which may be a patient's (#376).
 - `ValidationServerProblems`, a `@RestControllerAdvice` scoped to
   `MatchBoxController`, holds the mapping. The controller has no `try/catch`.
   _Amended 2026-12-08:_ the mapping is now `ValidationServerProblem.of`, a
