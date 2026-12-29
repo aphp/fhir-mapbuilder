@@ -7,7 +7,8 @@ import { ServerAddress, serverAddress } from "./ServerAddress";
  * A failure the validation server described as `application/problem+json` (ADR 0008). `type` is the short name
  * (`fml-syntax`, `fhirpath`...). `line` and `column` are 1-based and mark the end of the offending token; only a syntax
  * error, in the FML or in a FHIRPath expression, has them. `unboundVariables` names the variables of a FHIRPath
- * expression that have no value.
+ * expression that have no value. When the request named the map, `candidates` says what each of them can be,
+ * `suggestion` how to change the map to get some, and `mapNotUsed` why the map could not be used (#382).
  */
 export type ServerProblemType =
     | "fml-syntax"
@@ -34,6 +35,23 @@ export interface ServerProblem {
     line?: number;
     column?: number;
     unboundVariables?: string[];
+    candidates?: Record<string, VariableCandidates>;
+    suggestion?: string;
+    mapNotUsed?: string;
+}
+
+/** What a variable of the map can be in the data file; without any element, `reason` says why. */
+export interface VariableCandidates {
+    elements: VariableCandidate[];
+    reason?: string;
+}
+
+/** An element of the data file, by its `path`, or a `value` the map computes. */
+export interface VariableCandidate {
+    label: string;
+    type: string;
+    path?: string;
+    value?: string;
 }
 
 /**
@@ -45,17 +63,29 @@ export interface PackageLoad {
     missing: { package: string; reason: string }[];
 }
 
-/** The value of a variable of a FHIRPath expression, as text, and the FHIR primitive type it is converted to. */
-export interface FhirPathVariable {
-    type: string;
-    value: string;
-}
+/**
+ * The value of a variable of a FHIRPath expression: a text, with the FHIR primitive type it is converted to, or the path
+ * of an element of the data file.
+ */
+export type FhirPathVariable = { type: string; value: string } | { path: string };
 
-/** A FHIRPath evaluation to run (#376). `variables` are named without their `%`. */
+/**
+ * A FHIRPath evaluation to run (#376). `variables` are named without their `%`. The server infers the others from the
+ * map (#382) when it has `source`, the FML file, and `group`, the group that holds the expression.
+ */
 export interface FhirPathRequest {
     expression: string;
     data: string;
+    source?: string;
+    group?: string;
     variables: Record<string, FhirPathVariable>;
+}
+
+/** `variables` are those the expression used, given or inferred. `mapNotUsed` says why the map could not be used. */
+export interface FhirPathAnswer {
+    items: FhirPathItem[];
+    variables: Record<string, unknown>;
+    mapNotUsed?: string;
 }
 
 /** An item a FHIRPath expression gives. It has no `path` when the expression computed it. */
@@ -222,10 +252,10 @@ export class ValidationServer {
     }
 
     /**
-     * Success is the items the expression gives on the data file, none when it finds nothing (#376). The expression and
-     * the values go in the body, and are not logged: they may hold patient data.
+     * Success is the items the expression gives on the data file, none when it finds nothing (#376), and the variables it
+     * used. The expression and the values go in the body, and are not logged: they may hold patient data.
      */
-    public async evaluateFhirPath(request: FhirPathRequest): Promise<Result<FhirPathItem[]>> {
+    public async evaluateFhirPath(request: FhirPathRequest): Promise<Result<FhirPathAnswer>> {
         const running = await this.ensureRunning();
         if (!running.ok) {
             return running;
@@ -241,10 +271,13 @@ export class ValidationServer {
         if (!response.ok) {
             return response;
         }
-        const items = (response.data as { items?: unknown } | undefined)?.items;
-        return Array.isArray(items)
-            ? ok(items as FhirPathItem[])
-            : fail("the validation server gave no list of items for the expression");
+        const answer = response.data as Partial<FhirPathAnswer> | undefined;
+        if (!Array.isArray(answer?.items)) {
+            return fail("the validation server gave no list of items for the expression");
+        }
+        // A server that ran before the extension was updated does not say which variables it used
+        const { items, variables = request.variables, mapNotUsed } = answer;
+        return ok(mapNotUsed === undefined ? { items, variables } : { items, variables, mapNotUsed });
     }
 
     /** Success says what was loaded, including the dependencies that could not be. */
@@ -580,7 +613,29 @@ function readProblem(data: unknown): ServerProblem | undefined {
     if (Array.isArray(body.unboundVariables) && body.unboundVariables.length > 0) {
         problem.unboundVariables = body.unboundVariables.map(String);
     }
+    const candidates = readCandidates(body.candidates);
+    if (candidates) {
+        problem.candidates = candidates;
+    }
+    if (typeof body.suggestion === "string") {
+        problem.suggestion = body.suggestion;
+    }
+    if (typeof body.mapNotUsed === "string") {
+        problem.mapNotUsed = body.mapNotUsed;
+    }
     return problem;
+}
+
+function readCandidates(data: unknown): Record<string, VariableCandidates> | undefined {
+    if (typeof data !== "object" || data === null) {
+        return undefined;
+    }
+    return Object.fromEntries(
+        Object.entries(data as Record<string, Partial<VariableCandidates> | null>).map(([name, given]) => [
+            name,
+            { ...given, elements: Array.isArray(given?.elements) ? given.elements : [] },
+        ]),
+    );
 }
 
 function describeProblem(problem: ServerProblem): string {

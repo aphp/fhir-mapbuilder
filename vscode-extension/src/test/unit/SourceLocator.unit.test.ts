@@ -2,7 +2,7 @@
  * Unit suite for `src/SourceLocator.ts` (#316): pure, no `vscode`.
  */
 import * as assert from "assert";
-import { locate, SourceReference } from "../../SourceLocator";
+import { groupAt, locate, SourceReference } from "../../SourceLocator";
 
 // The text a reference resolves to, or undefined when it does not resolve.
 function locatedText(fml: string, reference: SourceReference): string | undefined {
@@ -136,5 +136,35 @@ group Patient(source src, target tgt) {
         const fml = `${bodyless}\n\ngroup Person(source src, target tgt) {\n  src -> tgt.x = 'x' "copyName";\n}`;
 
         assert.strictEqual(locatedText(fml, { group: "Patient", rule: "copyName" }), bodyless);
+    });
+});
+
+suite("groupAt", () => {
+    const fml = `map "x" = "x"
+// group Commented(source a) {}
+group First(source src, target tgt) {
+  src.name as n where (n.use = '}') -> tgt.id = 'group Quoted(' "r";
+}
+
+group Second(source src, target tgt) { src.id as i -> tgt.id = i "i"; }
+`;
+    const at = (text: string) => groupAt(fml, fml.indexOf(text));
+
+    test("gives the group whose declaration or body holds the offset", () => {
+        assert.strictEqual(at("group First"), "First");
+        assert.strictEqual(at("tgt.id = 'group"), "First");
+        assert.strictEqual(at("src.id"), "Second");
+    });
+
+    test("gives nothing outside the groups", () => {
+        assert.strictEqual(at("map"), undefined);
+        assert.strictEqual(at("Commented"), undefined);
+        assert.strictEqual(groupAt(fml, fml.indexOf("\ngroup Second")), undefined);
+        assert.strictEqual(groupAt("", 0), undefined);
+    });
+
+    test("gives the group still being typed", () => {
+        const unclosed = "group Open(source src) {\n  src.name as n where (n.";
+        assert.strictEqual(groupAt(unclosed, unclosed.length), "Open");
     });
 });
