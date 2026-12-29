@@ -201,6 +201,130 @@ suite("FmlValidation", () => {
         });
     });
 
+    suite("missing definitions (#377)", () => {
+        const BUTTON = "Load package and run again";
+        const MESSAGE = "StructureDefinition CoreDataSet is not in the loaded packages (and 2 more).";
+        const absent = (name: string, mode = "source") => ({
+            url: `http://example.org/StructureDefinition/${name}`,
+            mode,
+        });
+        const failure = (...missingDefinitions: object[]) => ({
+            ok: false,
+            message: "the server's text",
+            problem: { type: "definition-missing", detail: "the server's text", missingDefinitions },
+        });
+        const FAILURE = failure(absent("CoreDataSet"), absent("A"), absent("CoreDataSet", "target"), absent("B|1.0"));
+
+        let validate: sinon.SinonStub;
+        let load: sinon.SinonStub;
+        let error: sinon.SinonStub;
+        let picker: sinon.SinonStub;
+
+        setup(() => {
+            validate = server.validateStructureMap as sinon.SinonStub;
+            load = server.resetAndLoadEngine as sinon.SinonStub;
+            error = sinon.stub(window, "showErrorMessage").resolves(undefined);
+            picker = sinon.stub(window, "showOpenDialog").resolves(undefined);
+            sinon.stub(window, "showInformationMessage").resolves(undefined);
+            sinon.stub(val, "isPackagePath").resolves(true);
+            window.activeTextEditor = { document: { uri: { fsPath: "/ws/map.fml" } } };
+            setConfig("dataFile", "/ws/in.json");
+        });
+
+        /** Runs the validation, and lets the messages and the run they start settle. */
+        async function run(): Promise<void> {
+            await val.validateWithDefaultFiles();
+            await new Promise((resolve) => setImmediate(resolve));
+        }
+
+        /** Presses the button, after the user has moved to another editor and another data file. */
+        function pressTheButtonFromAnotherEditor(): void {
+            error.withArgs(MESSAGE, BUTTON).callsFake(() => {
+                window.activeTextEditor = { document: { uri: { fsPath: "/ws/other.fml" } } };
+                setConfig("dataFile", "/ws/other.json");
+                return Promise.resolve(BUTTON);
+            });
+        }
+
+        test("names the blocking definition, counts the others once each, and offers to load the package", async () => {
+            validate.resolves(FAILURE);
+            await run();
+            assert.deepStrictEqual(error.args, [[MESSAGE, BUTTON]]);
+            assert.strictEqual(load.called, false, "nothing is loaded until the user asks for it");
+        });
+
+        test("counts nothing when only one definition is missing, and leaves its version out", async () => {
+            validate.resolves(failure(absent("CoreDataSet|1.0")));
+            await run();
+            assert.strictEqual(
+                error.firstCall.args[0],
+                "StructureDefinition CoreDataSet is not in the loaded packages.",
+            );
+        });
+
+        test("the button loads the package, then runs again with the same map and data file", async () => {
+            pressTheButtonFromAnotherEditor();
+            validate.onFirstCall().resolves(FAILURE);
+            await run();
+            assert.strictEqual(load.calledOnce, true);
+            assert.deepStrictEqual(validate.args, [
+                ["/ws/map.fml", "/ws/in.json"],
+                ["/ws/map.fml", "/ws/in.json"],
+            ]);
+            assert.strictEqual(load.firstCall.calledBefore(validate.secondCall), true);
+            assert.strictEqual(picker.called, false);
+        });
+
+        test("says that the package does not help, without a button, when the definition is still missing", async () => {
+            pressTheButtonFromAnotherEditor();
+            validate.resolves(FAILURE);
+            await run();
+            assert.deepStrictEqual(error.args, [
+                [MESSAGE, BUTTON],
+                ["The package was loaded, but it does not contain StructureDefinition CoreDataSet (and 2 more)."],
+            ]);
+            assert.strictEqual(validate.callCount, 2);
+        });
+
+        test("does not run again when the package cannot be loaded", async () => {
+            pressTheButtonFromAnotherEditor();
+            validate.resolves(FAILURE);
+            load.resolves({ ok: false, message: "HTTP 500" });
+            await run();
+            assert.deepStrictEqual(error.lastCall.args, ["Failed to load package: HTTP 500"]);
+            assert.strictEqual(validate.callCount, 1);
+        });
+
+        test("neither loads nor runs again when there is no package", async () => {
+            pressTheButtonFromAnotherEditor();
+            validate.resolves(FAILURE);
+            (val.isPackagePath as sinon.SinonStub).resolves(false);
+            await run();
+            assert.match(String(error.lastCall.args[0]), /There is no output.package\.tgz/);
+            assert.strictEqual(load.called, false);
+            assert.strictEqual(validate.callCount, 1);
+        });
+
+        test("shows the server's text when it does not list the definitions", async () => {
+            validate.resolves({ ...FAILURE, problem: { type: "definition-missing", detail: "the server's text" } });
+            await run();
+            assert.deepStrictEqual(error.args, [["Validation error occurred: the server's text"]]);
+        });
+
+        test("clears a former syntax error: the map parsed", async () => {
+            validate.resolves({
+                ok: false,
+                message: "boom",
+                problem: { type: "fml-syntax", detail: "boom", line: 1, column: 4 },
+            });
+            await run();
+            assert.strictEqual(diagnostics.get(Uri.file("/ws/map.fml"))?.length, 1);
+            validate.resolves(FAILURE);
+            await run();
+            assert.strictEqual(diagnostics.get(Uri.file("/ws/map.fml")), undefined);
+        });
+    });
+
     suite("validateWithPossibilityToChooseFiles", () => {
         test("runs the validation when an editor is active and the dialog is confirmed", async () => {
             window.activeTextEditor = { document: { uri: { fsPath: "/ws/map.fml" } } };

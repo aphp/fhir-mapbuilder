@@ -755,6 +755,28 @@ suite("ValidationServer", () => {
             });
         });
 
+        test("reads the missing definitions, without the entries it does not understand", async () => {
+            http.running = true;
+            const missing = { url: "http://example.org/StructureDefinition/A", mode: "source" };
+            const body = { type: "urn:fhir-mapbuilder:problem:definition-missing", detail: "A is missing." };
+            const problem = async (missingDefinitions: unknown) => {
+                http.routes["/api/matchbox/validate"] = () => ({
+                    status: 422,
+                    data: { ...body, missingDefinitions },
+                });
+                const result = await server().validateStructureMap("/ws/map.fml", "/ws/in.json");
+                return result.ok ? undefined : result.problem;
+            };
+            const expected = { type: "definition-missing", detail: "A is missing." };
+
+            assert.deepStrictEqual(await problem([missing, null, { url: 1, mode: "source" }, { url: "B" }]), {
+                ...expected,
+                missingDefinitions: [missing],
+            });
+            assert.deepStrictEqual(await problem([]), expected);
+            assert.deepStrictEqual(await problem("A"), expected);
+        });
+
         test("succeeds without a result report on the text of an older server", async () => {
             http.running = true;
             http.routes["/api/matchbox/validate"] = () => ({

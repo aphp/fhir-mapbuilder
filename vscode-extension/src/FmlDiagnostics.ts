@@ -16,7 +16,8 @@ export class FmlDiagnostics {
     // unreadable file...) leaves the current diagnostic as it is.
     update(filePath: string, result: Result<unknown>): void {
         const uri = Uri.file(filePath);
-        if (result.ok || result.problem?.type === "transformation") {
+        const type = result.ok ? undefined : result.problem?.type;
+        if (result.ok || type === "transformation" || type === "definition-missing") {
             this.collection.delete(uri); // the map parsed
             return;
         }

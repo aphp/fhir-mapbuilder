@@ -100,6 +100,12 @@ limit. An error that names one of these properties means that its limit stopped 
 * A value that is not a whole number, 0 or more, stops the server at startup: see the "FHIR MapBuilder Service" output.
 
 #### Troubleshooting
+**"StructureDefinition … is not in the loaded packages"**: the map declares, in `uses`, a source or a target that the
+engine does not know. "(and 9 more)" counts the other missing ones. The "Load package and run again" button loads
+output/package.tgz, then runs the same map on the same data file again. If the package does not contain the definition
+either, a second message says so: check that the IG that defines it is a dependency of your IG, and that it could be
+loaded.
+
 The FHIR MapBuilder use the output/package.tgz file to configure the matchbox-engine, which is the standardized place to
 store the package in a FIG building process. However, depending on your use case, you may not need such package.
 There is no control for the `Validate StructureMap (Current input)` feature to make it fast to use. If there is no
@@ -227,9 +233,9 @@ four agent tools, which take absolute file paths:
 - `load_ig_package`: resets the engine and loads an IG package (`.tgz`) with its dependencies. The engine is shared by
   every VS Code window and every agent, so agents should ask before they call it.
 
-An FML syntax error, a transformation error, a FHIRPath error, an unreadable or invalid file or an IG package that cannot
-be loaded comes back to the agent as the tool's error, with the line and column of a syntax error, so it can correct the
-map or the expression.
+An FML syntax error, a transformation error, a missing definition, a FHIRPath error, an unreadable or invalid file or
+an IG package that cannot be loaded comes back to the agent as the tool's error, with the line and column of a syntax
+error and the list of the missing definitions, so it can correct the map or the expression, or load the right package.
 
 **In VS Code**, agents (Copilot agent mode and the other chat extensions that use VS Code's MCP servers) see the
 tools with no setup: the extension declares the server, with its API token. Once the extension is active, it starts
