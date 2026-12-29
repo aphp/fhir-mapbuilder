@@ -80,6 +80,7 @@ suite("Extension Commands Test Suite", () => {
             "fhirMapBuilder.ValidationWithDefaultFiles",
             "fhirMapBuilder.ValidationAfterLoadingPackage",
             "fhirMapBuilder.ShowMapDiagram",
+            "fhirMapBuilder.EvaluateFhirPath",
         ];
         for (const command of expectedCommands) {
             assert.ok(commands.includes(command), `Command ${command} is not registered`);

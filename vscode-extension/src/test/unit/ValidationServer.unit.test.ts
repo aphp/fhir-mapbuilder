@@ -42,7 +42,7 @@ type Route = (url: string, headers?: Record<string, string>) => HttpResponse | P
 /** An HTTP fake: a running flag drives /health, `routes` answer the other endpoints by path. */
 class FakeHttp implements HttpClient {
     running = false;
-    calls: { url: string; headers?: Record<string, string> }[] = [];
+    calls: { url: string; headers?: Record<string, string>; body?: unknown }[] = [];
     routes: Record<string, Route> = {};
 
     async get(url: string, headers?: Record<string, string>): Promise<HttpResponse> {
@@ -56,6 +56,11 @@ class FakeHttp implements HttpClient {
         }
         const route = this.routes[pathname];
         return route ? route(url, headers) : { status: 200, data: "" };
+    }
+
+    async post(url: string, body: unknown, headers?: Record<string, string>): Promise<HttpResponse> {
+        this.calls.push({ url, headers, body });
+        return this.routes[new URL(url).pathname](url, headers);
     }
 
     callsTo(pathname: string) {
@@ -405,6 +410,80 @@ suite("ValidationServer", () => {
                     message: "skipped: the validation server on port 9031 rejected the API token.",
                 });
             }
+        });
+    });
+
+    suite("evaluateFhirPath", () => {
+        const PATH = "/api/matchbox/evaluateFhirPath";
+        const REQUEST = {
+            expression: "%v + 'secretexpression'",
+            data: "/ws/in.json",
+            variables: { v: { type: "string", value: "secretvalue" } },
+        };
+        const answer = (status: number, data: unknown) => (http.routes[PATH] = () => ({ status, data }));
+
+        test("starts the server first, then posts the request with the token and gives the items", async () => {
+            const items = [{ type: "string", value: "secretanswer" }];
+            answer(200, { items });
+
+            assert.deepStrictEqual(await server().evaluateFhirPath(REQUEST), { ok: true, data: items });
+            assert.strictEqual(launcher.spawns.length, 1);
+            const [call] = http.callsTo(PATH);
+            assert.deepStrictEqual(call.body, REQUEST);
+            assert.deepStrictEqual(call.headers, { "X-MapBuilder-Token": TOKEN });
+            assert.doesNotMatch(logger.lines.join("\n"), /secret/);
+        });
+
+        test("reads the variables without a value, and logs nothing of the failure", async () => {
+            http.running = true;
+            answer(422, {
+                type: "urn:fhir-mapbuilder:problem:fhirpath",
+                detail: "No value for %secretname.",
+                unboundVariables: ["secretname"],
+            });
+
+            assert.deepStrictEqual(await server().evaluateFhirPath(REQUEST), {
+                ok: false,
+                message: "No value for %secretname.",
+                problem: {
+                    type: "fhirpath",
+                    detail: "No value for %secretname.",
+                    unboundVariables: ["secretname"],
+                },
+            });
+            assert.doesNotMatch(logger.lines.join("\n"), /secret/);
+        });
+
+        test("reads the position of a syntax error, and invalid data", async () => {
+            http.running = true;
+            answer(422, { type: "urn:fhir-mapbuilder:problem:fhirpath", detail: "Unknown", line: 1, column: 13 });
+            assert.deepStrictEqual(await server().evaluateFhirPath(REQUEST), {
+                ok: false,
+                message: "line 1, column 13: Unknown",
+                problem: { type: "fhirpath", detail: "Unknown", line: 1, column: 13 },
+            });
+            answer(422, { type: "urn:fhir-mapbuilder:problem:data-invalid", detail: "Not JSON" });
+            assert.deepStrictEqual(await server().evaluateFhirPath(REQUEST), {
+                ok: false,
+                message: "Not JSON",
+                problem: { type: "data-invalid", detail: "Not JSON" },
+            });
+        });
+
+        test("fails on an answer without items, an older server, a rejected token and no answer", async () => {
+            http.running = true;
+            const message = async () => {
+                const result = await server().evaluateFhirPath(REQUEST);
+                return result.ok ? "ok" : result.message;
+            };
+            answer(200, "");
+            assert.match(await message(), /no list of items/);
+            answer(404, { status: 404 });
+            assert.match(await message(), /older than the extension/);
+            answer(401, {});
+            assert.match(await message(), /rejected the API token/);
+            http.routes[PATH] = () => Promise.reject(new Error("socket hang up"));
+            assert.strictEqual(await message(), "socket hang up");
         });
     });
 

@@ -1,18 +1,10 @@
-import vscode, {
-    ConfigurationTarget,
-    OpenDialogOptions,
-    OutputChannel,
-    Terminal,
-    window,
-    workspace,
-    WorkspaceConfiguration,
-} from "vscode";
+import vscode, { OutputChannel, Terminal, window, workspace, WorkspaceConfiguration } from "vscode";
 import fs from "fs";
 import { FmlDiagnostics } from "./FmlDiagnostics";
 import { loadedMessage, reportMissingDependencies } from "./PackageLoadMessages";
 import { showResultReport } from "./ResultReportMessages";
 import { ValidationServer } from "./ValidationServer";
-import { executeWithProgress, getDataFile, logData } from "./utils";
+import { executeWithProgress, getDataFile, logData, pickDataFile } from "./utils";
 import { UiConstants } from "./constants/UiConstants";
 
 export class FmlValidation {
@@ -112,23 +104,11 @@ export class FmlValidation {
     }
 
     public async openFileDialog(): Promise<boolean> {
-        const options: OpenDialogOptions = {
-            canSelectMany: false,
-            filters: {
-                Json: ["json"],
-            },
-        };
-
-        const fileUri = await window.showOpenDialog(options);
-
-        if (fileUri && fileUri[0]) {
-            const filePath = fileUri[0].fsPath;
-            await this.config.update("dataFile", filePath, ConfigurationTarget.Global);
+        const picked = (await pickDataFile()) !== undefined;
+        if (picked) {
             this.config = workspace.getConfiguration(UiConstants.configName);
-            return true;
         }
-
-        return false;
+        return picked;
     }
 
     /** Whether the working package the server loads exists. */
