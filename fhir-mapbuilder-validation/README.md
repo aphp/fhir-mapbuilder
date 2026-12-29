@@ -88,26 +88,63 @@ model. It runs no map and writes no file. Neither the expression nor the values 
 
 - ```data``` (String) - The path of the data file, in JSON, with a `resourceType`.
 
-- ```variables``` (Object, optional) - The values of the map's variables, by name without the `%`: `{ "type", "value" }`,
+- ```source``` (String, optional) - The path of the FML file the expression comes from. The variables without a value are
+  inferred from it: the server follows the rules of the map on the data file, source side only and without transforming,
+  and finds the elements each variable can hold. A variable of the group is then also recognised without its `%`, unless
+  it follows a dot or, in the argument of a function, the element has a field of that name.
+
+- ```group``` (String, optional) - The group that holds the expression, in this map or in one it imports. Needed with
+  `source`. An imported map must be known to the engine: parse it first.
+
+- ```variables``` (Object, optional) - The values of the map's variables, by name without the `%`: `{ "path" }`, an
+  element of the data file, by one of the paths of `candidates` below, or a text, `{ "type", "value" }`,
   where `value` is plain text and `type` is `string` (the default), `integer`, `decimal`, `boolean`, `date`, `dateTime`,
-  `time` or `code`. The standard constants (`%resource`, `%context`, `%ucum`…) cannot be redefined. In the expression, a
-  variable needs its `%`: without it, the name is read as a field of the resource, and gives an empty result.
+  `time` or `code`. The standard constants (`%resource`, `%context`, `%ucum`…) cannot be redefined.
+  Without `source`, a variable needs its `%`: otherwise the name is read as a field, and gives an empty result.
 
 **Response:**
 
 - ```200 OK``` - The items found, in the same JSON as the `evaluate_fhirpath` agent tool. An empty list means that
   nothing was found. `value` is the whole JSON of a complex element; a computed value has no `path`.
+  `variables` are those the expression used, given or inferred, with their type and their `path` or `value`: a variable
+  that can only be one element is used without asking. `mapNotUsed` says why the map given could not be used, for
+  example because it does not parse; the evaluation goes on without it.
 
   ```json
-  { "items": [{ "type": "date", "path": "Patient.birthDate", "value": "1965-09-21" }] }
+  {
+    "items": [{ "type": "string", "path": "Patient.name[0].family", "value": "Dupont" }],
+    "variables": { "nom": { "type": "HumanName", "path": "Patient.name[0]" } }
+  }
   ```
 
 - ```422 Unprocessable Content``` - `application/problem+json` (ADR 0008) of type `urn:fhir-mapbuilder:problem:fhirpath`
   when the expression or a variable is refused, with the `line` and `column` of a syntax error, and the variables
   without a value in `unboundVariables`; of type `urn:fhir-mapbuilder:problem:data-invalid` when the engine cannot parse
-  the data file.
+  the data file. With `source`, a `fhirpath` problem also has:
+  - `candidates`: for each unbound variable, the `elements` to choose from, each with a `label`, a `type` and a `path`,
+    or a `value` when the map computes it. When there are none, `reason` is `produced-by-map`, `no-element` or
+    `not-in-group`. When the expression is written as such in the group, only the elements of its rules are given;
+  - `suggestion`: a change of the map that would give candidates, for a group that nothing calls and whose source input has no type;
+  - `mapNotUsed`: as above.
 
-- ```500 Internal Server Error``` - The data file cannot be read, or an unexpected issue.
+  ```json
+  {
+    "type": "urn:fhir-mapbuilder:problem:fhirpath",
+    "detail": "No value for the variables of the expression: %nom, %patientId.",
+    "unboundVariables": ["nom", "patientId"],
+    "candidates": {
+      "nom": {
+        "elements": [
+          { "label": "Dupont, Marie", "type": "HumanName", "path": "Patient.name[0]" },
+          { "label": "Durand", "type": "HumanName", "path": "Patient.name[1]" }
+        ]
+      },
+      "patientId": { "elements": [], "reason": "produced-by-map" }
+    }
+  }
+  ```
+
+- ```500 Internal Server Error``` - The data file or the FML file cannot be read, or an unexpected issue.
 
 **Example Request:**
 
@@ -192,7 +229,7 @@ files and folders are absolute filesystem paths.
 | --- | --- | --- |
 | `parse_structure_map` | `source` | The StructureMap, as FHIR JSON. Read-only. |
 | `validate_structure_map` | `source`, `data`, `output` | Compiles, validates, transforms and checks the result, like `/api/matchbox/validate`: see [the fields of a validation run](#the-fields-of-a-validation-run). |
-| `evaluate_fhirpath` | `expression`, `data`, `variables` (optional) | Evaluates a FHIRPath expression on a data file, like `/api/matchbox/evaluateFhirPath`: the `items` found. Read-only. |
+| `evaluate_fhirpath` | `expression`, `data`, `source`, `group` and `variables` (optional) | Evaluates a FHIRPath expression on a data file, like `/api/matchbox/evaluateFhirPath`: the `items` found and the `variables` used. Read-only. |
 | `load_ig_package` | `path` | Resets the engine and loads the IG package, like `/api/matchbox/resetAndLoadEngine`: the packages loaded and missing. The engine is shared by every client. |
 
 ### The fields of a validation run
@@ -218,7 +255,7 @@ In each case the transformation succeeded: errors on the result never fail the r
 
 A domain problem of ADR 0008 (`fml-syntax`, `transformation`, `fhirpath`, `data-invalid`, `file-unreadable`,
 `package-unloadable`) comes back as a tool result with `isError: true`, with its type, its message, the line and column
-of a syntax error, and the `unboundVariables` of a FHIRPath expression. Any other failure of a tool is a JSON-RPC error with a generic message; its detail goes to the server log. A malformed MCP
+of a syntax error, and the `unboundVariables` of a FHIRPath expression with their `candidates`. Any other failure of a tool is a JSON-RPC error with a generic message; its detail goes to the server log. A malformed MCP
 request gets the SDK's own JSON-RPC error. `/shutdown` is not a tool.
 
 Example configuration of an MCP client, for a server on port 9031 (the port the extension starts it on, unless

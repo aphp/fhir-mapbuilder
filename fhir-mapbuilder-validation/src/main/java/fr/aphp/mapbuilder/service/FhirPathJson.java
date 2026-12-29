@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.model.Base;
 import org.hl7.fhir.model.Property;
@@ -31,8 +32,14 @@ final class FhirPathJson {
 
     private FhirPathJson() {}
 
-    /** {@code {"items":[{"type","path","value"}]}}, without {@code path} for a computed value. */
-    static String of(List<Base> items, IWorkerContext context) throws IOException {
+    /**
+     * {@code {"items":[{"type","path","value"}],"variables":{"<name>":{"type","path"}}}}, without {@code path} for a
+     * computed value. A variable that is not an element of the data file has a {@code value} instead of a {@code path}
+     * (#382). {@code mapNotUsed} says why the map could not be used, when one was given.
+     */
+    static String of(
+            List<Base> items, Map<String, FhirPathVariables.Bound> variables, String mapNotUsed, IWorkerContext context)
+            throws IOException {
         JsonArray array = new JsonArray();
         for (Base item : items) {
             JsonObject json = new JsonObject();
@@ -45,6 +52,22 @@ final class FhirPathJson {
         }
         JsonObject answer = new JsonObject();
         answer.add("items", array);
+        JsonObject used = new JsonObject();
+        for (Map.Entry<String, FhirPathVariables.Bound> variable : variables.entrySet()) {
+            Base value = variable.getValue().value();
+            JsonObject json = new JsonObject();
+            json.addProperty("type", value.fhirType());
+            if (variable.getValue().path() == null) {
+                json.add("value", value(value, context));
+            } else {
+                json.addProperty("path", variable.getValue().path());
+            }
+            used.add(variable.getKey(), json);
+        }
+        answer.add("variables", used);
+        if (mapNotUsed != null) {
+            answer.addProperty("mapNotUsed", mapNotUsed);
+        }
         return GSON.toJson(answer);
     }
 

@@ -33,7 +33,7 @@ The validator's findings on the transformation result of a **validation run**, w
 _Avoid_: Result QA
 
 **FHIRPath evaluation**:
-One FHIRPath expression evaluated on a data file, with values the user gives to the map's variables. It runs no map and leaves no file, unlike a **validation run**.
+One FHIRPath expression evaluated on a data file, with values for the map's variables: elements inferred from the rules of the map, or what the user gives. It runs no map and leaves no file, unlike a **validation run**.
 _Avoid_: FHIRPath run, expression test
 
 **Wrong result**:
@@ -65,7 +65,7 @@ A `target` parameter of the group a **group diagram** shows.
 _Avoid_: Target (alone: a rule's targets are something else)
 
 **Source locator**:
-What finds, in the FML text, the group or rule a map diagram box stands for, so a click on the box can select it in the editor.
+What finds, in the FML text, the group or rule a map diagram box stands for, so a click on the box can select it in the editor; and the group a position in the text is in, for a **FHIRPath evaluation**.
 _Avoid_: Source map, position index
 
 **Agent tool**:

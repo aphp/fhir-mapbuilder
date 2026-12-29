@@ -1,9 +1,8 @@
 package fr.aphp.mapbuilder.service;
 
 import fr.aphp.mapbuilder.model.FhirPathError;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -18,11 +17,17 @@ import org.hl7.fhir.model.core.DecimalType;
 import org.hl7.fhir.model.core.IntegerType;
 import org.hl7.fhir.model.core.StringType;
 import org.hl7.fhir.model.core.TimeType;
-import org.hl7.fhir.services.fhirpath.ExpressionNode;
-import org.hl7.fhir.services.fhirpath.FHIRPathUtilityClasses.FHIRConstant;
+import org.hl7.fhir.services.elementmodel.Element;
 
-/** The variables of a FHIRPath expression ({@code %name}): which ones need a value, and their values for the engine. */
+/** The variables of a FHIRPath expression: which ones need a value, and their values for the engine. */
 final class FhirPathVariables {
+
+    /**
+     * The value of a variable.
+     *
+     * @param path the path of the element of the data file; {@code null} for any other value
+     */
+    record Bound(Base value, String path) {}
 
     // What FHIRPathEngine resolves on its own, besides the prefixes below
     private static final Set<String> STANDARD =
@@ -34,8 +39,9 @@ final class FhirPathVariables {
     private static final Pattern TIME = Pattern.compile("([01]\\d|2[0-3]):[0-5]\\d:([0-5]\\d|60)(\\.\\d+)?");
     private static final Pattern CODE = Pattern.compile("\\S+( \\S+)*");
 
-    // Of a name that is not an identifier: %`a b`
-    private static final String DELIMITERS = "`'\"";
+    // A name the map defines may be the one of a standard constant (`resource`): written without its %, it is still the
+    // variable of the map, so it needs a name of its own
+    private static final String BARE_PREFIX = "map variable ";
 
     private static final Map<String, Function<String, Base>> TYPES = Map.of(
             "string", StringType::new,
@@ -52,37 +58,79 @@ final class FhirPathVariables {
         return TYPES.keySet();
     }
 
-    private FhirPathVariables() {}
+    private final VariableUses uses;
+    private final Map<String, Bound> bound = new HashMap<>();
 
-    /** The values the engine evaluates the expression with. */
-    static Map<String, List<Base>> bind(ExpressionNode expression, Map<String, FhirPathRequest.Variable> variables)
-            throws FhirPathError {
+    FhirPathVariables(VariableUses uses) {
+        this.uses = uses;
+    }
+
+    /** Gives a variable the value the caller asks for. */
+    void bind(String name, FhirPathRequest.Variable variable, Element input) throws FhirPathError {
+        if (isStandard(name) && !uses.isBare(name)) {
+            throw new FhirPathError("%" + name + " is a standard constant: it cannot be given a value.", null);
+        }
+        if (variable.path() == null) {
+            bind(name, new Bound(value(name, variable), null));
+            return;
+        }
+        // Not evaluated: the path of an element is not always a FHIRPath expression (`...value[x]`)
+        Element element = MapRules.elements(input).stream()
+                .filter(candidate -> variable.path().equals(candidate.getPath()))
+                .findFirst()
+                .orElseThrow(() ->
+                        new FhirPathError("The data file has no element at the path given for %" + name + ".", null));
+        bind(name, new Bound(element, element.getPath()));
+    }
+
+    void bind(String name, Bound value) {
+        bound.put(name, value);
+    }
+
+    /**
+     * The variables of the expression without a value. With the validator's host services the engine gives an empty
+     * result for them, without any error: they have to be found here (#376).
+     */
+    List<String> missing() {
+        return uses.names().stream()
+                .filter(name -> !bound.containsKey(name))
+                .filter(name -> !isStandard(name) || uses.isBare(name))
+                .toList();
+    }
+
+    /** The values of the variables the expression uses, in the order of the text. */
+    Map<String, Bound> used() {
+        Map<String, Bound> used = new LinkedHashMap<>();
+        for (String name : uses.names()) {
+            if (bound.containsKey(name)) {
+                used.put(name, bound.get(name));
+            }
+        }
+        return used;
+    }
+
+    /**
+     * Rewrites the expression so that it reads all its variables with a {@code %}, and gives the values the engine needs
+     * to evaluate it: to call before the evaluation.
+     */
+    Map<String, List<Base>> rewriteForEngine() {
+        uses.makeExplicit(BARE_PREFIX);
         Map<String, List<Base>> values = new HashMap<>();
-        for (Map.Entry<String, FhirPathRequest.Variable> variable : variables.entrySet()) {
-            String name = variable.getKey();
-            List<Base> value = List.of(value(name, variable.getValue()));
-            values.put(name, value);
-            // The engine looks a delimited name up with its delimiters, and gives an empty result when it misses it
-            DELIMITERS.chars().forEach(delimiter -> values.put((char) delimiter + name + (char) delimiter, value));
-        }
-        // With the validator's host services the engine gives an empty result for an unknown variable, without any
-        // error: it has to be found here (#376)
-        Set<String> unbound = new LinkedHashSet<>();
-        Set<String> defined = new LinkedHashSet<>();
-        collect(expression, unbound, defined);
-        unbound.removeAll(defined);
-        unbound.removeAll(variables.keySet());
-        unbound.removeIf(FhirPathVariables::isStandard);
-        if (!unbound.isEmpty()) {
-            throw new FhirPathError(new ArrayList<>(unbound));
-        }
+        bound.forEach((name, given) -> {
+            List<Base> value = List.of(given.value());
+            values.put(BARE_PREFIX + name, value);
+            if (!isStandard(name)) {
+                values.put(name, value);
+                // The engine looks a delimited name up with its delimiters, and gives an empty result when it misses it
+                VariableUses.DELIMITERS
+                        .chars()
+                        .forEach(delimiter -> values.put((char) delimiter + name + (char) delimiter, value));
+            }
+        });
         return values;
     }
 
     private static Base value(String name, FhirPathRequest.Variable variable) throws FhirPathError {
-        if (isStandard(name)) {
-            throw new FhirPathError("%" + name + " is a standard constant: it cannot be given a value.", null);
-        }
         Function<String, Base> type = TYPES.get(variable.type());
         if (type == null) {
             throw new FhirPathError("The type of %" + name + " is not supported: " + variable.type() + ".", null);
@@ -103,35 +151,5 @@ final class FhirPathVariables {
 
     private static boolean isStandard(String name) {
         return STANDARD.contains(name) || STANDARD_PREFIX.matcher(name).matches();
-    }
-
-    // The variables used, in the order of the text, and those the expression defines with defineVariable('name', ...)
-    private static void collect(ExpressionNode node, Set<String> used, Set<String> defined) {
-        if (node == null) {
-            return;
-        }
-        if (node.getKind() == ExpressionNode.Kind.Constant
-                && node.getConstant() instanceof FHIRConstant constant
-                && constant.getValue().startsWith("%")) {
-            used.add(unquoted(constant.getValue().substring(1)));
-        }
-        List<ExpressionNode> parameters = node.getParameters() == null ? List.of() : node.getParameters();
-        if (node.getKind() == ExpressionNode.Kind.Function
-                && node.getFunction() == ExpressionNode.Function.DefineVariable
-                && !parameters.isEmpty()
-                && parameters.get(0).getConstant() != null) {
-            defined.add(parameters.get(0).getConstant().primitiveValue());
-        }
-        for (ExpressionNode parameter : parameters) {
-            collect(parameter, used, defined);
-        }
-        collect(node.getGroup(), used, defined);
-        collect(node.getInner(), used, defined);
-        collect(node.getOpNext(), used, defined);
-    }
-
-    private static String unquoted(String name) {
-        boolean quoted = name.length() > 1 && DELIMITERS.indexOf(name.charAt(0)) >= 0;
-        return quoted ? name.substring(1, name.length() - 1) : name;
     }
 }
