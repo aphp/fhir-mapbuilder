@@ -51,16 +51,17 @@ export class FmlValidation {
     public async validateWithDefaultFiles(): Promise<void> {
         logData("Start validation", this.logger);
         this.initConfig();
-        await this.performValidation();
+        await this.run({ map: window.activeTextEditor?.document.uri.fsPath ?? "", data: getDataFile() });
     }
 
     public async validateWithPossibilityToChooseFiles(): Promise<void> {
         logData("Start validation", this.logger);
         this.initConfig();
         await this.checkPackagePathWarningMessage();
-        const { editor, keepGoing } = await this.chooseFilesAndContinue();
-        if (editor && keepGoing) {
-            await this.performValidation();
+        const editor = window.activeTextEditor;
+        const data = await pickDataFile();
+        if (editor && data !== undefined) {
+            await this.run({ map: editor.document.uri.fsPath, data });
         }
     }
 
@@ -82,10 +83,6 @@ export class FmlValidation {
         }
 
         return true;
-    }
-
-    private async performValidation(): Promise<void> {
-        await this.run({ map: window.activeTextEditor?.document.uri.fsPath ?? "", data: getDataFile() });
     }
 
     private async run(inputs: RunInputs, packageJustLoaded = false): Promise<void> {
@@ -122,25 +119,10 @@ export class FmlValidation {
         }
     }
 
-    private async chooseFilesAndContinue() {
-        const editor = window.activeTextEditor;
-        const keepGoing = await this.openFileDialog();
-
-        return { editor, keepGoing };
-    }
-
     private initConfig() {
         logData("Start retrieve configuration", this.logger);
         this.config = workspace.getConfiguration(UiConstants.configName);
         logData("End retrieve configuration", this.logger);
-    }
-
-    public async openFileDialog(): Promise<boolean> {
-        const picked = (await pickDataFile()) !== undefined;
-        if (picked) {
-            this.config = workspace.getConfiguration(UiConstants.configName);
-        }
-        return picked;
     }
 
     /** Whether the working package the server loads exists. */

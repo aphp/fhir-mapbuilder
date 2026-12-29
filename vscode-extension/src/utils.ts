@@ -247,14 +247,29 @@ export function isEmptyOrBlank(str: string): boolean {
     return !str || str.trim() === "";
 }
 
-/** Asks for the data file and keeps it in the settings, for every command: undefined when the user cancels. */
+/**
+ * Asks for the data file and keeps it in the settings, for every command: undefined when the user cancels. Use the path
+ * it returns, not the setting: the choice may not have been saved.
+ */
 export async function pickDataFile(): Promise<string | undefined> {
     const picked = await window.showOpenDialog({ canSelectMany: false, filters: { Json: ["json"] } });
     const file = picked?.[0]?.fsPath;
     if (file) {
-        await workspace.getConfiguration(UiConstants.configName).update("dataFile", file, ConfigurationTarget.Global);
+        await saveDataFile(file);
     }
     return file;
+}
+
+// Where the setting is already defined: a workspace value, even an empty one, takes precedence over the user's (#391)
+async function saveDataFile(file: string): Promise<void> {
+    const config = workspace.getConfiguration(UiConstants.configName);
+    const inWorkspace = config.inspect("dataFile")?.workspaceValue !== undefined;
+    try {
+        await config.update("dataFile", file, inWorkspace ? ConfigurationTarget.Workspace : ConfigurationTarget.Global);
+    } catch (error) {
+        // Not awaited: the command goes on with the file
+        void window.showWarningMessage(`The data file could not be saved in the settings for the next time: ${error}`);
+    }
 }
 
 export function getDataFile(): string {

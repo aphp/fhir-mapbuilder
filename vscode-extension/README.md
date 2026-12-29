@@ -52,6 +52,10 @@ This function is called from an open fml file by right-clicking anywhere in the 
 1. Select the "Validate StructureMap (With input selection)" option.
 2. Select the json test file
 
+The file is kept in the `FhirMapBuilder.dataFile` setting for the next commands: in your user settings, or in the
+workspace settings when they already define it. In that case `.vscode/settings.json` changes, which shows in git if the
+file is versioned.
+
 After few seconds, the results are available in the **fml-generated** folder.
 
 ![Validate StructureMap](ext-images/validation-with-selection.gif)
