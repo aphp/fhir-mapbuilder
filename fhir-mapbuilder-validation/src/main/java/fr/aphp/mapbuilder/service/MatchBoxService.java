@@ -3,6 +3,7 @@ package fr.aphp.mapbuilder.service;
 import ch.ahdis.matchbox.engine.MatchboxEngine;
 import com.google.gson.JsonElement;
 import fr.aphp.mapbuilder.engine.EngineHolder;
+import fr.aphp.mapbuilder.engine.TransformLimits;
 import fr.aphp.mapbuilder.model.DataInvalidError;
 import fr.aphp.mapbuilder.model.FhirPathError;
 import fr.aphp.mapbuilder.model.FileUnreadableError;
@@ -199,10 +200,12 @@ public class MatchBoxService {
 
     // The engine's failure stays the error the user sees; failing to record it in the result file must not hide it
     private static TransformationError transformationError(Throwable exception, RunFiles files) {
-        TransformationError error = new TransformationError(
-                Objects.requireNonNullElse(
-                        exception.getMessage(), "The engine could not transform the data with the map."),
-                exception);
+        String message = Objects.requireNonNullElse(
+                exception.getMessage(), "The engine could not transform the data with the map.");
+        String hint = TransformLimits.propertyBehind(message)
+                .map(property -> ". The " + property + " property of the validation server sets this limit.")
+                .orElse("");
+        TransformationError error = new TransformationError(message + hint, exception);
         try {
             files.writeResult("Error during transformation process: " + exception);
         } catch (IOException writeFailure) {

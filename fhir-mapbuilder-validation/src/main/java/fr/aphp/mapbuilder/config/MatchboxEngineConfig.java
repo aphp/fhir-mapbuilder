@@ -2,7 +2,9 @@ package fr.aphp.mapbuilder.config;
 
 import fr.aphp.mapbuilder.engine.EngineFactory;
 import fr.aphp.mapbuilder.engine.EngineHolder;
+import fr.aphp.mapbuilder.engine.TransformLimits;
 import fr.aphp.mapbuilder.packages.PackageSource;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
 import org.springframework.boot.web.server.WebServerFactoryCustomizer;
 import org.springframework.context.annotation.Bean;
@@ -13,9 +15,12 @@ public class MatchboxEngineConfig {
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(MatchboxEngineConfig.class);
 
+    /** Every engine gets the limits the operator set (#378); an invalid one stops the startup. */
     @Bean
-    public EngineFactory engineFactory() {
-        return EngineFactory.r4();
+    public EngineFactory engineFactory(
+            @Value("${" + TransformLimits.MAX_RULES + ":#{null}}") String maxRules,
+            @Value("${" + TransformLimits.MAX_MILLIS + ":#{null}}") String maxMillis) {
+        return EngineFactory.r4(TransformLimits.parse(maxRules, maxMillis));
     }
 
     /** The one owner of the engine: it builds every engine through the factory, the first one included. */

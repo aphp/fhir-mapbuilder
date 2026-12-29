@@ -25,6 +25,26 @@ of type `urn:fhir-mapbuilder:problem:token-rejected`, and no `WWW-Authenticate` 
 MAPBUILDER_API_TOKEN=change-me java -jar fhir-mapbuilder-validation.jar
 ```
 
+## Limits of a transformation
+
+The engine stops a transformation that runs too many rules or takes too long. Two properties, read when the server
+starts, change these limits:
+
+| Property | Limit | Default |
+| --- | --- | --- |
+| `mapbuilder.transform.max-rules` | Number of rules a transformation may run | 1,000,000, set by the engine |
+| `mapbuilder.transform.max-millis` | Duration of a transformation, in milliseconds | 60,000, set by the engine |
+
+```shell
+java -Dmapbuilder.transform.max-rules=5000000 -jar fhir-mapbuilder-validation.jar
+```
+
+`0` means no limit. Any other value than a whole number, 0 or more, stops the startup. The error of a transformation
+stopped by one of these limits names the property to change.
+
+A transformation keeps the engine for itself: with a higher limit, a slow map makes every other client wait longer.
+Groups that call each other more than 500 levels deep are always stopped: no property changes this.
+
 ## API Endpoints
 
 ### Validate FML Mapping

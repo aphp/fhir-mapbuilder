@@ -90,6 +90,15 @@ The `FhirMapBuilder.javaVmArgs` setting lets you pass extra JVM arguments to the
 before `-jar`), notably memory settings such as `-Xmx4g -Xms512m` if the engine runs out of heap on large packages.
 Leave it empty to use the JVM defaults.
 
+The same setting changes the limits of a transformation, 1,000,000 rules and 60 seconds by default. For example,
+`-Dmapbuilder.transform.max-rules=5000000 -Dmapbuilder.transform.max-millis=300000` raises both, and `0` removes a
+limit. An error that names one of these properties means that its limit stopped the transformation.
+
+* A server that is already running keeps its limits: stop its `java` process, then reload the VS Code window.
+* The engine is shared by every VS Code window and every agent. With a higher limit, a slow map makes them wait until it
+  ends.
+* A value that is not a whole number, 0 or more, stops the server at startup: see the "FHIR MapBuilder Service" output.
+
 #### Troubleshooting
 The FHIR MapBuilder use the output/package.tgz file to configure the matchbox-engine, which is the standardized place to
 store the package in a FIG building process. However, depending on your use case, you may not need such package.
