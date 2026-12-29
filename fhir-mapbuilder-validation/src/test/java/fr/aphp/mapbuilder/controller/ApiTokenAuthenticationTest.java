@@ -61,6 +61,13 @@ class ApiTokenAuthenticationTest {
     }
 
     @Test
+    void evaluateFhirPath_returns401_whenTokenIsMissing() throws Exception {
+        expectTokenRejected(mockMvc.perform(post("/api/matchbox/evaluateFhirPath")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"expression\":\"id\",\"data\":\"data.json\"}")));
+    }
+
+    @Test
     void mcp_returns401_whenTokenIsMissing() throws Exception {
         // /mcp is protected like every endpoint but /health (ADR 0011): the filter answers before any servlet
         expectTokenRejected(mockMvc.perform(post("/mcp")));

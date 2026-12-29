@@ -1,11 +1,14 @@
 package fr.aphp.mapbuilder.controller;
 
+import fr.aphp.mapbuilder.model.DataInvalidError;
+import fr.aphp.mapbuilder.model.FhirPathError;
 import fr.aphp.mapbuilder.model.FileUnreadableError;
 import fr.aphp.mapbuilder.model.PackageUnloadableError;
 import fr.aphp.mapbuilder.model.ParsingError;
 import fr.aphp.mapbuilder.model.TransformationError;
 import fr.aphp.mapbuilder.model.ValidationError;
 import fr.aphp.mapbuilder.packages.PackageLoad;
+import fr.aphp.mapbuilder.service.FhirPathRequest;
 import fr.aphp.mapbuilder.service.MatchBoxService;
 import fr.aphp.mapbuilder.service.RunJson;
 import java.io.IOException;
@@ -15,6 +18,8 @@ import org.hl7.fhir.r4.model.StructureMap;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -56,6 +61,20 @@ public class MatchBoxController {
 
         StructureMap structureMap = matchBoxService.parse(source);
         return ResponseEntity.ok().contentType(FHIR_JSON).body(new JsonParser().composeString(structureMap));
+    }
+
+    /**
+     * The items a FHIRPath expression gives on a data file (#376), in the same JSON as the {@code evaluate_fhirpath}
+     * agent tool. A POST, unlike the others: the expression and the values must not end up in a logged URL.
+     */
+    @PostMapping("/evaluateFhirPath")
+    public ResponseEntity<String> evaluateFhirPath(@RequestBody FhirPathRequest request)
+            throws FileUnreadableError, DataInvalidError, FhirPathError, IOException {
+
+        log.info("Get FHIRPath Evaluation Request, data:{}", request.data());
+
+        String items = matchBoxService.evaluateFhirPath(request);
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(items);
     }
 
     /** The IG package and its dependencies (ADR 0009): a dependency that cannot be loaded is reported, not failed. */
