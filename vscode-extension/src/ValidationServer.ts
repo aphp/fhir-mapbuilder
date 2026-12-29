@@ -34,6 +34,19 @@ export interface PackageLoad {
     missing: { package: string; reason: string }[];
 }
 
+const RESULT_STATUSES = ["checked", "partially-checked", "not-checked"] as const;
+
+/**
+ * The validator's findings on the transformation result of a run (#375). `status` says how much of the result was
+ * checked, not whether it conforms; `reason` says why part or all of it was not. `file` is the report on disk.
+ */
+export interface ResultReport {
+    status: (typeof RESULT_STATUSES)[number];
+    reason?: string;
+    findings: { level: string }[];
+    file: string;
+}
+
 /**
  * A StructureMap as FHIR R4 JSON, as the validation server's engine serialises it. Only its resource type is checked:
  * its readers take the elements they need.
@@ -136,13 +149,31 @@ export class ValidationServer {
         return this.pendingStart;
     }
 
-    public async validateStructureMap(sourceFilePath: string, dataFile?: string): Promise<Result<void>> {
+    /**
+     * Success carries the result report, or nothing when the server gave none: a server older than the extension, which
+     * may already be running, answers a plain text.
+     */
+    public async validateStructureMap(
+        sourceFilePath: string,
+        dataFile?: string,
+    ): Promise<Result<ResultReport | undefined>> {
         const params: Record<string, string> = { source: sourceFilePath };
         if (dataFile) {
             params.data = dataFile;
         }
         params.output = this.config.outputFolderParent;
-        return dropData(await this.callRunning("/api/matchbox/validate", params));
+        const response = await this.callRunning("/api/matchbox/validate", params);
+        if (!response.ok) {
+            return response;
+        }
+        if (typeof response.data === "string") {
+            return ok(undefined);
+        }
+        const report = readResultReport(response.data);
+        // Not a success: a result report the extension cannot read may say that the result was not checked
+        return report
+            ? ok(report)
+            : fail(`the validation server gave a result report the extension cannot read, for ${sourceFilePath}`);
     }
 
     /** Success is the StructureMap the engine built from the FML (#312). Parsing also registers the map in the engine. */
@@ -417,6 +448,26 @@ function isPackageLoad(data: unknown): data is PackageLoad {
                 typeof (m as Record<string, unknown>).reason === "string",
         )
     );
+}
+
+function readResultReport(data: unknown): ResultReport | undefined {
+    if (typeof data !== "object" || data === null) {
+        return undefined;
+    }
+    const { resultReport, resultReportFile } = data as Record<string, unknown>;
+    if (typeof resultReport !== "object" || resultReport === null || typeof resultReportFile !== "string") {
+        return undefined;
+    }
+    const { status, reason, findings } = resultReport as Record<string, unknown>;
+    const known = RESULT_STATUSES.find((candidate) => candidate === status);
+    if (known === undefined || !Array.isArray(findings)) {
+        return undefined;
+    }
+    const report: ResultReport = { status: known, findings, file: resultReportFile };
+    if (typeof reason === "string") {
+        report.reason = reason;
+    }
+    return report;
 }
 
 function isStructureMap(data: unknown): data is StructureMapJson {

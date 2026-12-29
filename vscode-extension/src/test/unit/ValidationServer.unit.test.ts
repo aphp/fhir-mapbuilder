@@ -615,6 +615,62 @@ suite("ValidationServer", () => {
             assert.deepStrictEqual(call.headers, { "X-MapBuilder-Token": TOKEN });
         });
 
+        test("gives the result report and its file", async () => {
+            http.running = true;
+            const findings = [{ level: "ERROR", message: "boom" }];
+            http.routes["/api/matchbox/validate"] = () => ({
+                status: 200,
+                data: {
+                    transformationResult: { resourceType: "Patient" },
+                    qualityReport: [],
+                    resultReport: { status: "partially-checked", reason: "Profile not found", findings },
+                    resultReportFile: "/ws/fml-generated/t_result-report.json",
+                },
+            });
+
+            const result = await server().validateStructureMap("/ws/map.fml", "/ws/in.json");
+
+            assert.deepStrictEqual(result, {
+                ok: true,
+                data: {
+                    status: "partially-checked",
+                    reason: "Profile not found",
+                    findings,
+                    file: "/ws/fml-generated/t_result-report.json",
+                },
+            });
+        });
+
+        test("succeeds without a result report on the text of an older server", async () => {
+            http.running = true;
+            http.routes["/api/matchbox/validate"] = () => ({
+                status: 200,
+                data: "Validation and transformation are OK",
+            });
+
+            const result = await server().validateStructureMap("/ws/map.fml", "/ws/in.json");
+
+            assert.deepStrictEqual(result, { ok: true, data: undefined });
+        });
+
+        for (const [answer, data] of [
+            ["no report", { transformationResult: {} }],
+            ["an unknown status", { resultReport: { status: "new", findings: [] }, resultReportFile: "/r.json" }],
+            ["no findings", { resultReport: { status: "checked" }, resultReportFile: "/r.json" }],
+        ] as const) {
+            test(`does not take for a success an answer with ${answer}`, async () => {
+                http.running = true;
+                http.routes["/api/matchbox/validate"] = () => ({ status: 200, data });
+
+                const result = await server().validateStructureMap("/ws/map.fml", "/ws/in.json");
+
+                assert.deepStrictEqual(result, {
+                    ok: false,
+                    message: "the validation server gave a result report the extension cannot read, for /ws/map.fml",
+                });
+            });
+        }
+
         test("leaves the data parameter out when there is no data file", async () => {
             http.running = true;
 
