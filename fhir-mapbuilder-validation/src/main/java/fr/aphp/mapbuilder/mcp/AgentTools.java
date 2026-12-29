@@ -14,6 +14,8 @@ import io.modelcontextprotocol.spec.McpError;
 import io.modelcontextprotocol.spec.McpSchema;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import io.modelcontextprotocol.spec.McpSchema.ToolAnnotations;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -139,7 +141,7 @@ public final class AgentTools {
     }
 
     private SyncToolSpecification evaluateFhirPath() {
-        Map<String, Object> variable = inputSchema(
+        Map<String, Object> text = inputSchema(
                 Map.of(
                         "type",
                         Map.of(
@@ -154,13 +156,28 @@ public final class AgentTools {
                         "value",
                         Map.of("type", "string", "description", "The value, as plain text without FHIRPath quotes.")),
                 List.of("value"));
+        Map<String, Object> element = inputSchema(Map.of(
+                "path",
+                Map.of(
+                        "type",
+                        "string",
+                        "description",
+                        "An element of the data file: one of the paths in `candidates`, copied as is.")));
         McpSchema.Tool tool = McpSchema.Tool.builder()
                 .name("evaluate_fhirpath")
                 .title("Evaluate a FHIRPath expression")
                 .description("Evaluates a FHIRPath expression on a data file, to try an expression of an FML file"
                         + " without running the map. It is evaluated on the input resource, not on the current element"
                         + " of a rule: write a `where` clause from the root of the resource. The variables of the map"
-                        + " (%name) need a value in `variables`; those without one come back in `unboundVariables`."
+                        + " (%name) need a value. Give `source` and `group`, the FML file and the group that holds the"
+                        + " expression: a variable that can only be one element of the data file is then used without"
+                        + " asking, and `variables` in the answer says which. The others come back as an error, in"
+                        + " `unboundVariables`, with their `candidates` (label, type and path): call again with the"
+                        + " `path` of the one you choose, or with the `type` and `value` of one the map computes. When"
+                        + " there are none, `reason` says why: `produced-by-map`, `no-element` in this data file, or"
+                        + " `not-in-group`; give a `type` and a `value` instead. Without `source`, every variable needs a"
+                        + " value in `variables`, and must be written with its %. `mapNotUsed` says why the map could"
+                        + " not be used, for example because it does not parse. Parse the maps it imports first."
                         + " Returns the items found, each with its type, its path in the data file unless it is"
                         + " computed, and its value. An empty list means nothing was found.")
                 .inputSchema(inputSchema(
@@ -169,6 +186,14 @@ public final class AgentTools {
                                 Map.of("type", "string", "description", "The FHIRPath expression."),
                                 "data",
                                 path("The data file, in JSON."),
+                                "source",
+                                path("The FML file the expression comes from, to find the values of its variables."),
+                                "group",
+                                Map.of(
+                                        "type",
+                                        "string",
+                                        "description",
+                                        "The name of the group of `source` that holds the expression."),
                                 "variables",
                                 Map.of(
                                         "type",
@@ -176,15 +201,18 @@ public final class AgentTools {
                                         "description",
                                         "The values of the map's variables, by name without the %.",
                                         "additionalProperties",
-                                        variable)),
+                                        Map.of("anyOf", List.of(text, element)))),
                         List.of("expression", "data")))
                 .outputSchema(Map.of(
                         "type",
                         "object",
                         "properties",
-                        Map.of("items", Map.of("type", "array")),
+                        Map.of(
+                                "items", Map.of("type", "array"),
+                                "variables", Map.of("type", "object"),
+                                "mapNotUsed", Map.of("type", "string")),
                         "required",
-                        List.of("items")))
+                        List.of("items", "variables")))
                 .annotations(ToolAnnotations.builder()
                         .title("Evaluate a FHIRPath expression")
                         .readOnlyHint(true)
@@ -259,10 +287,19 @@ public final class AgentTools {
         }
     }
 
-    private static String text(ValidationServerProblem problem) {
+    // Many clients only show the text of an error to the agent, which needs what it can choose from
+    private String text(ValidationServerProblem problem) {
+        Map<String, Object> help = new LinkedHashMap<>(problem.members());
+        help.keySet().retainAll(List.of("candidates", "suggestion", "mapNotUsed"));
+
         String position =
                 problem.line() == null ? "" : " (line " + problem.line() + ", column " + problem.column() + ")";
-        return problem.title() + ": " + problem.detail() + position;
+        String text = problem.title() + ": " + problem.detail() + position;
+        try {
+            return help.isEmpty() ? text : text + "\n" + json.writeValueAsString(help);
+        } catch (IOException impossible) {
+            throw new UncheckedIOException(impossible);
+        }
     }
 
     private static Map<String, Object> structured(ValidationServerProblem problem) {
@@ -270,13 +307,7 @@ public final class AgentTools {
         structured.put("type", problem.typeUri());
         structured.put("title", problem.title());
         structured.put("detail", problem.detail());
-        if (problem.line() != null) {
-            structured.put("line", problem.line());
-            structured.put("column", problem.column());
-        }
-        if (!problem.unboundVariables().isEmpty()) {
-            structured.put("unboundVariables", problem.unboundVariables());
-        }
+        structured.putAll(problem.members());
         return structured;
     }
 

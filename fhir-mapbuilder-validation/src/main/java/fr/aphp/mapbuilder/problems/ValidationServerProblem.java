@@ -6,7 +6,10 @@ import fr.aphp.mapbuilder.model.FileUnreadableError;
 import fr.aphp.mapbuilder.model.PackageUnloadableError;
 import fr.aphp.mapbuilder.model.ParsingError;
 import fr.aphp.mapbuilder.model.TransformationError;
+import fr.aphp.mapbuilder.model.UnboundVariable;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.slf4j.Logger;
 
 /**
@@ -20,7 +23,9 @@ import org.slf4j.Logger;
  * @param status the HTTP status that goes with it
  * @param line the 1-based line of a syntax error in the FML or the FHIRPath expression, when the parser gives one
  * @param column the 1-based column of that error, when the parser gives one
- * @param unboundVariables the variables of a FHIRPath expression that have no value, without their {@code %}
+ * @param unbound the variables of a FHIRPath expression that have no value, with what the map says of them
+ * @param suggestion a change of the map that would give those variables candidates
+ * @param mapNotUsed why the map given with a FHIRPath expression could not be used
  */
 public record ValidationServerProblem(
         String type,
@@ -29,18 +34,20 @@ public record ValidationServerProblem(
         String detail,
         Integer line,
         Integer column,
-        List<String> unboundVariables) {
+        List<UnboundVariable> unbound,
+        String suggestion,
+        String mapNotUsed) {
 
     public static final String TYPE_PREFIX = "urn:fhir-mapbuilder:problem:";
 
     private static final String INTERNAL = "internal";
 
     public ValidationServerProblem {
-        unboundVariables = List.copyOf(unboundVariables);
+        unbound = List.copyOf(unbound);
     }
 
     public ValidationServerProblem(String type, int status, String title, String detail, Integer line, Integer column) {
-        this(type, status, title, detail, line, column, List.of());
+        this(type, status, title, detail, line, column, List.of(), null, null);
     }
 
     /** The problem a failure is answered as. */
@@ -60,7 +67,9 @@ public record ValidationServerProblem(
                     error.getMessage(),
                     error.getLine(),
                     error.getColumn(),
-                    error.getUnboundVariables());
+                    error.getUnboundVariables(),
+                    error.getSuggestion(),
+                    error.getMapNotUsed());
         }
         if (failure instanceof DataInvalidError error) {
             return withoutPosition("data-invalid", 422, "Invalid data file", error.getMessage());
@@ -96,6 +105,65 @@ public record ValidationServerProblem(
     public static ValidationServerProblem tokenRejected() {
         return withoutPosition(
                 "token-rejected", 401, "API token rejected", "The API token does not match the validation server's.");
+    }
+
+    /**
+     * What the problem carries besides its type, title, status and detail, as plain JSON values: the same members in REST
+     * and in the agent tools.
+     */
+    public Map<String, Object> members() {
+        Map<String, Object> members = new LinkedHashMap<>();
+        if (line != null && column != null) {
+            members.put("line", line);
+            members.put("column", column);
+        }
+        if (!unbound.isEmpty()) {
+            members.put(
+                    "unboundVariables",
+                    unbound.stream().map(UnboundVariable::name).toList());
+        }
+        Map<String, Object> candidates = new LinkedHashMap<>();
+        for (UnboundVariable variable : unbound) {
+            if (variable.reason() != null) {
+                candidates.put(
+                        variable.name(),
+                        Map.of(
+                                "elements",
+                                List.of(),
+                                "reason",
+                                variable.reason().code()));
+            } else if (!variable.candidates().isEmpty()) {
+                candidates.put(
+                        variable.name(),
+                        Map.of(
+                                "elements",
+                                variable.candidates().stream()
+                                        .map(ValidationServerProblem::json)
+                                        .toList()));
+            }
+        }
+        if (!candidates.isEmpty()) {
+            members.put("candidates", candidates);
+        }
+        if (suggestion != null) {
+            members.put("suggestion", suggestion);
+        }
+        if (mapNotUsed != null) {
+            members.put("mapNotUsed", mapNotUsed);
+        }
+        return members;
+    }
+
+    private static Map<String, Object> json(UnboundVariable.Candidate candidate) {
+        Map<String, Object> json = new LinkedHashMap<>();
+        json.put("label", candidate.label());
+        json.put("type", candidate.type());
+        if (candidate.path() != null) {
+            json.put("path", candidate.path());
+        } else {
+            json.put("value", candidate.value());
+        }
+        return json;
     }
 
     /** The full type, as problem+json carries it. */

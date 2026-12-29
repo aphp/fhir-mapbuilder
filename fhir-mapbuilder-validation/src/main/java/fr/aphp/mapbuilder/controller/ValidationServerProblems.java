@@ -52,13 +52,7 @@ public class ValidationServerProblems extends ResponseEntityExceptionHandler {
         ProblemDetail detail = ProblemDetail.forStatusAndDetail(HttpStatus.valueOf(problem.status()), problem.detail());
         detail.setType(URI.create(problem.typeUri()));
         detail.setTitle(problem.title());
-        if (problem.line() != null && problem.column() != null) {
-            detail.setProperty("line", problem.line());
-            detail.setProperty("column", problem.column());
-        }
-        if (!problem.unboundVariables().isEmpty()) {
-            detail.setProperty("unboundVariables", problem.unboundVariables());
-        }
+        problem.members().forEach(detail::setProperty);
         return detail;
     }
 }

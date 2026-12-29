@@ -19,6 +19,8 @@ the agent tools over MCP, and a rejected API token answers the
 Amended for #376: the FHIRPath evaluation adds the `fhirpath` and `data-invalid`
 types.
 
+Amended for #382: a `fhirpath` problem says what the variables without a value can be.
+
 ## Context
 
 Every failure of `/api/matchbox/parse` and `/api/matchbox/validate` came back
@@ -43,7 +45,7 @@ Spring's `ProblemDetail`), with `type` = `urn:fhir-mapbuilder:problem:<name>`:
 |---|---|---|---|
 | `fml-syntax` | 422 | the FML parser rejects the map (a `FHIRException`) | the parser's text, without its `Error @l, c: ` prefix, plus `line` and `column` when the lexer gives them |
 | `transformation` | 422 | the engine cannot transform the data with the map (writing the output folder is not part of it) | the engine's text |
-| `fhirpath` | 422 | `/evaluateFhirPath` only: the expression, or the value of a variable, is refused | the engine's text, or ours for a variable, plus `line` and `column` in the expression when the lexer gives them, and `unboundVariables`, the names without a value |
+| `fhirpath` | 422 | `/evaluateFhirPath` only: the expression, or the value of a variable, is refused | the engine's text, or ours for a variable, plus `line` and `column` in the expression when the lexer gives them, and `unboundVariables`, the names without a value; when the request names the map, also `candidates`, `suggestion` and `mapNotUsed` (#382, below) |
 | `data-invalid` | 422 | `/evaluateFhirPath` only: the data file can be read, but the engine cannot parse it; a validation run answers `transformation` | the engine's text |
 | `file-unreadable` | 500 | the `.fml` or the data file cannot be read | a generic text |
 | `internal` | 500 | anything else | `Unexpected error. See the validation server logs.` |
@@ -72,6 +74,15 @@ Spring's `ProblemDetail`), with `type` = `urn:fhir-mapbuilder:problem:<name>`:
   _Amended 2026-12-29:_ when a limit of the server stops a transformation, the
   `detail` also names the property that sets it (#378). The engine's text is
   recognised for this hint only, never to choose the `type`.
+  _Amended 2026-12-29:_ when the request gives the FML file and the group, the
+  server infers the variables from the rules of the map (#382). A variable with
+  one possible element is used; the problem is only for the others.
+  `candidates` has, by name, the `elements` to choose from (`label`, `type` and
+  `path`, or `value` when the map computes it), or a `reason` when there are
+  none: `produced-by-map`, `no-element`, `not-in-group`. `suggestion` is a change
+  of the map that would give some. A map that cannot be used is not a problem of
+  its own (`fml-syntax` stays for `/parse` and `/validate`): the evaluation goes
+  on without it, and `mapNotUsed` says why, in the answer or in the problem.
 - `ValidationServerProblems`, a `@RestControllerAdvice` scoped to
   `MatchBoxController`, holds the mapping. The controller has no `try/catch`.
   _Amended 2026-12-08:_ the mapping is now `ValidationServerProblem.of`, a

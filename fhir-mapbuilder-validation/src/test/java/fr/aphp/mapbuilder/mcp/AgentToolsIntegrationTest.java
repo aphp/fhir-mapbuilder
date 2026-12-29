@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import fr.aphp.mapbuilder.packages.TestPackages;
 import io.modelcontextprotocol.client.McpSyncClient;
@@ -17,6 +18,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -118,6 +120,8 @@ class AgentToolsIntegrationTest {
         assertThat(evaluate.annotations().readOnlyHint()).isTrue();
         assertThat(required(evaluate)).containsExactlyInAnyOrder("expression", "data");
         assertThat(evaluate.description()).contains("input resource").contains("not on the current element of a rule");
+        assertThat(evaluate.description()).contains("`source`", "`group`", "`path`", "produced-by-map");
+        assertThat(description(evaluate, "source")).contains("FML file");
 
         McpSchema.Tool load = tools.get("load_ig_package");
         assertThat(load.annotations().destructiveHint()).isTrue();
@@ -201,6 +205,50 @@ class AgentToolsIntegrationTest {
                 .containsEntry("type", "urn:fhir-mapbuilder:problem:fhirpath")
                 .containsEntry("unboundVariables", List.of("src"));
         assertThat(text(result)).contains("%src");
+    }
+
+    @Test
+    void theCandidatesOfAVariable_areTheSameAsRest_andTheChoiceIsEvaluated() throws Exception {
+        Path map = Files.writeString(tmp.resolve("names.fml"), """
+                map "http://example.org/StructureMap/names" = "names"
+                group names(source src, target tgt) { src.name as nom -> tgt.id = (%nom.family) "r"; }
+                """);
+        Path data = Files.writeString(
+                tmp.resolve("names.json"),
+                "{\"resourceType\":\"Patient\",\"name\":[{\"family\":\"A\"},{\"family\":\"B\"}]}");
+        Map<String, Object> request = new HashMap<>(Map.of(
+                "expression", "%nom.family", "data", data.toString(), "source", map.toString(), "group", "names"));
+
+        McpSchema.CallToolResult asked = call("evaluate_fhirpath", request);
+
+        assertThat(asked.isError()).isTrue();
+        assertThat(text(asked)).contains("Patient.name[1]");
+        assertThat(tree(structured(asked).get("candidates")))
+                .isEqualTo(tree(rest(request)).getAsJsonObject().get("candidates"));
+
+        request.put("variables", Map.of("nom", Map.of("path", "Patient.name[1]")));
+        McpSchema.CallToolResult answered = call("evaluate_fhirpath", request);
+
+        assertThat(answered.isError()).isNotEqualTo(Boolean.TRUE);
+        assertThat(tree(structured(answered))).isEqualTo(tree(rest(request)));
+        assertThat(text(answered)).contains("\"B\"");
+    }
+
+    private Object rest(Map<String, Object> request) throws Exception {
+        HttpResponse<String> answer = HttpClient.newHttpClient()
+                .send(
+                        HttpRequest.newBuilder(
+                                        URI.create("http://127.0.0.1:" + port + "/api/matchbox/evaluateFhirPath"))
+                                .header("Content-Type", "application/json")
+                                .header(TestAgentClient.HEADER, TOKEN)
+                                .POST(HttpRequest.BodyPublishers.ofString(new Gson().toJson(request)))
+                                .build(),
+                        HttpResponse.BodyHandlers.ofString());
+        return JsonParser.parseString(answer.body());
+    }
+
+    private static JsonElement tree(Object value) {
+        return JsonParser.parseString(new Gson().toJson(value));
     }
 
     @Test

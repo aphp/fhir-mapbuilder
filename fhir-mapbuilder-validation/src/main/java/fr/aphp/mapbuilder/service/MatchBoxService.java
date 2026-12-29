@@ -86,12 +86,7 @@ public class MatchBoxService {
     }
 
     public StructureMap parse(String source) throws ParsingError, FileUnreadableError {
-        String content;
-        try {
-            content = Files.readString(Path.of(source));
-        } catch (Exception exception) {
-            throw new FileUnreadableError("The FML file could not be read. See the validation server logs.", exception);
-        }
+        String content = readFml(source);
 
         // Parsing registers the map: the engine is written to, so the parse and the registration run as one operation
         return engineHolder.withEngine(engine -> {
@@ -215,28 +210,39 @@ public class MatchBoxService {
     }
 
     /**
-     * A FHIRPath evaluation (#376): one expression on the input resource of a data file, without any map. It writes no
-     * file and logs neither the expression nor the values. The answer is JSON: {@code {"items":[...]}}.
+     * A FHIRPath evaluation (#376): one expression on the input resource of a data file, without running any map. When
+     * the request names the FML file, the variables are inferred from its rules (#382); the map is not registered in the
+     * engine. It writes no file and logs neither the expression nor the values. The answer is JSON:
+     * {@code {"items":[...],"variables":{...}}}.
      */
     public String evaluateFhirPath(FhirPathRequest request)
             throws FileUnreadableError, DataInvalidError, FhirPathError, IOException {
         log.info("Start FHIRPath evaluation");
         String data = readData(request.data());
+        String fml = request.source() == null ? null : readFml(request.source());
         // Held for both operations: they must see the same engine
         try (EngineHolder.Hold held = engineHolder.hold()) {
             Element input = engineHolder.withEngine(engine -> FhirPathEvaluator.parseData(engine, data));
-            return evaluate(request, input);
+            return evaluate(request, input, fml);
         }
     }
 
-    private String evaluate(FhirPathRequest request, Element input) throws FhirPathError {
+    private String evaluate(FhirPathRequest request, Element input, String fml) throws FhirPathError {
         return engineHolder.withEngine(engine -> {
             try {
-                return FhirPathEvaluator.evaluate(engine, input, request.expression(), request.variables());
+                return FhirPathEvaluator.evaluate(engine, input, request, fml);
             } catch (IOException exception) {
                 throw new UncheckedIOException(exception);
             }
         });
+    }
+
+    private static String readFml(String source) throws FileUnreadableError {
+        try {
+            return Files.readString(Path.of(source));
+        } catch (Exception exception) {
+            throw new FileUnreadableError("The FML file could not be read. See the validation server logs.", exception);
+        }
     }
 
     private static String readData(String data) throws FileUnreadableError {

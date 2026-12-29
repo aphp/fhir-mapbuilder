@@ -31,6 +31,10 @@ and their inputs are filesystem paths.
   the extension logs the URLs it calls, and the expression or the values of the
   variables may hold patient data. Its problems (`fhirpath`, `data-invalid`)
   come back with `isError` too.
+  _Amended 2026-12-29:_ `evaluate_fhirpath` also takes the FML file and the
+  group, to infer the variables (#382). It stays read-only: the map is not
+  registered in the engine. The candidates to choose from are also in the text
+  of the error, since many clients show the agent nothing else.
 - Domain problems (ADR 0008: `fml-syntax`, `transformation`, `file-unreadable`,
   `package-unloadable`) come back as tool results with `isError`, so the agent
   can correct itself; internal faults stay protocol errors.

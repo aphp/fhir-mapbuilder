@@ -3,6 +3,7 @@ package fr.aphp.mapbuilder.service;
 import ch.ahdis.matchbox.engine.MatchboxEngine;
 import fr.aphp.mapbuilder.model.DataInvalidError;
 import fr.aphp.mapbuilder.model.FhirPathError;
+import fr.aphp.mapbuilder.model.UnboundVariable;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -10,6 +11,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.function.Supplier;
 import org.hl7.fhir.model.Base;
 import org.hl7.fhir.model.utilities.formats.FhirFormat;
 import org.hl7.fhir.services.elementmodel.Element;
@@ -53,17 +56,73 @@ final class FhirPathEvaluator {
         return input;
     }
 
-    /** The items the expression gives on the input resource, as JSON (see {@link FhirPathJson}). */
-    static String evaluate(
-            MatchboxEngine engine, Element input, String expression, Map<String, FhirPathRequest.Variable> variables)
+    /**
+     * The items the expression gives on the input resource, as JSON (see {@link FhirPathJson}).
+     *
+     * @param fml the map the expression comes from, or {@code null}: the variables without a value are inferred from it
+     */
+    static String evaluate(MatchboxEngine engine, Element input, FhirPathRequest request, String fml)
             throws FhirPathError, IOException {
         FHIRPathEngine fhirPath = engine.getValidator(null).getFHIRPathEngine();
+        ExpressionNode expression = refusable(() -> fhirPath.parse(request.expression()));
+
+        MapVariables map = null;
+        String mapNotUsed = null;
+        if (fml != null) {
+            try {
+                map = MapVariables.read(engine, fml, request.group());
+            } catch (MapNotUsedException reason) {
+                mapNotUsed = reason.getMessage();
+            }
+        }
+        FhirPathVariables variables =
+                new FhirPathVariables(VariableUses.of(expression, map == null ? Set.of() : map.names()));
+        for (Map.Entry<String, FhirPathRequest.Variable> given :
+                request.variables().entrySet()) {
+            variables.bind(given.getKey(), given.getValue(), input);
+        }
+        if (map != null && !variables.missing().isEmpty()) {
+            try {
+                map.follow(expression, input);
+            } catch (MapNotUsedException reason) {
+                mapNotUsed = reason.getMessage();
+                map = null;
+            }
+        }
+        infer(variables, map, mapNotUsed);
+
         ValidationContext context = new ValidationContext(
                 new ValidationFrame(engine.getValidatorSettings(), new ValidatorSession(), new ArrayList<>()), input);
-        List<Base> items;
+        Map<String, List<Base>> values = variables.rewriteForEngine();
+        List<Base> items = refusable(() -> fhirPath.evaluate(context, input, input, input, expression, values));
+        return FhirPathJson.of(items, variables.used(), mapNotUsed, engine.getContext());
+    }
+
+    // A variable with one candidate has its value; the others are the caller's to give
+    private static void infer(FhirPathVariables variables, MapVariables map, String mapNotUsed) throws FhirPathError {
+        List<UnboundVariable> unbound = new ArrayList<>();
+        for (String name : variables.missing()) {
+            if (map == null) {
+                unbound.add(UnboundVariable.withoutMap(name));
+                continue;
+            }
+            List<FhirPathVariables.Bound> candidates = map.candidates(name);
+            if (candidates.size() == 1) {
+                variables.bind(name, candidates.get(0));
+            } else {
+                unbound.add(map.unbound(name));
+            }
+        }
+        if (!unbound.isEmpty()) {
+            boolean unexplained =
+                    unbound.stream().anyMatch(variable -> variable.candidates().isEmpty());
+            throw new FhirPathError(unbound, map != null && unexplained ? map.suggestion() : null, mapNotUsed);
+        }
+    }
+
+    private static <T> T refusable(Supplier<T> operation) throws FhirPathError {
         try {
-            ExpressionNode parsed = fhirPath.parse(expression);
-            items = fhirPath.evaluate(context, input, input, input, parsed, FhirPathVariables.bind(parsed, variables));
+            return operation.get();
         } catch (FHIRLexer.FHIRLexerException refused) {
             throw syntaxError(refused);
         } catch (RuntimeException refused) {
@@ -72,7 +131,6 @@ final class FhirPathEvaluator {
                     Objects.requireNonNullElse(refused.getMessage(), "The engine could not evaluate the expression."),
                     refused);
         }
-        return FhirPathJson.of(items, engine.getContext());
     }
 
     private static FhirPathError syntaxError(FHIRLexer.FHIRLexerException refused) {

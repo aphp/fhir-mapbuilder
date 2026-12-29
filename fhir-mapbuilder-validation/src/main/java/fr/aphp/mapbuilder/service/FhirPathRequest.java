@@ -9,9 +9,12 @@ import java.util.Set;
  *
  * @param expression the FHIRPath expression, evaluated on the input resource
  * @param data the path of the data file, in JSON
+ * @param source the path of the FML file the expression comes from, to infer the variables from it (#382); may be null
+ * @param group the group of that map that holds the expression
  * @param variables the values of the map's variables, by name without the {@code %}; none when absent
  */
-public record FhirPathRequest(String expression, String data, Map<String, Variable> variables) {
+public record FhirPathRequest(
+        String expression, String data, String source, String group, Map<String, Variable> variables) {
 
     public FhirPathRequest {
         Objects.requireNonNull(expression, "expression");
@@ -26,15 +29,22 @@ public record FhirPathRequest(String expression, String data, Map<String, Variab
     }
 
     /**
-     * The value of a variable, as text.
+     * The value of a variable: a text, or an element of the data file.
      *
      * @param type the FHIR primitive type the text is converted to: {@code string} when absent
+     * @param value the text
+     * @param path the path of the element, as the candidates of an unbound variable give it, instead of a value
      */
-    public record Variable(String type, String value) {
+    public record Variable(String type, String value, String path) {
 
         public Variable {
-            Objects.requireNonNull(value, "value");
-            type = type == null ? "string" : type;
+            if ((value == null) == (path == null)) {
+                throw new IllegalArgumentException("A variable has either a value or a path");
+            }
+            if (path != null && type != null) {
+                throw new IllegalArgumentException("A variable with a path has the type of its element");
+            }
+            type = type == null && path == null ? "string" : type;
         }
     }
 }
