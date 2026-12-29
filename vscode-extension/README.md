@@ -32,10 +32,16 @@ This function have 3 inputs:
 - **JSON file**, that is an instance of the source StructureDefinition - as defined in the fml file to test (required)
 - **Implementation Guide (IG) package** that contains the StructureDefinition (logical model) that are declared `as sources` in the fml `uses` (optional).
 
-It may generate 3 files in the **fml-generated** folder:
+It may generate 4 files in the **fml-generated** folder:
 - YYYY_MM_DD_HH_MM_SS_result.json: Stores the transformation result of the FML with the dataset (the output of the $transform operation).
-- YYYY_MM_DD_HH_MM_SS_error.json: Contains all validation error messages related to the FML.
+- YYYY_MM_DD_HH_MM_SS_result-report.json: The result report, that is the validator's findings on the transformation result, written after every successful transformation. The result is checked against its own type (FHIR resource or logical model) and against the profiles of its `meta.profile`.
+- YYYY_MM_DD_HH_MM_SS_qa.json: The quality report, that is the validator's findings on the FML, when there are any.
 - YYYY_MM_DD_HH_MM_SS_params.log: Logs the files used during the process, including the FML file and the test instance.
+
+When the transformation succeeds, a message sums up the result report, and its "Open result report" button opens the
+file. The `status` of the report says how much of the result was checked: `checked`, `partially-checked` (a profile was
+not found, for example) or `not-checked` (the type of the result is unknown, for example). Errors on the result do not
+prevent the result file from being written.
 
 Additional information is also displayed in the FHIR MapBuilder Validation output channel of Visual Studio Code.
 
@@ -169,9 +175,9 @@ AI agents can call the validation server on their own, through the Model Context
 three agent tools, which take absolute file paths:
 
 - `parse_structure_map`: parses an FML file and returns its StructureMap, as FHIR JSON. It changes nothing.
-- `validate_structure_map`: compiles an FML file, validates the StructureMap and transforms a data file with it, like
-  the validation commands. It returns the transformation result and the quality report, and writes them into the
-  output folder the agent gives (the validation commands use `<workspace>/fml-generated`).
+- `validate_structure_map`: compiles an FML file, validates the StructureMap, transforms a data file with it and
+  validates the result, like the validation commands. It returns the transformation result, the quality report and the
+  result report, and writes them into the output folder the agent gives (the validation commands use `<workspace>/fml-generated`).
 - `load_ig_package`: resets the engine and loads an IG package (`.tgz`) with its dependencies. The engine is shared by
   every VS Code window and every agent, so agents should ask before they call it.
 

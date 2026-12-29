@@ -10,6 +10,7 @@ import vscode, {
 import fs from "fs";
 import { FmlDiagnostics } from "./FmlDiagnostics";
 import { loadedMessage, reportMissingDependencies } from "./PackageLoadMessages";
+import { showResultReport } from "./ResultReportMessages";
 import { ValidationServer } from "./ValidationServer";
 import { executeWithProgress, getDataFile, logData } from "./utils";
 import { UiConstants } from "./constants/UiConstants";
@@ -86,7 +87,10 @@ export class FmlValidation {
                 this.diagnostics.update(sourceFilePath, result);
             }
             logData("End validation", this.logger);
-            if (result.ok) {
+            if (result.ok && result.data) {
+                // Not awaited: the progress would stay until the user closes the message
+                void showResultReport(result.data);
+            } else if (result.ok) {
                 window.showInformationMessage("Validation completed successfully.");
             } else {
                 window.showErrorMessage(`Validation error occurred: ${result.message}`);

@@ -10,7 +10,7 @@ import path from "path";
 import { FmlDiagnostics } from "../../FmlDiagnostics";
 import { FmlValidation } from "../../FmlValidation";
 import type { ValidationServer } from "../../ValidationServer";
-import { DiagnosticCollectionLike, languages, setConfig, Uri, window } from "./vscode.mock";
+import { commands, DiagnosticCollectionLike, languages, setConfig, Uri, window } from "./vscode.mock";
 import { LOADED, MISSING_WARNING, noopChannel, PARTLY_LOADED, priv, standardTeardown } from "./_helpers";
 
 function makeServer(): ValidationServer {
@@ -70,7 +70,91 @@ suite("FmlValidation", () => {
             ]);
         });
 
-        test("reports success when the server validates", async () => {
+        /** Runs a validation that gives this result report, and lets the message settle. */
+        async function runGiving(report: object): Promise<void> {
+            (server.validateStructureMap as sinon.SinonStub).resolves({
+                ok: true,
+                data: { findings: [], file: "/ws/fml-generated/t_result-report.json", ...report },
+            });
+            await val.validateWithDefaultFiles();
+            await new Promise((resolve) => setImmediate(resolve));
+        }
+
+        const findings = (errors: number, warnings: number) => [
+            ...Array.from({ length: errors }, () => ({ level: "ERROR" })),
+            ...Array.from({ length: warnings }, () => ({ level: "WARNING" })),
+            { level: "INFORMATION" },
+        ];
+
+        for (const [report, text] of [
+            [{ status: "checked", findings: findings(0, 0) }, "Transformation completed. The result has no errors."],
+            [
+                { status: "checked", findings: findings(0, 2) },
+                "Transformation completed. The result has no errors (2 warnings).",
+            ],
+        ] as const) {
+            test(`informs: ${text}`, async () => {
+                const info = sinon.stub(window, "showInformationMessage").resolves(undefined);
+                const warn = sinon.stub(window, "showWarningMessage").resolves(undefined);
+                await runGiving(report);
+                assert.deepStrictEqual(info.args, [[text, "Open result report"]]);
+                assert.strictEqual(warn.called, false);
+            });
+        }
+
+        for (const [report, text] of [
+            [{ status: "checked", findings: findings(1, 0) }, "Transformation completed, but the result has 1 error."],
+            [
+                { status: "checked", findings: findings(35, 143) },
+                "Transformation completed, but the result has 35 errors and 143 warnings.",
+            ],
+            [
+                { status: "partially-checked", reason: "Unknown entry.", findings: [{ level: "FATAL" }] },
+                "Transformation completed, but the result was only partly checked (1 error, 0 warnings): Unknown entry.",
+            ],
+            [
+                { status: "not-checked", reason: "Unknown type.", findings: [{ level: "FATAL" }] },
+                "Transformation completed, but the result was not checked: Unknown type.",
+            ],
+            [
+                { status: "not-checked" },
+                "Transformation completed, but the result was not checked: the validation server gave no reason.",
+            ],
+        ] as const) {
+            test(`warns: ${text}`, async () => {
+                const info = sinon.stub(window, "showInformationMessage").resolves(undefined);
+                const warn = sinon.stub(window, "showWarningMessage").resolves(undefined);
+                await runGiving(report);
+                assert.deepStrictEqual(warn.args, [[text, "Open result report"]]);
+                assert.strictEqual(info.called, false);
+            });
+        }
+
+        test("opens the result report from the button of the message", async () => {
+            sinon.stub(window, "showInformationMessage").resolves("Open result report");
+            const execute = sinon.stub(commands, "executeCommand").resolves(undefined);
+            await runGiving({ status: "checked" });
+            const [command, uri] = execute.firstCall.args as [string, { fsPath: string }];
+            assert.strictEqual(command, "vscode.open");
+            assert.strictEqual(uri.fsPath, Uri.file("/ws/fml-generated/t_result-report.json").fsPath);
+        });
+
+        test("says so when the result report cannot be opened", async () => {
+            sinon.stub(window, "showInformationMessage").resolves("Open result report");
+            sinon.stub(commands, "executeCommand").rejects(new Error("file not found"));
+            const err = sinon.stub(window, "showErrorMessage").resolves(undefined);
+            await runGiving({ status: "checked" });
+            assert.deepStrictEqual(err.args, [["The result report could not be opened: Error: file not found"]]);
+        });
+
+        test("opens nothing when the message is closed", async () => {
+            sinon.stub(window, "showInformationMessage").resolves(undefined);
+            const execute = sinon.stub(commands, "executeCommand").resolves(undefined);
+            await runGiving({ status: "checked" });
+            assert.strictEqual(execute.called, false);
+        });
+
+        test("reports success when the server gives no result report", async () => {
             const info = sinon.stub(window, "showInformationMessage");
             await val.validateWithDefaultFiles();
             assert.strictEqual(info.calledOnceWith("Validation completed successfully."), true);
