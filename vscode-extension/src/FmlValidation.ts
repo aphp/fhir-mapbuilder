@@ -1,11 +1,20 @@
 import vscode, { OutputChannel, Terminal, window, workspace, WorkspaceConfiguration } from "vscode";
 import fs from "fs";
 import { FmlDiagnostics } from "./FmlDiagnostics";
+import { missingDefinitionsOf, missingMessage, stillMissingMessage } from "./MissingDefinitionMessages";
 import { loadedMessage, reportMissingDependencies } from "./PackageLoadMessages";
 import { showResultReport } from "./ResultReportMessages";
-import { ValidationServer } from "./ValidationServer";
+import { MissingDefinition, ValidationServer } from "./ValidationServer";
 import { executeWithProgress, getDataFile, logData, pickDataFile } from "./utils";
 import { UiConstants } from "./constants/UiConstants";
+
+const LOAD_AND_RUN_AGAIN = "Load package and run again";
+
+/** The files of a validation run, kept to run it again whatever the active editor is by then. */
+interface RunInputs {
+    map: string;
+    data: string;
+}
 
 export class FmlValidation {
     logger: OutputChannel;
@@ -23,9 +32,12 @@ export class FmlValidation {
         this.server = server;
     }
 
-    public async loadPackage() {
+    /** Whether the package was loaded; the user is told either way. */
+    public async loadPackage(): Promise<boolean> {
+        let loaded = false;
         await executeWithProgress("Loading new package in progress...", async () => {
             const result = await this.server.resetAndLoadEngine();
+            loaded = result.ok;
             if (result.ok) {
                 vscode.window.showInformationMessage(loadedMessage(result.data));
                 reportMissingDependencies(result.data, this.logger);
@@ -33,6 +45,7 @@ export class FmlValidation {
                 vscode.window.showErrorMessage(`Failed to load package: ${result.message}`);
             }
         });
+        return loaded;
     }
 
     public async validateWithDefaultFiles(): Promise<void> {
@@ -72,22 +85,41 @@ export class FmlValidation {
     }
 
     private async performValidation(): Promise<void> {
+        await this.run({ map: window.activeTextEditor?.document.uri.fsPath ?? "", data: getDataFile() });
+    }
+
+    private async run(inputs: RunInputs, packageJustLoaded = false): Promise<void> {
         await executeWithProgress("Validation in progress...", async () => {
-            const sourceFilePath = window.activeTextEditor?.document.uri.fsPath ?? "";
-            const result = await this.server.validateStructureMap(sourceFilePath, getDataFile());
-            if (sourceFilePath) {
-                this.diagnostics.update(sourceFilePath, result);
+            const result = await this.server.validateStructureMap(inputs.map, inputs.data);
+            if (inputs.map) {
+                this.diagnostics.update(inputs.map, result);
             }
+            const missing = result.ok ? undefined : missingDefinitionsOf(result.problem);
             logData("End validation", this.logger);
             if (result.ok && result.data) {
                 // Not awaited: the progress would stay until the user closes the message
                 void showResultReport(result.data);
             } else if (result.ok) {
                 window.showInformationMessage("Validation completed successfully.");
+            } else if (missing && packageJustLoaded) {
+                window.showErrorMessage(stillMissingMessage(missing));
+            } else if (missing) {
+                // Not awaited either
+                void this.offerToLoadPackage(missing, inputs);
             } else {
                 window.showErrorMessage(`Validation error occurred: ${result.message}`);
             }
         });
+    }
+
+    // Resolves once the message is closed, or the new run is over
+    private async offerToLoadPackage(missing: MissingDefinition[], inputs: RunInputs): Promise<void> {
+        if ((await window.showErrorMessage(missingMessage(missing), LOAD_AND_RUN_AGAIN)) !== LOAD_AND_RUN_AGAIN) {
+            return;
+        }
+        if ((await this.checkPackagePath()) && (await this.loadPackage())) {
+            await this.run(inputs, true);
+        }
     }
 
     private async chooseFilesAndContinue() {

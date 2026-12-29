@@ -9,10 +9,12 @@ import { ServerAddress, serverAddress } from "./ServerAddress";
  * error, in the FML or in a FHIRPath expression, has them. `unboundVariables` names the variables of a FHIRPath
  * expression that have no value. When the request named the map, `candidates` says what each of them can be,
  * `suggestion` how to change the map to get some, and `mapNotUsed` why the map could not be used (#382).
+ * `missingDefinitions` lists the definitions a `definition-missing` map lacks, the blocking one first; it is never empty.
  */
 export type ServerProblemType =
     | "fml-syntax"
     | "transformation"
+    | "definition-missing"
     | "fhirpath"
     | "data-invalid"
     | "file-unreadable"
@@ -22,6 +24,7 @@ export type ServerProblemType =
 const PROBLEM_TYPES: ReadonlySet<string> = new Set<ServerProblemType>([
     "fml-syntax",
     "transformation",
+    "definition-missing",
     "fhirpath",
     "data-invalid",
     "file-unreadable",
@@ -38,6 +41,7 @@ export interface ServerProblem {
     candidates?: Record<string, VariableCandidates>;
     suggestion?: string;
     mapNotUsed?: string;
+    missingDefinitions?: MissingDefinition[];
 }
 
 /** What a variable of the map can be in the data file; without any element, `reason` says why. */
@@ -52,6 +56,13 @@ export interface VariableCandidate {
     type: string;
     path?: string;
     value?: string;
+}
+
+/** A source or target structure of a map that is not in the loaded packages (#377). */
+export interface MissingDefinition {
+    /** The canonical URL. */
+    url: string;
+    mode: "source" | "target";
 }
 
 /**
@@ -623,6 +634,12 @@ function readProblem(data: unknown): ServerProblem | undefined {
     if (typeof body.mapNotUsed === "string") {
         problem.mapNotUsed = body.mapNotUsed;
     }
+    if (Array.isArray(body.missingDefinitions)) {
+        const missing = body.missingDefinitions.filter(isMissingDefinition);
+        if (missing.length > 0) {
+            problem.missingDefinitions = missing;
+        }
+    }
     return problem;
 }
 
@@ -636,6 +653,14 @@ function readCandidates(data: unknown): Record<string, VariableCandidates> | und
             { ...given, elements: Array.isArray(given?.elements) ? given.elements : [] },
         ]),
     );
+}
+
+function isMissingDefinition(value: unknown): value is MissingDefinition {
+    if (typeof value !== "object" || value === null) {
+        return false;
+    }
+    const { url, mode } = value as Record<string, unknown>;
+    return typeof url === "string" && (mode === "source" || mode === "target");
 }
 
 function describeProblem(problem: ServerProblem): string {
