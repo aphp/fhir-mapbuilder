@@ -10,8 +10,17 @@ import path from "path";
 import { FmlDiagnostics } from "../../FmlDiagnostics";
 import { FmlValidation } from "../../FmlValidation";
 import type { ValidationServer } from "../../ValidationServer";
-import { commands, DiagnosticCollectionLike, languages, setConfig, Uri, window } from "./vscode.mock";
-import { LOADED, MISSING_WARNING, noopChannel, PARTLY_LOADED, priv, standardTeardown } from "./_helpers";
+import {
+    commands,
+    DiagnosticCollectionLike,
+    languages,
+    setConfig,
+    setWorkspaceConfig,
+    Uri,
+    window,
+    workspace,
+} from "./vscode.mock";
+import { LOADED, MISSING_WARNING, noopChannel, PARTLY_LOADED, standardTeardown } from "./_helpers";
 
 function makeServer(): ValidationServer {
     return {
@@ -326,26 +335,65 @@ suite("FmlValidation", () => {
     });
 
     suite("validateWithPossibilityToChooseFiles", () => {
-        test("runs the validation when an editor is active and the dialog is confirmed", async () => {
-            window.activeTextEditor = { document: { uri: { fsPath: "/ws/map.fml" } } };
+        const OLD = Uri.file("/data/A.json").fsPath;
+        const PICKED = Uri.file("/data/B.json").fsPath;
+        let validate: sinon.SinonStub;
+        let picker: sinon.SinonStub;
+
+        /** The value of the setting at each level. */
+        const saved = () => {
+            const { globalValue, workspaceValue } = workspace.getConfiguration().inspect("dataFile");
+            return { user: globalValue, workspace: workspaceValue };
+        };
+
+        setup(() => {
+            validate = server.validateStructureMap as sinon.SinonStub;
+            picker = sinon.stub(window, "showOpenDialog").resolves([Uri.file("/data/B.json")]);
             sinon.stub(val, "isPackagePath").resolves(true);
-            sinon.stub(val, "openFileDialog").resolves(true);
-            const perform = sinon.stub(priv(val), "performValidation").resolves();
-
-            await val.validateWithPossibilityToChooseFiles();
-
-            assert.strictEqual(perform.calledOnce, true);
+            window.activeTextEditor = { document: { uri: { fsPath: "/ws/map.fml" } } };
         });
 
-        test("does not validate when the dialog is cancelled", async () => {
-            window.activeTextEditor = { document: { uri: { fsPath: "/ws/map.fml" } } };
-            sinon.stub(val, "isPackagePath").resolves(true);
-            sinon.stub(val, "openFileDialog").resolves(false);
-            const perform = sinon.stub(priv(val), "performValidation").resolves();
-
+        test("validates on the picked file when the workspace settings define another one (#391)", async () => {
+            setWorkspaceConfig("dataFile", OLD);
             await val.validateWithPossibilityToChooseFiles();
+            assert.deepStrictEqual(validate.args, [["/ws/map.fml", PICKED]]);
+        });
 
-            assert.strictEqual(perform.called, false);
+        for (const value of [OLD, ""]) {
+            test(`replaces the workspace value "${value && "A.json"}", for the next commands too`, async () => {
+                setConfig("dataFile", "/data/user.json");
+                setWorkspaceConfig("dataFile", value);
+                await val.validateWithPossibilityToChooseFiles();
+                assert.deepStrictEqual(saved(), { user: "/data/user.json", workspace: PICKED });
+
+                await val.validateWithDefaultFiles();
+                assert.deepStrictEqual(validate.secondCall.args, ["/ws/map.fml", PICKED]);
+            });
+        }
+
+        test("saves the choice in the user settings when the workspace does not define the setting", async () => {
+            await val.validateWithPossibilityToChooseFiles();
+            assert.deepStrictEqual(validate.args, [["/ws/map.fml", PICKED]]);
+            assert.deepStrictEqual(saved(), { user: PICKED, workspace: undefined });
+        });
+
+        test("validates on the picked file, and warns, when the choice cannot be saved", async () => {
+            setWorkspaceConfig("dataFile", OLD);
+            sinon.stub(workspace.getConfiguration(), "update").rejects(new Error("read-only"));
+            const warn = sinon.stub(window, "showWarningMessage");
+            await val.validateWithPossibilityToChooseFiles();
+            assert.deepStrictEqual(validate.args, [["/ws/map.fml", PICKED]]);
+            assert.deepStrictEqual(warn.args, [
+                ["The data file could not be saved in the settings for the next time: Error: read-only"],
+            ]);
+        });
+
+        test("neither validates nor saves anything when the dialog is cancelled", async () => {
+            setWorkspaceConfig("dataFile", OLD);
+            picker.resolves(undefined);
+            await val.validateWithPossibilityToChooseFiles();
+            assert.strictEqual(validate.called, false);
+            assert.deepStrictEqual(saved(), { user: undefined, workspace: OLD });
         });
     });
 
@@ -374,18 +422,6 @@ suite("FmlValidation", () => {
         test("error variant returns true when the package exists", async () => {
             sinon.stub(val, "isPackagePath").resolves(true);
             assert.strictEqual(await val.checkPackagePath(), true);
-        });
-    });
-
-    suite("openFileDialog", () => {
-        test("stores the chosen file and returns true", async () => {
-            sinon.stub(window, "showOpenDialog").resolves([Uri.file("/data/in.json")]);
-            assert.strictEqual(await val.openFileDialog(), true);
-        });
-
-        test("returns false when the dialog is dismissed", async () => {
-            sinon.stub(window, "showOpenDialog").resolves(undefined);
-            assert.strictEqual(await val.openFileDialog(), false);
         });
     });
 

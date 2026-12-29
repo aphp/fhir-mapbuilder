@@ -9,7 +9,7 @@ import os from "os";
 import path from "path";
 import { FhirPathEvaluation } from "../../FhirPathEvaluation";
 import type { ValidationServer } from "../../ValidationServer";
-import { setConfig, Uri, window, workspace } from "./vscode.mock";
+import { setConfig, setWorkspaceConfig, Uri, window, workspace } from "./vscode.mock";
 import { standardTeardown } from "./_helpers";
 
 const FML = `map "x" = "x"
@@ -137,6 +137,14 @@ suite("FhirPathEvaluation", () => {
             assert.strictEqual(workspace.getConfiguration().get("dataFile"), dataFile);
         });
     }
+
+    test("evaluates on the picked file, kept in the workspace settings when they define the setting (#391)", async () => {
+        setWorkspaceConfig("dataFile", "/no/such/file.json");
+        sinon.stub(window, "showOpenDialog").resolves([Uri.file(dataFile)]);
+        await command.run();
+        assert.strictEqual(evaluate.firstCall.args[0].data, dataFile);
+        assert.strictEqual(workspace.getConfiguration().get("dataFile"), dataFile);
+    });
 
     test("evaluates nothing when no data file is picked", async () => {
         setConfig("dataFile", "");

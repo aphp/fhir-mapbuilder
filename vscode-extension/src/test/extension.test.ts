@@ -62,7 +62,7 @@ suite("Extension Commands Test Suite", () => {
 
         mapBuilderWatcherInstance = new MapBuilderWatcher(vscode.window.createOutputChannel("test"), mockApi);
 
-        sinon.stub(fmlValidationInstance, "openFileDialog").resolves(true);
+        sinon.stub(vscode.window, "showOpenDialog").resolves([vscode.Uri.file("/data/in.json")]);
 
         sinon.stub(fmlValidationInstance, "isPackagePath").resolves(true);
     });

@@ -226,20 +226,31 @@ export interface WorkspaceConfigurationLike {
     get<T = unknown>(section: string): T | undefined;
     get<T = unknown>(section: string, defaultValue: T): T;
     has(section: string): boolean;
+    inspect(section: string): { key: string; globalValue?: unknown; workspaceValue?: unknown };
     update(section: string, value: unknown, target?: ConfigurationTarget): Promise<void>;
 }
 
-const configStore = new Map<string, unknown>();
+// As in VS Code: a workspace value, even an empty one, takes precedence over the user's
+const userConfig = new Map<string, unknown>();
+const workspaceConfig = new Map<string, unknown>();
 
 const configuration: WorkspaceConfigurationLike = {
     get<T = unknown>(section: string, defaultValue?: T): T | undefined {
-        return configStore.has(section) ? (configStore.get(section) as T) : defaultValue;
+        const level = [workspaceConfig, userConfig].find((config) => config.has(section));
+        return level ? (level.get(section) as T) : defaultValue;
     },
     has(section: string): boolean {
-        return configStore.has(section);
+        return workspaceConfig.has(section) || userConfig.has(section);
     },
-    update(section: string, value: unknown): Promise<void> {
-        configStore.set(section, value);
+    inspect(section: string) {
+        return {
+            key: section,
+            globalValue: userConfig.get(section),
+            workspaceValue: workspaceConfig.get(section),
+        };
+    },
+    update(section: string, value: unknown, target?: ConfigurationTarget): Promise<void> {
+        (target === ConfigurationTarget.Global ? userConfig : workspaceConfig).set(section, value);
         return Promise.resolve();
     },
 };
@@ -419,9 +430,14 @@ export function setInstalledExtension(extension: Partial<ExtensionLike> | undefi
         : undefined;
 }
 
-/** Set a `FhirMapBuilder.*` configuration value the SUT will read back. */
+/** Set a `FhirMapBuilder.*` configuration value the SUT will read back, in the user settings. */
 export function setConfig(section: string, value: unknown): void {
-    configStore.set(section, value);
+    userConfig.set(section, value);
+}
+
+/** Set a `FhirMapBuilder.*` configuration value in the workspace settings. */
+export function setWorkspaceConfig(section: string, value: unknown): void {
+    workspaceConfig.set(section, value);
 }
 
 /** Point the mock workspace at one or more folder paths. */
@@ -440,7 +456,8 @@ export function resetVscodeMock(): void {
     window.activeTextEditor = undefined;
     window.visibleTextEditors = [];
     installedExtension = undefined;
-    configStore.clear();
+    userConfig.clear();
+    workspaceConfig.clear();
 }
 
 // Some source files use `import vscode, { … } from "vscode"` and reach for
