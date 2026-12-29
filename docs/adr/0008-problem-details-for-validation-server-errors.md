@@ -69,6 +69,9 @@ Spring's `ProblemDetail`), with `type` = `urn:fhir-mapbuilder:problem:<name>`:
   _Amended 2026-12-29:_ `fhirpath` and `data-invalid` carry the engine's text
   too, but only the class of their cause is logged: their messages quote the
   expression, its values or the data, which may be a patient's (#376).
+  _Amended 2026-12-29:_ when a limit of the server stops a transformation, the
+  `detail` also names the property that sets it (#378). The engine's text is
+  recognised for this hint only, never to choose the `type`.
 - `ValidationServerProblems`, a `@RestControllerAdvice` scoped to
   `MatchBoxController`, holds the mapping. The controller has no `try/catch`.
   _Amended 2026-12-08:_ the mapping is now `ValidationServerProblem.of`, a

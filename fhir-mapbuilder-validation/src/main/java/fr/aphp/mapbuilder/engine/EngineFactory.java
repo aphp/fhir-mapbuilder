@@ -10,6 +10,15 @@ public interface EngineFactory {
 
     /** The production factory: an R4 engine, with {@code hl7.fhir.r4.core} bundled in the matchbox-engine jar. */
     static EngineFactory r4() {
-        return () -> new MatchboxEngine.MatchboxEngineBuilder().getEngineR4();
+        return r4(TransformLimits.ENGINE_DEFAULTS);
+    }
+
+    /** The production factory, with these limits on every engine it builds. */
+    static EngineFactory r4(TransformLimits limits) {
+        return () -> {
+            MatchboxEngine engine = new MatchboxEngine.MatchboxEngineBuilder().getEngineR4();
+            limits.applyTo(engine);
+            return engine;
+        };
     }
 }
