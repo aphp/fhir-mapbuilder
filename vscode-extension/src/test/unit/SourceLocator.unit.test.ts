@@ -2,7 +2,7 @@
  * Unit suite for `src/SourceLocator.ts` (#316): pure, no `vscode`.
  */
 import * as assert from "assert";
-import { groupAt, locate, SourceReference } from "../../SourceLocator";
+import { groupAt, groupNames, locate, SourceReference } from "../../SourceLocator";
 
 // The text a reference resolves to, or undefined when it does not resolve.
 function locatedText(fml: string, reference: SourceReference): string | undefined {
@@ -161,6 +161,12 @@ group Second(source src, target tgt) { src.id as i -> tgt.id = i "i"; }
         assert.strictEqual(at("Commented"), undefined);
         assert.strictEqual(groupAt(fml, fml.indexOf("\ngroup Second")), undefined);
         assert.strictEqual(groupAt("", 0), undefined);
+    });
+
+    test("lists the groups in the order of the text, each once", () => {
+        assert.deepStrictEqual(groupNames(fml), ["First", "Second"]);
+        assert.deepStrictEqual(groupNames(fml + "group First(source src) {}"), ["First", "Second"]);
+        assert.deepStrictEqual(groupNames('map "x" = "x"'), []);
     });
 
     test("gives the group still being typed", () => {

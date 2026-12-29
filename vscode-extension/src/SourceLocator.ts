@@ -1,6 +1,6 @@
 /**
  * The source locator (#316): finds, in the FML text, the group or rule a map diagram node stands for, and the group the
- * cursor is in (#382). Pure, no `vscode`: the caller turns the offsets into a range of its document.
+ * cursor is in (#382) among the groups of the text (#390). Pure, no `vscode`: the caller turns the offsets into a range of its document.
  *
  * The FML parser keeps no positions and names every rule written without one (`fixName`, `vvv`), so the StructureMap
  * cannot tell an explicit name from a generated one. A rule is therefore found only by its explicit name, written
@@ -115,11 +115,15 @@ export function locate(fmlText: string, reference: SourceReference): SourceRange
     return { start: groupStart, end: fmlText.length };
 }
 
+/** The names of the groups the text declares, in its order, each once. */
+export function groupNames(fmlText: string): string[] {
+    const tokens = tokenize(fmlText);
+    return [...new Set(tokens.flatMap((_, i) => (isGroupDeclaration(tokens, i) ? [tokens[i + 1].text] : [])))];
+}
+
 /** The name of the group the offset is in, from its declaration to the end of its body; undefined outside any group. */
 export function groupAt(fmlText: string, offset: number): string | undefined {
-    const tokens = tokenize(fmlText);
-    const names = tokens.flatMap((_, i) => (isGroupDeclaration(tokens, i) ? [tokens[i + 1].text] : []));
-    return names.find((group) => {
+    return groupNames(fmlText).find((group) => {
         const range = locate(fmlText, { group });
         return range !== undefined && range.start <= offset && offset <= range.end;
     });
