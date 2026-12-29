@@ -70,7 +70,8 @@ model. It runs no map and writes no file. Neither the expression nor the values 
 
 - ```variables``` (Object, optional) - The values of the map's variables, by name without the `%`: `{ "type", "value" }`,
   where `value` is plain text and `type` is `string` (the default), `integer`, `decimal`, `boolean`, `date`, `dateTime`,
-  `time` or `code`. The standard constants (`%resource`, `%context`, `%ucum`…) cannot be redefined.
+  `time` or `code`. The standard constants (`%resource`, `%context`, `%ucum`…) cannot be redefined. In the expression, a
+  variable needs its `%`: without it, the name is read as a field of the resource, and gives an empty result.
 
 **Response:**
 
