@@ -21,6 +21,9 @@ types.
 
 Amended for #382: a `fhirpath` problem says what the variables without a value can be.
 
+Amended for #377: a transformation that fails for want of a definition answers the
+`definition-missing` type.
+
 ## Context
 
 Every failure of `/api/matchbox/parse` and `/api/matchbox/validate` came back
@@ -45,6 +48,7 @@ Spring's `ProblemDetail`), with `type` = `urn:fhir-mapbuilder:problem:<name>`:
 |---|---|---|---|
 | `fml-syntax` | 422 | the FML parser rejects the map (a `FHIRException`) | the parser's text, without its `Error @l, c: ` prefix, plus `line` and `column` when the lexer gives them |
 | `transformation` | 422 | the engine cannot transform the data with the map (writing the output folder is not part of it) | the engine's text |
+| `definition-missing` | 422 | the transformation failed, and the first source or the first target structure of the map is not in the loaded packages | our own text, which names the blocking definition, plus `missingDefinitions`: the `{ url, mode }` of every source and target structure that is absent, the blocking one first (the source when both are) |
 | `fhirpath` | 422 | `/evaluateFhirPath` only: the expression, or the value of a variable, is refused | the engine's text, or ours for a variable, plus `line` and `column` in the expression when the lexer gives them, and `unboundVariables`, the names without a value; when the request names the map, also `candidates`, `suggestion` and `mapNotUsed` (#382, below) |
 | `data-invalid` | 422 | `/evaluateFhirPath` only: the data file can be read, but the engine cannot parse it; a validation run answers `transformation` | the engine's text |
 | `file-unreadable` | 500 | the `.fml` or the data file cannot be read | a generic text |
@@ -83,6 +87,14 @@ Spring's `ProblemDetail`), with `type` = `urn:fhir-mapbuilder:problem:<name>`:
   of the map that would give some. A map that cannot be used is not a problem of
   its own (`fml-syntax` stays for `/parse` and `/validate`): the evaluation goes
   on without it, and `mapNotUsed` says why, in the answer or in the problem.
+  _Amended 2026-12-29:_ `definition-missing` comes from a lookup of the map's
+  structures in the engine, not from the engine's text, which differs for a
+  source and for a target and changes between versions (#377). The lookup runs
+  only after a failure: the engine needs the first source and the first target
+  to start, and no other, so a check beforehand could refuse a map that works.
+  For the same reason, a failure stays `transformation` when both are present,
+  even if another structure is absent. The engine's text still goes to the log
+  and to the result file.
 - `ValidationServerProblems`, a `@RestControllerAdvice` scoped to
   `MatchBoxController`, holds the mapping. The controller has no `try/catch`.
   _Amended 2026-12-08:_ the mapping is now `ValidationServerProblem.of`, a
@@ -94,7 +106,8 @@ Spring's `ProblemDetail`), with `type` = `urn:fhir-mapbuilder:problem:<name>`:
 - The extension reads the problem into its `Result`, and shows an `fml-syntax`
   error that has a position as a diagnostic on the token in the `.fml`. The
   diagnostic goes away once the map parses: on a success, and on a
-  `transformation` error, which comes after a successful parse. An `fml-syntax`
+  `transformation` error, which comes after a successful parse (as does
+  `definition-missing`, #377). An `fml-syntax`
   error without a position also removes it, since the old position is stale. Any
   other failure (server unreachable, unreadable file) leaves it as it is.
 - The extension ignores a `type` it does not know and reads the body as text.

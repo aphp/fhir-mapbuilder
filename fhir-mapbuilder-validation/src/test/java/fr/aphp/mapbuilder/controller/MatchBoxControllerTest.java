@@ -9,7 +9,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import fr.aphp.mapbuilder.model.DefinitionMissingError;
 import fr.aphp.mapbuilder.model.FileUnreadableError;
+import fr.aphp.mapbuilder.model.MissingDefinition;
 import fr.aphp.mapbuilder.model.PackageUnloadableError;
 import fr.aphp.mapbuilder.model.ParsingError;
 import fr.aphp.mapbuilder.model.TransformationError;
@@ -103,7 +105,31 @@ class MatchBoxControllerTest {
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.type").value("urn:fhir-mapbuilder:problem:transformation"))
                 .andExpect(jsonPath("$.detail").value("Rule \"r1\": no source"))
+                .andExpect(jsonPath("$.missingDefinitions").doesNotExist())
                 .andExpect(jsonPath("$.line").doesNotExist());
+    }
+
+    @Test
+    void validate_answers422WithTheMissingDefinitions_theBlockingOneFirst() throws Exception {
+        when(matchBoxService.run(anyString(), anyString(), anyString()))
+                .thenThrow(new DefinitionMissingError(
+                        List.of(
+                                new MissingDefinition("http://example.org/A", "source"),
+                                new MissingDefinition("http://example.org/B", "target")),
+                        new IllegalStateException("the engine's text")));
+
+        performValidate()
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(content().json("""
+                                {"type": "urn:fhir-mapbuilder:problem:definition-missing",
+                                 "title": "Missing definition",
+                                 "status": 422,
+                                 "detail": "StructureDefinition http://example.org/A is not in the loaded packages.",
+                                 "missingDefinitions": [{"url": "http://example.org/A", "mode": "source"},
+                                                        {"url": "http://example.org/B", "mode": "target"}]}
+                                """))
+                .andExpect(content().string(not(containsString("the engine's text"))));
     }
 
     @Test

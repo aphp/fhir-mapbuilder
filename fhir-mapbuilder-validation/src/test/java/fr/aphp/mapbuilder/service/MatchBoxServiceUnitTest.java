@@ -35,6 +35,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.hl7.fhir.exceptions.FHIRException;
+import org.hl7.fhir.model.core.StructureDefinition;
 import org.hl7.fhir.model.utilities.formats.FhirFormat;
 import org.hl7.fhir.r4.model.StructureMap;
 import org.hl7.fhir.standalone.context.SimpleWorkerContext;
@@ -303,6 +304,26 @@ class MatchBoxServiceUnitTest {
                     .orElseThrow();
             assertThat(Files.readString(result)).contains("Cannot set property not_a_column on omop-person");
         }
+    }
+
+    @Test
+    void run_keepsTheEnginesFailure_whenTheLookupOfTheDefinitionsFailsToo(@TempDir Path tmp) throws Exception {
+        aMapThatValidates(tmp);
+        StructureMap map = new StructureMap().setUrl(MAP_URL);
+        map.addStructure().setUrl("http://example.org/A").setMode(StructureMap.StructureMapModelMode.SOURCE);
+        when(engine.parseMap(anyString())).thenReturn(map);
+        SimpleWorkerContext context = mock(SimpleWorkerContext.class);
+        when(engine.getContext()).thenReturn(context);
+        when(context.fetchResource(StructureDefinition.class, "http://example.org/A"))
+                .thenThrow(new FHIRException("lookup failed"));
+        FHIRException failure = new FHIRException("no source");
+        when(engine.transform(anyString(), eq(true), eq(MAP_URL), eq(true))).thenThrow(failure);
+
+        assertThatThrownBy(() -> service.run(source.toString(), data.toString(), out.toString()))
+                .isInstanceOf(TransformationError.class)
+                .hasMessage("no source")
+                .hasCause(failure);
+        assertThat(failure.getSuppressed()).singleElement().hasToString(new FHIRException("lookup failed").toString());
     }
 
     @Test

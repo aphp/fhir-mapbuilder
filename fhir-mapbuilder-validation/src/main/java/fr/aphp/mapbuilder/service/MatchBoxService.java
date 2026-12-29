@@ -5,8 +5,10 @@ import com.google.gson.JsonElement;
 import fr.aphp.mapbuilder.engine.EngineHolder;
 import fr.aphp.mapbuilder.engine.TransformLimits;
 import fr.aphp.mapbuilder.model.DataInvalidError;
+import fr.aphp.mapbuilder.model.DefinitionMissingError;
 import fr.aphp.mapbuilder.model.FhirPathError;
 import fr.aphp.mapbuilder.model.FileUnreadableError;
+import fr.aphp.mapbuilder.model.MissingDefinition;
 import fr.aphp.mapbuilder.model.PackageUnloadableError;
 import fr.aphp.mapbuilder.model.ParsingError;
 import fr.aphp.mapbuilder.model.TransformationError;
@@ -55,7 +57,8 @@ public class MatchBoxService {
      * keeps the engine from the parse to the check of the result: a package load waits for the whole run (ADR 0011).
      */
     public RunResult run(String source, String data, String outputFolder)
-            throws ParsingError, FileUnreadableError, ValidationError, TransformationError, IOException {
+            throws ParsingError, FileUnreadableError, ValidationError, TransformationError, DefinitionMissingError,
+                    IOException {
         try (EngineHolder.Hold held = engineHolder.hold()) {
             // Named once it has the engine: a run that waited for a package load starts when the load ends
             RunFiles files = RunFiles.startingNow(outputFolder, clock);
@@ -169,7 +172,7 @@ public class MatchBoxService {
 
     // The data transformed with the StructureMap, written to the result file
     private String transform(final StructureMap structureMap, String data, RunFiles files)
-            throws TransformationError, FileUnreadableError, IOException {
+            throws TransformationError, DefinitionMissingError, FileUnreadableError, IOException {
         log.info("Start data transformation");
         final String stringData = readData(data);
 
@@ -185,7 +188,12 @@ public class MatchBoxService {
             throw serverFailure;
         } catch (Exception | Error exception) {
             // The engine refuses some maps with a bare java.lang.Error ("Cannot set property X on Y", #296)
-            throw transformationError(exception, files);
+            recordFailure(exception, files);
+            List<MissingDefinition> missing = definitionsBehind(exception, structureMap);
+            if (!missing.isEmpty()) {
+                throw new DefinitionMissingError(missing, exception);
+            }
+            throw transformationError(exception);
         }
         files.writeResult(result);
 
@@ -193,20 +201,33 @@ public class MatchBoxService {
         return result;
     }
 
-    // The engine's failure stays the error the user sees; failing to record it in the result file must not hide it
-    private static TransformationError transformationError(Throwable exception, RunFiles files) {
+    // The definitions behind the failure are looked up, never read from the engine's text, which changes between
+    // versions (#377). A lookup that fails must not hide the failure either: it stays a transformation error
+    private List<MissingDefinition> definitionsBehind(Throwable failure, StructureMap structureMap) {
+        try {
+            return engineHolder.withEngine(engine -> MissingDefinitions.behindFailure(engine, structureMap));
+        } catch (RuntimeException lookupFailure) {
+            failure.addSuppressed(lookupFailure);
+            return List.of();
+        }
+    }
+
+    private static TransformationError transformationError(Throwable exception) {
         String message = Objects.requireNonNullElse(
                 exception.getMessage(), "The engine could not transform the data with the map.");
         String hint = TransformLimits.propertyBehind(message)
                 .map(property -> ". The " + property + " property of the validation server sets this limit.")
                 .orElse("");
-        TransformationError error = new TransformationError(message + hint, exception);
+        return new TransformationError(message + hint, exception);
+    }
+
+    // The engine's failure stays the one that is answered and logged: failing to record it must not hide it
+    private static void recordFailure(Throwable failure, RunFiles files) {
         try {
-            files.writeResult("Error during transformation process: " + exception);
+            files.writeResult("Error during transformation process: " + failure);
         } catch (IOException writeFailure) {
-            error.addSuppressed(writeFailure);
+            failure.addSuppressed(writeFailure);
         }
-        return error;
     }
 
     /**

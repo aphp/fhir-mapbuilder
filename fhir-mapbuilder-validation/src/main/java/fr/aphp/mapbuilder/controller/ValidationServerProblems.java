@@ -1,6 +1,7 @@
 package fr.aphp.mapbuilder.controller;
 
 import fr.aphp.mapbuilder.model.DataInvalidError;
+import fr.aphp.mapbuilder.model.DefinitionMissingError;
 import fr.aphp.mapbuilder.model.FhirPathError;
 import fr.aphp.mapbuilder.model.FileUnreadableError;
 import fr.aphp.mapbuilder.model.PackageUnloadableError;
@@ -28,6 +29,7 @@ public class ValidationServerProblems extends ResponseEntityExceptionHandler {
     @ExceptionHandler({
         ParsingError.class,
         TransformationError.class,
+        DefinitionMissingError.class,
         FileUnreadableError.class,
         FhirPathError.class,
         DataInvalidError.class,

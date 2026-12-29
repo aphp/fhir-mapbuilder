@@ -311,6 +311,39 @@ class AgentToolsIntegrationTest {
     }
 
     @Test
+    void aMissingDefinition_isAToolError_thatNamesEveryMissingDefinition() throws Exception {
+        Path map = Files.writeString(tmp.resolve("missing.map"), """
+                map "http://example.org/StructureMap/missing" = "missing"
+
+                uses "http://example.org/StructureDefinition/A" as source
+                uses "http://example.org/StructureDefinition/B" as target
+
+                group main(source src, target tgt) {
+                  src.id as i -> tgt.id = i "id";
+                }
+                """);
+
+        McpSchema.CallToolResult result = call(
+                "validate_structure_map",
+                Map.of(
+                        "source", map.toString(),
+                        "data", resource("input.json"),
+                        "output", tmp.resolve("out").toString()));
+
+        assertThat(result.isError()).isTrue();
+        assertThat(structured(result))
+                .containsEntry("type", "urn:fhir-mapbuilder:problem:definition-missing")
+                .containsEntry(
+                        "missingDefinitions",
+                        List.of(
+                                Map.of("url", "http://example.org/StructureDefinition/A", "mode", "source"),
+                                Map.of("url", "http://example.org/StructureDefinition/B", "mode", "target")));
+        assertThat(text(result))
+                .contains("http://example.org/StructureDefinition/A")
+                .contains("http://example.org/StructureDefinition/B");
+    }
+
+    @Test
     void anUnreadableFile_isAToolError_withoutItsPath() {
         String absent = tmp.resolve("absent.map").toString();
 

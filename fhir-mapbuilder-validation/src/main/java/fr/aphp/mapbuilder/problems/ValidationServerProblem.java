@@ -1,8 +1,10 @@
 package fr.aphp.mapbuilder.problems;
 
 import fr.aphp.mapbuilder.model.DataInvalidError;
+import fr.aphp.mapbuilder.model.DefinitionMissingError;
 import fr.aphp.mapbuilder.model.FhirPathError;
 import fr.aphp.mapbuilder.model.FileUnreadableError;
+import fr.aphp.mapbuilder.model.MissingDefinition;
 import fr.aphp.mapbuilder.model.PackageUnloadableError;
 import fr.aphp.mapbuilder.model.ParsingError;
 import fr.aphp.mapbuilder.model.TransformationError;
@@ -26,6 +28,8 @@ import org.slf4j.Logger;
  * @param unbound the variables of a FHIRPath expression that have no value, with what the map says of them
  * @param suggestion a change of the map that would give those variables candidates
  * @param mapNotUsed why the map given with a FHIRPath expression could not be used
+ * @param missingDefinitions the source and target definitions of the map that are not in the loaded packages, the
+ *     blocking one first
  */
 public record ValidationServerProblem(
         String type,
@@ -36,7 +40,8 @@ public record ValidationServerProblem(
         Integer column,
         List<UnboundVariable> unbound,
         String suggestion,
-        String mapNotUsed) {
+        String mapNotUsed,
+        List<MissingDefinition> missingDefinitions) {
 
     public static final String TYPE_PREFIX = "urn:fhir-mapbuilder:problem:";
 
@@ -44,10 +49,11 @@ public record ValidationServerProblem(
 
     public ValidationServerProblem {
         unbound = List.copyOf(unbound);
+        missingDefinitions = List.copyOf(missingDefinitions);
     }
 
     public ValidationServerProblem(String type, int status, String title, String detail, Integer line, Integer column) {
-        this(type, status, title, detail, line, column, List.of(), null, null);
+        this(type, status, title, detail, line, column, List.of(), null, null, List.of());
     }
 
     /** The problem a failure is answered as. */
@@ -59,6 +65,19 @@ public record ValidationServerProblem(
         if (failure instanceof TransformationError error) {
             return withoutPosition("transformation", 422, "Transformation error", error.getMessage());
         }
+        if (failure instanceof DefinitionMissingError error) {
+            return new ValidationServerProblem(
+                    "definition-missing",
+                    422,
+                    "Missing definition",
+                    error.getMessage(),
+                    null,
+                    null,
+                    List.of(),
+                    null,
+                    null,
+                    error.getMissingDefinitions());
+        }
         if (failure instanceof FhirPathError error) {
             return new ValidationServerProblem(
                     "fhirpath",
@@ -69,7 +88,8 @@ public record ValidationServerProblem(
                     error.getColumn(),
                     error.getUnboundVariables(),
                     error.getSuggestion(),
-                    error.getMapNotUsed());
+                    error.getMapNotUsed(),
+                    List.of());
         }
         if (failure instanceof DataInvalidError error) {
             return withoutPosition("data-invalid", 422, "Invalid data file", error.getMessage());
@@ -151,6 +171,13 @@ public record ValidationServerProblem(
         if (mapNotUsed != null) {
             members.put("mapNotUsed", mapNotUsed);
         }
+        if (!missingDefinitions.isEmpty()) {
+            members.put(
+                    "missingDefinitions",
+                    missingDefinitions.stream()
+                            .map(ValidationServerProblem::json)
+                            .toList());
+        }
         return members;
     }
 
@@ -163,6 +190,13 @@ public record ValidationServerProblem(
         } else {
             json.put("value", candidate.value());
         }
+        return json;
+    }
+
+    private static Map<String, Object> json(MissingDefinition definition) {
+        Map<String, Object> json = new LinkedHashMap<>();
+        json.put("url", definition.url());
+        json.put("mode", definition.mode());
         return json;
     }
 
