@@ -137,6 +137,8 @@ path in the data file and its value. An empty list means that nothing was found.
 Limits:
 
 - A variable holds a primitive value, not a whole element: write `Patient.name[0].family` instead of `%name.family`.
+- Write every variable with its `%`: in a map, `where acte.patientId = '1'` may use the variable `acte` without it, but
+  here `acte` is read as a field of the resource, and the result is empty without any error.
 - On a logical model, write the path without the type: `patient.nom`, not `ehr.patient.nom`, which finds nothing.
 - The data file is in JSON and has a `resourceType`.
 
