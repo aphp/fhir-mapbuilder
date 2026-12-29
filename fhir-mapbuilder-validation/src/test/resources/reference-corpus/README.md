@@ -21,7 +21,7 @@ Les StructureMaps et les entrées des IG d'AP-HP, avec les sorties capturées su
 2. `/api/matchbox/parse` avec la map ;
 3. `/api/matchbox/validate` avec la map, les données et un output folder sous `target/reference-corpus-output/<cas>/`.
 
-Il capture le statut, le type de contenu et le corps de chaque réponse (`reset.json`, `parse.json`, `validate.json`), puis les fichiers de l'output folder (`output-params.log`, `output-result.json`, `output-qa.json`). Après normalisation, il les compare avec `expected/<cas>/`. **Tout écart fait échouer le build**, sans seuil ni tolérance. Un fichier en trop ou en moins est aussi un écart.
+Il capture le statut, le type de contenu et le corps de chaque réponse (`reset.json`, `parse.json`, `validate.json`), puis les fichiers de l'output folder (`output-params.log`, `output-result.json`, `output-qa.json`, `output-result-report.json`). Après normalisation, il les compare avec `expected/<cas>/`. **Tout écart fait échouer le build**, sans seuil ni tolérance. Un fichier en trop ou en moins est aussi un écart.
 
 ## Dépendances des IG
 
@@ -44,7 +44,7 @@ Le test réécrit alors `expected/` au lieu de comparer. **Le diff de `expected/
 
 Pour un seul cas, ajouter `-Dreference-corpus.case=<id>`, en comparaison comme en régénération.
 
-Les sorties ne dépendent pas du JDK (17 ou plus) ni de son charset par défaut : Surefire lance les tests en UTF-8, comme l'extension lance le jar (#297). Un écart qui n'apparaît que sur un JDK ou un OS est donc un vrai écart.
+Les sorties ne dépendent pas du JDK (17 ou plus) ni de son charset par défaut : Surefire lance les tests en UTF-8, comme l'extension lance le jar (#297). Elles ne dépendent pas non plus de la langue de la machine : le validateur contrôle les libellés des codes (`display`) dans cette langue, donc Surefire la fixe à `en-US` (#375). Un écart qui n'apparaît que sur un JDK ou un OS est donc un vrai écart.
 
 Ajouter un cas : ajouter la map et les données (avec leur ligne dans `PROVENANCE.md`), une entrée dans `cases.json`, puis régénérer.
 

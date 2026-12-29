@@ -1,5 +1,55 @@
 {
-  "body" : "Validation and transformation are OK",
-  "contentType" : "text/plain;charset=UTF-8",
+  "body" : {
+    "paramsLogFile" : "<output>/literal-source-param-repro-fixed/output-params.log",
+    "qualityReport" : [ {
+      "col" : 2040,
+      "count" : 0,
+      "criticalSignpost" : false,
+      "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
+      "ignorableError" : false,
+      "level" : "INFORMATION",
+      "line" : 1,
+      "location" : "StructureMap.group[0].rule[0].source[0]",
+      "matched" : false,
+      "message" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
+      "messageId" : "SM_RULE_SOURCE_UNASSIGNED",
+      "ruleDate" : "2023-03-01",
+      "signpost" : false,
+      "slicingHint" : false,
+      "source" : "InstanceValidator",
+      "type" : "INVALID",
+      "validationContext" : "http://hl7.org/fhir/StructureDefinition/StructureMap|4.0.1"
+    } ],
+    "qualityReportFile" : "<output>/literal-source-param-repro-fixed/output-qa.json",
+    "resultFile" : "<output>/literal-source-param-repro-fixed/output-result.json",
+    "resultReport" : {
+      "findings" : [ {
+        "col" : 2,
+        "count" : 0,
+        "criticalSignpost" : false,
+        "html" : "Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation)",
+        "ignorableError" : false,
+        "invId" : "http://hl7.org/fhir/StructureDefinition/DomainResource#dom-6",
+        "level" : "WARNING",
+        "line" : 1,
+        "location" : "Patient",
+        "matched" : false,
+        "message" : "Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation)",
+        "messageId" : "http://hl7.org/fhir/StructureDefinition/DomainResource#dom-6",
+        "signpost" : false,
+        "slicingHint" : false,
+        "source" : "InstanceValidator",
+        "type" : "INVARIANT",
+        "validationContext" : "http://hl7.org/fhir/StructureDefinition/Patient|4.0.1"
+      } ],
+      "status" : "checked"
+    },
+    "resultReportFile" : "<output>/literal-source-param-repro-fixed/output-result-report.json",
+    "transformationResult" : {
+      "id" : "example",
+      "resourceType" : "Patient"
+    }
+  },
+  "contentType" : "application/json",
   "status" : 200
 }

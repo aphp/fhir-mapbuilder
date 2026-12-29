@@ -3,8 +3,9 @@ package fr.aphp.mapbuilder.mcp;
 import fr.aphp.mapbuilder.packages.PackageLoad;
 import fr.aphp.mapbuilder.problems.ValidationServerProblem;
 import fr.aphp.mapbuilder.service.MatchBoxService;
+import fr.aphp.mapbuilder.service.ResultReport;
+import fr.aphp.mapbuilder.service.RunJson;
 import fr.aphp.mapbuilder.service.RunResult;
-import fr.aphp.mapbuilder.utils.FileUtils;
 import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.json.TypeRef;
 import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecification;
@@ -15,6 +16,7 @@ import io.modelcontextprotocol.spec.McpSchema.ToolAnnotations;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.hl7.fhir.r4.formats.JsonParser;
 
 /**
@@ -27,7 +29,6 @@ public final class AgentTools {
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AgentTools.class);
 
     private static final TypeRef<Map<String, Object>> OBJECT = new TypeRef<>() {};
-    private static final TypeRef<List<Object>> ARRAY = new TypeRef<>() {};
 
     private final MatchBoxService service;
     private final McpJsonMapper json;
@@ -67,9 +68,10 @@ public final class AgentTools {
         McpSchema.Tool tool = McpSchema.Tool.builder()
                 .name("validate_structure_map")
                 .title("Validate and run a StructureMap")
-                .description("Compiles an FML file, validates the StructureMap, then transforms a data file with it."
-                        + " Returns the transformation result and the quality report, and writes them with the"
-                        + " parameters log into the output folder.")
+                .description("Compiles an FML file, validates the StructureMap, transforms a data file with it, then"
+                        + " validates the transformation result. Returns the transformation result, the quality report"
+                        + " (the findings on the map) and the result report (the findings on the result, with how much"
+                        + " of it was checked), and writes them with the parameters log into the output folder.")
                 .inputSchema(inputSchema(Map.of(
                         "source", path("The FML file to compile."),
                         "data", path("The data file to transform, in JSON."),
@@ -83,11 +85,19 @@ public final class AgentTools {
                         Map.of(
                                 "transformationResult", Map.of("type", "object"),
                                 "qualityReport", Map.of("type", "array"),
+                                "resultReport", resultReportSchema(),
                                 "paramsLogFile", Map.of("type", "string"),
                                 "resultFile", Map.of("type", "string"),
-                                "qualityReportFile", Map.of("type", "string")),
+                                "qualityReportFile", Map.of("type", "string"),
+                                "resultReportFile", Map.of("type", "string")),
                         "required",
-                        List.of("transformationResult", "qualityReport", "paramsLogFile", "resultFile")))
+                        List.of(
+                                "transformationResult",
+                                "qualityReport",
+                                "resultReport",
+                                "paramsLogFile",
+                                "resultFile",
+                                "resultReportFile")))
                 .annotations(ToolAnnotations.builder()
                         .title("Validate and run a StructureMap")
                         .readOnlyHint(false)
@@ -99,16 +109,32 @@ public final class AgentTools {
                 (context, request) -> answer(() -> {
                     RunResult run = service.run(
                             argument(request, "source"), argument(request, "data"), argument(request, "output"));
-                    Map<String, Object> result = new LinkedHashMap<>();
-                    result.put("transformationResult", json.readValue(run.transformationResult(), OBJECT));
-                    // The quality report as the _qa.json file holds it
-                    result.put(
-                            "qualityReport", json.readValue(FileUtils.serializeListObject(run.qualityReport()), ARRAY));
-                    result.put("paramsLogFile", run.paramsLogFile().toString());
-                    result.put("resultFile", run.resultFile().toString());
-                    run.qualityReportFile().ifPresent(file -> result.put("qualityReportFile", file.toString()));
-                    return result;
+                    return json.readValue(RunJson.of(run), OBJECT);
                 }));
+    }
+
+    private static Map<String, Object> resultReportSchema() {
+        return Map.of(
+                "type",
+                "object",
+                "properties",
+                Map.of(
+                        "status",
+                        Map.of(
+                                "type",
+                                "string",
+                                "enum",
+                                Stream.of(ResultReport.Status.values())
+                                        .map(ResultReport.Status::code)
+                                        .toList(),
+                                "description",
+                                "How much of the result was checked. A checked result may still have errors."),
+                        "reason",
+                        Map.of("type", "string", "description", "Why part or all of the result was not checked."),
+                        "findings",
+                        Map.of("type", "array")),
+                "required",
+                List.of("status", "findings"));
     }
 
     private SyncToolSpecification loadIgPackage() {

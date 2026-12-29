@@ -24,6 +24,8 @@ and their inputs are filesystem paths.
   `parse_structure_map`, `validate_structure_map` (compile, validate and
   transform; the data file and the output folder are required) and
   `load_ig_package`. `/shutdown` is not exposed.
+  _Amended 2026-12-29:_ a validation run now also checks the transformation
+  result, and both protocols answer it as the same JSON object (#375).
 - Domain problems (ADR 0008: `fml-syntax`, `transformation`, `file-unreadable`,
   `package-unloadable`) come back as tool results with `isError`, so the agent
   can correct itself; internal faults stay protocol errors.

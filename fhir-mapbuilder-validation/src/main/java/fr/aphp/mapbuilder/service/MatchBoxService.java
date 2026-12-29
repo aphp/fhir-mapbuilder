@@ -1,6 +1,7 @@
 package fr.aphp.mapbuilder.service;
 
 import ch.ahdis.matchbox.engine.MatchboxEngine;
+import com.google.gson.JsonElement;
 import fr.aphp.mapbuilder.engine.EngineHolder;
 import fr.aphp.mapbuilder.model.FileUnreadableError;
 import fr.aphp.mapbuilder.model.PackageUnloadableError;
@@ -48,9 +49,9 @@ public class MatchBoxService {
     }
 
     /**
-     * A validation run: compiles the FML, validates the StructureMap, then transforms the data with it, and leaves its
-     * files in the output folder. Its state is its own, so runs may be called concurrently. It keeps the engine from
-     * the parse to the transformation: a package load waits for the whole run (ADR 0011).
+     * A validation run: compiles the FML, validates the StructureMap, transforms the data with it, then checks the
+     * result, and leaves its files in the output folder. Its state is its own, so runs may be called concurrently. It
+     * keeps the engine from the parse to the check of the result: a package load waits for the whole run (ADR 0011).
      */
     public RunResult run(String source, String data, String outputFolder)
             throws ParsingError, FileUnreadableError, ValidationError, TransformationError, IOException {
@@ -60,14 +61,17 @@ public class MatchBoxService {
             StructureMap structureMap = compile(source, files);
             List<ValidationMessage> qualityReport = validate(structureMap, files);
             String transformationResult = transform(structureMap, data, files);
+            ResultReport resultReport = checkResult(transformationResult, files);
             log.info("All files can be found inside {}", files.folder());
             return new RunResult(
                     structureMap,
                     transformationResult,
                     qualityReport,
+                    resultReport,
                     files.paramsLog(),
                     files.result(),
-                    files.writtenQualityReport());
+                    files.writtenQualityReport(),
+                    files.resultReport());
         }
     }
 
@@ -124,12 +128,7 @@ public class MatchBoxService {
     // The quality report: the validator's messages on the StructureMap, written when it has any
     private List<ValidationMessage> validate(StructureMap structureMap, RunFiles files) throws ValidationError {
         try {
-            final String json = new JsonParser().composeString(structureMap);
-            final ByteArrayInputStream stream = new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8));
-
-            // No profile: the map is validated against its resource type only
-            final List<ValidationMessage> qualityReport =
-                    engineHolder.withEngine(engine -> engine.validate(FhirFormat.JSON, stream, (String) null));
+            final List<ValidationMessage> qualityReport = findings(new JsonParser().composeString(structureMap));
 
             if (!qualityReport.isEmpty()) {
                 files.writeQualityReport(qualityReport);
@@ -139,6 +138,37 @@ public class MatchBoxService {
         } catch (Exception exception) {
             throw new ValidationError("Error during validation process", exception);
         }
+    }
+
+    // The validator's findings on a JSON document. No profile is given: it is checked against its own type, a FHIR
+    // resource or a logical model, and against the profiles its meta.profile names
+    private List<ValidationMessage> findings(String json) throws Exception {
+        final ByteArrayInputStream stream = new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8));
+        return engineHolder.withEngine(engine -> engine.validate(FhirFormat.JSON, stream, (String) null));
+    }
+
+    // The result report, always written. The data is transformed by now: a validator that fails does not fail the run
+    private ResultReport checkResult(String transformationResult, RunFiles files) throws IOException {
+        ResultReport report;
+        try {
+            report = ResultReport.of(resourceType(transformationResult), findings(transformationResult));
+        } catch (VirtualMachineError | LinkageError | AssertionError serverFailure) {
+            // The server's failure, not the result's: "internal", as for the transformation (ADR 0008)
+            throw serverFailure;
+        } catch (Exception | Error exception) {
+            log.error("The validator failed on the transformation result", exception);
+            report = ResultReport.notChecked("The validator failed. See the validation server logs.");
+        }
+        files.writeResultReport(report);
+        return report;
+    }
+
+    // Null when the result has none
+    private static String resourceType(String transformationResult) {
+        JsonElement type = com.google.gson.JsonParser.parseString(transformationResult)
+                .getAsJsonObject()
+                .get("resourceType");
+        return type == null ? null : type.getAsString();
     }
 
     // The data transformed with the StructureMap, written to the result file

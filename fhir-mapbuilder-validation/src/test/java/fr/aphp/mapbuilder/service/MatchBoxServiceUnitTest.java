@@ -144,7 +144,8 @@ class MatchBoxServiceUnitTest {
                     .containsExactlyInAnyOrder(
                             run.paramsLogFile(),
                             run.resultFile(),
-                            run.qualityReportFile().orElseThrow());
+                            run.qualityReportFile().orElseThrow(),
+                            run.resultReportFile());
         }
         assertThat(run.resultFile()).hasContent(data);
         assertThat(Files.readString(run.paramsLogFile())).contains(data).doesNotContain(otherRun);
@@ -230,6 +231,59 @@ class MatchBoxServiceUnitTest {
         try (var files = Files.list(out)) {
             assertThat(files.map(f -> f.getFileName().toString())).noneMatch(name -> name.endsWith("_qa.json"));
         }
+    }
+
+    @Test
+    void run_succeeds_withAResultNotChecked_whenTheValidatorFailsOnIt(@TempDir Path tmp) throws Exception {
+        aMapThatValidates(tmp);
+        when(engine.transform(anyString(), eq(true), eq(MAP_URL), eq(true)))
+                .thenReturn("{\"resourceType\":\"Patient\"}");
+        // The validator takes the map, then fails on the result, with an exception or with an Error as the engine does
+        for (Throwable failure : List.of(new FHIRException("/home/alice/secret"), new Error("/home/alice/secret"))) {
+            whenTheEngineValidates().thenReturn(List.of()).thenThrow(failure);
+
+            RunResult run = service.run(source.toString(), data.toString(), out.toString());
+
+            assertThat(run.resultFile()).hasContent("{\"resourceType\":\"Patient\"}");
+            assertThat(run.resultReport().status()).isEqualTo(ResultReport.Status.NOT_CHECKED);
+            // The validator's text goes to the log only (ADR 0004)
+            assertThat(run.resultReport().reason()).contains("The validator failed. See the validation server logs.");
+            assertThat(run.resultReportFile()).content().doesNotContain("secret");
+        }
+    }
+
+    @Test
+    void run_letsAServerFailureOfTheResultCheckThrough(@TempDir Path tmp) throws Exception {
+        // As for the transformation (ADR 0008): an exhausted JVM says nothing of the result
+        aMapThatValidates(tmp);
+        when(engine.transform(anyString(), eq(true), eq(MAP_URL), eq(true)))
+                .thenReturn("{\"resourceType\":\"Patient\"}");
+        whenTheEngineValidates().thenReturn(List.of()).thenThrow(new StackOverflowError());
+
+        assertThatThrownBy(() -> service.run(source.toString(), data.toString(), out.toString()))
+                .isInstanceOf(StackOverflowError.class);
+    }
+
+    @Test
+    void run_givesOneReasonAndTheNumberOfOthers_whenSeveralPartsWereNotChecked(@TempDir Path tmp) throws Exception {
+        aMapThatValidates(tmp);
+        when(engine.transform(anyString(), eq(true), eq(MAP_URL), eq(true)))
+                .thenReturn("{\"resourceType\":\"Bundle\"}");
+        whenTheEngineValidates()
+                .thenReturn(List.of())
+                .thenReturn(List.of(profileNotFound("A"), profileNotFound("A"), profileNotFound("B")));
+
+        RunResult run = service.run(source.toString(), data.toString(), out.toString());
+
+        assertThat(run.resultReport().reason()).contains("Profile A not found (and 1 more)");
+    }
+
+    private static ValidationMessage profileNotFound(String profile) {
+        return new ValidationMessage()
+                .setLevel(ValidationMessage.IssueSeverity.WARNING)
+                .setLocation("Bundle.entry[0].resource.meta.profile[0]")
+                .setMessage("Profile " + profile + " not found")
+                .setMessageId("VALIDATION_VAL_PROFILE_UNKNOWN_NOT_POLICY");
     }
 
     @Test

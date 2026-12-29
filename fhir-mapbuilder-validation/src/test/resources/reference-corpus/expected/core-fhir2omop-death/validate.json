@@ -1,5 +1,88 @@
 {
-  "body" : "Validation and transformation are OK",
-  "contentType" : "text/plain;charset=UTF-8",
+  "body" : {
+    "paramsLogFile" : "<output>/core-fhir2omop-death/output-params.log",
+    "qualityReport" : [ {
+      "col" : 1709,
+      "count" : 0,
+      "criticalSignpost" : false,
+      "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
+      "ignorableError" : false,
+      "level" : "INFORMATION",
+      "line" : 1,
+      "location" : "StructureMap.group[0].rule[0].rule[0].source[0]",
+      "matched" : false,
+      "message" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
+      "messageId" : "SM_RULE_SOURCE_UNASSIGNED",
+      "ruleDate" : "2023-03-01",
+      "signpost" : false,
+      "slicingHint" : false,
+      "source" : "InstanceValidator",
+      "type" : "INVALID",
+      "validationContext" : "http://hl7.org/fhir/StructureDefinition/StructureMap|4.0.1"
+    }, {
+      "col" : 1907,
+      "count" : 0,
+      "criticalSignpost" : false,
+      "html" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
+      "ignorableError" : false,
+      "level" : "INFORMATION",
+      "line" : 1,
+      "location" : "StructureMap.group[0].rule[0].rule[1].source[0]",
+      "matched" : false,
+      "message" : "The source statement doesn't assign a variable to the source - check that this is what is intended",
+      "messageId" : "SM_RULE_SOURCE_UNASSIGNED",
+      "ruleDate" : "2023-03-01",
+      "signpost" : false,
+      "slicingHint" : false,
+      "source" : "InstanceValidator",
+      "type" : "INVALID",
+      "validationContext" : "http://hl7.org/fhir/StructureDefinition/StructureMap|4.0.1"
+    } ],
+    "qualityReportFile" : "<output>/core-fhir2omop-death/output-qa.json",
+    "resultFile" : "<output>/core-fhir2omop-death/output-result.json",
+    "resultReport" : {
+      "findings" : [ {
+        "col" : 2,
+        "count" : 0,
+        "criticalSignpost" : false,
+        "html" : "omop-death.death-date: minimum required = 1, but only found 0 (from https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-death|0.1.0)",
+        "ignorableError" : false,
+        "level" : "ERROR",
+        "line" : 1,
+        "location" : "omop-death",
+        "matched" : false,
+        "message" : "omop-death.death-date: minimum required = 1, but only found 0 (from https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-death|0.1.0)",
+        "messageId" : "Validation_VAL_Profile_Minimum",
+        "signpost" : false,
+        "slicingHint" : false,
+        "source" : "InstanceValidator",
+        "type" : "STRUCTURE",
+        "validationContext" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-death|0.1.0"
+      }, {
+        "col" : 2,
+        "count" : 0,
+        "criticalSignpost" : false,
+        "html" : "omop-death.person-id: minimum required = 1, but only found 0 (from https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-death|0.1.0)",
+        "ignorableError" : false,
+        "level" : "ERROR",
+        "line" : 1,
+        "location" : "omop-death",
+        "matched" : false,
+        "message" : "omop-death.person-id: minimum required = 1, but only found 0 (from https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-death|0.1.0)",
+        "messageId" : "Validation_VAL_Profile_Minimum",
+        "signpost" : false,
+        "slicingHint" : false,
+        "source" : "InstanceValidator",
+        "type" : "STRUCTURE",
+        "validationContext" : "https://aphp.github.io/IG-fhir-dm/StructureDefinition/omop-death|0.1.0"
+      } ],
+      "status" : "checked"
+    },
+    "resultReportFile" : "<output>/core-fhir2omop-death/output-result-report.json",
+    "transformationResult" : {
+      "resourceType" : "omop-death"
+    }
+  },
+  "contentType" : "application/json",
   "status" : 200
 }

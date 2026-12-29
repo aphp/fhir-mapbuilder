@@ -7,6 +7,7 @@ import fr.aphp.mapbuilder.model.TransformationError;
 import fr.aphp.mapbuilder.model.ValidationError;
 import fr.aphp.mapbuilder.packages.PackageLoad;
 import fr.aphp.mapbuilder.service.MatchBoxService;
+import fr.aphp.mapbuilder.service.RunJson;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import org.hl7.fhir.r4.formats.JsonParser;
@@ -31,6 +32,7 @@ public class MatchBoxController {
         this.matchBoxService = matchBoxService;
     }
 
+    /** The validation run, in the same JSON as the {@code validate_structure_map} agent tool (#375). */
     @GetMapping("/validate")
     public ResponseEntity<String> validate(
             @RequestParam String source, @RequestParam String data, @RequestParam String output)
@@ -38,8 +40,8 @@ public class MatchBoxController {
 
         log.info("Get Validate Request, source:{}, data:{}, output:{}", source, data, output);
 
-        matchBoxService.run(source, data, output);
-        return ResponseEntity.ok("Validation and transformation are OK");
+        String run = RunJson.of(matchBoxService.run(source, data, output));
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(run);
     }
 
     /**

@@ -18,10 +18,15 @@ import fr.aphp.mapbuilder.packages.MissingPackage;
 import fr.aphp.mapbuilder.packages.PackageId;
 import fr.aphp.mapbuilder.packages.PackageLoad;
 import fr.aphp.mapbuilder.service.MatchBoxService;
+import fr.aphp.mapbuilder.service.ResultReport;
+import fr.aphp.mapbuilder.service.RunResult;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import org.hl7.fhir.r4.model.StructureMap;
+import org.hl7.fhir.utilities.validation.ValidationMessage;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -48,13 +53,35 @@ class MatchBoxControllerTest {
     // ---- /api/matchbox/validate -------------------------------------------------
 
     @Test
-    void validate_returns200_whenTheValidationRunSucceeds() throws Exception {
-        mockMvc.perform(get("/api/matchbox/validate")
-                        .param("source", "map.fml")
-                        .param("data", "data.json")
-                        .param("output", "out"))
+    void validate_answersTheRunAsJson_whenTheValidationRunSucceeds() throws Exception {
+        ValidationMessage finding = new ValidationMessage()
+                .setLevel(ValidationMessage.IssueSeverity.ERROR)
+                .setLocation("Patient.gender")
+                .setMessage("Code non trouvé");
+        when(matchBoxService.run("map.fml", "data.json", "out"))
+                .thenReturn(new RunResult(
+                        new StructureMap(),
+                        "{\"resourceType\":\"Patient\",\"multipleBirthInteger\":2}",
+                        List.of(),
+                        new ResultReport(ResultReport.Status.CHECKED, Optional.empty(), List.of(finding)),
+                        Path.of("out", "p_params.log"),
+                        Path.of("out", "p_result.json"),
+                        Optional.empty(),
+                        Path.of("out", "p_result-report.json")));
+
+        performValidate()
                 .andExpect(status().isOk())
-                .andExpect(content().string("Validation and transformation are OK"));
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(
+                        jsonPath("$.transformationResult.multipleBirthInteger").value(2))
+                .andExpect(jsonPath("$.qualityReport").isEmpty())
+                .andExpect(jsonPath("$.qualityReportFile").doesNotExist())
+                .andExpect(jsonPath("$.resultReport.status").value("checked"))
+                .andExpect(jsonPath("$.resultReport.reason").doesNotExist())
+                .andExpect(jsonPath("$.resultReport.findings[0].level").value("ERROR"))
+                .andExpect(jsonPath("$.resultReport.findings[0].message").value("Code non trouvé"))
+                .andExpect(jsonPath("$.resultReportFile")
+                        .value(Path.of("out", "p_result-report.json").toString()));
     }
 
     @Test
