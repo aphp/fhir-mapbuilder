@@ -426,7 +426,10 @@ suite("ValidationServer", () => {
             const items = [{ type: "string", value: "secretanswer" }];
             answer(200, { items });
 
-            assert.deepStrictEqual(await server().evaluateFhirPath(REQUEST), { ok: true, data: items });
+            assert.deepStrictEqual(await server().evaluateFhirPath(REQUEST), {
+                ok: true,
+                data: { items, variables: REQUEST.variables },
+            });
             assert.strictEqual(launcher.spawns.length, 1);
             const [call] = http.callsTo(PATH);
             assert.deepStrictEqual(call.body, REQUEST);
@@ -452,6 +455,38 @@ suite("ValidationServer", () => {
                 },
             });
             assert.doesNotMatch(logger.lines.join("\n"), /secret/);
+        });
+
+        test("gives the variables the server used, and why it could not use the map", async () => {
+            http.running = true;
+            const data = { items: [], variables: { nom: { type: "HumanName", path: "Patient.name[0]" } } };
+            answer(200, data);
+            assert.deepStrictEqual(await server().evaluateFhirPath(REQUEST), { ok: true, data });
+            answer(200, { ...data, mapNotUsed: "The map does not parse." });
+            assert.deepStrictEqual(await server().evaluateFhirPath(REQUEST), {
+                ok: true,
+                data: { ...data, mapNotUsed: "The map does not parse." },
+            });
+        });
+
+        test("reads the candidates of the variables, the suggestion and why the map was not used", async () => {
+            http.running = true;
+            const help = {
+                unboundVariables: ["nom", "id"],
+                candidates: {
+                    nom: { elements: [{ label: "Dupont", type: "HumanName", path: "Patient.name[0]" }] },
+                    id: { elements: [], reason: "produced-by-map" },
+                },
+                suggestion: "Write its type.",
+                mapNotUsed: "Too long.",
+            };
+            answer(422, { type: "urn:fhir-mapbuilder:problem:fhirpath", detail: "No value.", ...help });
+            const result = await server().evaluateFhirPath(REQUEST);
+            assert.deepStrictEqual(result.ok ? undefined : result.problem, {
+                type: "fhirpath",
+                detail: "No value.",
+                ...help,
+            });
         });
 
         test("reads the position of a syntax error, and invalid data", async () => {

@@ -138,16 +138,28 @@ To try an expression of a `where`, a `check` or an `evaluate` without running th
 3. Check the expression in the input box. **It is evaluated on the input resource, not on the current element of a
    rule**: `where (url = 'latitude')` has to be written from the root, such as
    `Patient.address.extension.where(url = 'latitude')`.
-4. Give a type and a value to each variable of the map (`%srcBirthDate`). The value is plain text, without quotes.
+4. If asked, say what a variable of the map stands for. The extension follows the rules of the map, without running it,
+   up to the group the cursor is in, and finds the elements of the data file each variable can hold:
+   - **one element**: it is used without asking;
+   - **several**: pick one in the list, or "Type a value...". When the expression is written as such in the group, the
+     list only has the elements of its rules;
+   - **none**: the title says why, for example "produced by the map" for the id of a resource the map creates. Give a
+     type and a value, as plain text without quotes.
 
-The result opens beside the editor, as JSON: the expression, the variables and the items found, each with its type, its
-path in the data file and its value. An empty list means that nothing was found.
+The result opens beside the editor, as JSON: the expression, the variables used, each with its type and its path or
+value, and the items found, each with its type, its path in the data file and its value. An empty list means that
+nothing was found.
+
+A variable of the group written without its `%`, as in `where (acte.patientId = '1')`, is read as the variable. In the
+argument of a function, such as `Patient.name.where(family = 'X')`, a field of the element comes first, as in a map.
 
 Limits:
 
-- A variable holds a primitive value, not a whole element: write `Patient.name[0].family` instead of `%name.family`.
-- Write every variable with its `%`: in a map, `where acte.patientId = '1'` may use the variable `acte` without it, but
-  here `acte` is read as a field of the resource, and the result is empty without any error.
+- The map and the data file are read from the disk: save them first. The maps it imports must have been opened or be in
+  the IG package.
+- When the map does not parse, or the cursor is outside any group, the variables are not inferred: write them with their
+  `%`, and give each a type and a value.
+- A group that nothing calls has no elements unless its source input has a type, for example `source src : Patient`.
 - On a logical model, write the path without the type: `patient.nom`, not `ehr.patient.nom`, which finds nothing.
 - The data file is in JSON and has a `resourceType`.
 
@@ -210,8 +222,8 @@ four agent tools, which take absolute file paths:
 - `validate_structure_map`: compiles an FML file, validates the StructureMap, transforms a data file with it and
   validates the result, like the validation commands. It returns the transformation result, the quality report and the
   result report, and writes them into the output folder the agent gives (the validation commands use `<workspace>/fml-generated`).
-- `evaluate_fhirpath`: evaluates a FHIRPath expression on a data file, with values for the map's variables, and returns
-  the items found. It changes nothing.
+- `evaluate_fhirpath`: evaluates a FHIRPath expression on a data file, and returns the items found. It finds the values
+  of the map's variables from the FML file, or gives the agent the elements to choose from. It changes nothing.
 - `load_ig_package`: resets the engine and loads an IG package (`.tgz`) with its dependencies. The engine is shared by
   every VS Code window and every agent, so agents should ask before they call it.
 
