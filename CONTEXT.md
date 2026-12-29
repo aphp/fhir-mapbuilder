@@ -36,6 +36,10 @@ _Avoid_: Result QA
 One FHIRPath expression evaluated on a data file, with values for the map's variables: elements inferred from the rules of the map, or what the user gives. It runs no map and leaves no file, unlike a **validation run**.
 _Avoid_: FHIRPath run, expression test
 
+**Missing definition**:
+A StructureDefinition that a StructureMap declares as a source or a target and that is not in the loaded packages. It is blocking when it is the map's first source or first target: the transformation cannot start without it. A map that lacks only other ones may still run.
+_Avoid_: Missing profile, unknown structure, missing dependency (a package, not a definition)
+
 **Wrong result**:
 The extension reports a validation verdict or a transformation result that differs from what the engine should give for the same StructureMap and inputs: a false success, a false error or a wrong output, whatever the root cause (ours or Matchbox's). Crashes, hangs and UI problems are ordinary bugs.
 _Avoid_: Incorrect output, false positive
