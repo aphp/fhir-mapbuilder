@@ -1,5 +1,26 @@
 # Change Log
 
+## [1.14.0](https://github.com/aphp/fhir-mapbuilder/compare/v1.13.3...v1.14.0) (2026-12-29)
+
+
+### Features
+
+* **extension:** add a command to evaluate a FHIRPath expression ([94bef5f](https://github.com/aphp/fhir-mapbuilder/commit/94bef5fe9202c21da0248aacca11879d5b1176b5))
+* **extension:** offer to load the package of a missing definition ([a52acce](https://github.com/aphp/fhir-mapbuilder/commit/a52acce4364c59aec81d519a58c85420aae1b7f3)), refs [#377](https://github.com/aphp/fhir-mapbuilder/issues/377)
+* **extension:** pick the variables of a FHIRPath expression in a list ([b16f37e](https://github.com/aphp/fhir-mapbuilder/commit/b16f37e8ec1d637af71ba7c1177fba387a45a46b))
+* **extension:** report the findings on the transformation result ([90531d7](https://github.com/aphp/fhir-mapbuilder/commit/90531d78ba14ae54f553178579ef01654c548bb7))
+* **extension:** show what a FHIRPath evaluation works on ([282c7e0](https://github.com/aphp/fhir-mapbuilder/commit/282c7e087c40db1aa77e0534767954c394aafb42)), refs [#390](https://github.com/aphp/fhir-mapbuilder/issues/390)
+* **validation:** evaluate a FHIRPath expression on a data file ([56ab644](https://github.com/aphp/fhir-mapbuilder/commit/56ab644295116c934a62e233b6f0dd0cee3ed128))
+* **validation:** infer the variables of a FHIRPath expression ([5333c0e](https://github.com/aphp/fhir-mapbuilder/commit/5333c0e567e3f4ce686c9806f718ea6d4cbebc46))
+* **validation:** make the limits of a transformation configurable ([2201c68](https://github.com/aphp/fhir-mapbuilder/commit/2201c68f28a025d72a8b0fe1433517edacea243f))
+* **validation:** tell which definitions a failed map lacks ([d03837a](https://github.com/aphp/fhir-mapbuilder/commit/d03837afd8d2763bfabb76e387225404494142c0)), refs [#377](https://github.com/aphp/fhir-mapbuilder/issues/377)
+* **validation:** validate the transformation result of a run ([b49039b](https://github.com/aphp/fhir-mapbuilder/commit/b49039bb9164c7aafc3fce16a58fc6fc675b7c77))
+
+
+### Bug Fixes
+
+* **extension:** validate on the picked data file ([4a8f9d5](https://github.com/aphp/fhir-mapbuilder/commit/4a8f9d5b803eed077bf8b9412ce393b48797af12)), refs [#391](https://github.com/aphp/fhir-mapbuilder/issues/391)
+
 ## [1.13.3](https://github.com/aphp/fhir-mapbuilder/compare/v1.13.2...v1.13.3) (2026-12-28)
 
 
