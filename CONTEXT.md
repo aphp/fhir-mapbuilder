@@ -32,6 +32,10 @@ _Avoid_: QA, validation report
 The validator's findings on the transformation result of a **validation run**, with how much of the result could be checked. A checked result may still have errors.
 _Avoid_: Result QA
 
+**FHIRPath evaluation**:
+One FHIRPath expression evaluated on a data file, with values the user gives to the map's variables. It runs no map and leaves no file, unlike a **validation run**.
+_Avoid_: FHIRPath run, expression test
+
 **Wrong result**:
 The extension reports a validation verdict or a transformation result that differs from what the engine should give for the same StructureMap and inputs: a false success, a false error or a wrong output, whatever the root cause (ours or Matchbox's). Crashes, hangs and UI problems are ordinary bugs.
 _Avoid_: Incorrect output, false positive
