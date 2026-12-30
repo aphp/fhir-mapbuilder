@@ -6,7 +6,9 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 
-import fr.aphp.mapbuilder.service.MatchBoxService;
+import fr.aphp.mapbuilder.core.Engine;
+import fr.aphp.mapbuilder.core.FhirPathEvaluations;
+import fr.aphp.mapbuilder.core.ValidationRuns;
 import io.modelcontextprotocol.json.McpJsonDefaults;
 import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecification;
 import io.modelcontextprotocol.spec.McpError;
@@ -14,11 +16,12 @@ import io.modelcontextprotocol.spec.McpSchema;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-/** The failures the engine lets through as errors, not exceptions, on a mocked service. */
+/** The failures the engine lets through as errors, not exceptions, on a mocked core. */
 class AgentToolsTest {
 
-    private final MatchBoxService service = mock(MatchBoxService.class);
-    private final AgentTools tools = new AgentTools(service, McpJsonDefaults.getMapper());
+    private final ValidationRuns runs = mock(ValidationRuns.class);
+    private final AgentTools tools =
+            new AgentTools(runs, mock(FhirPathEvaluations.class), mock(Engine.class), McpJsonDefaults.getMapper());
 
     @Test
     void anErrorOfTheServer_isAProtocolError_withTheGenericMessageOnly() throws Exception {
@@ -29,7 +32,7 @@ class AgentToolsTest {
             new NoClassDefFoundError("org/hl7/fhir/Missing"),
             new StackOverflowError()
         }) {
-            doThrow(failure).when(service).run(anyString(), anyString(), anyString());
+            doThrow(failure).when(runs).run(anyString(), anyString(), anyString());
 
             assertThatThrownBy(() -> call("validate_structure_map", Map.of("source", "a", "data", "b", "output", "c")))
                     .as(failure.getClass().getSimpleName())

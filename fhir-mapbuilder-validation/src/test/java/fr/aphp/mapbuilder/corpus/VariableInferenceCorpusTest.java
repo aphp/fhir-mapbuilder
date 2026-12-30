@@ -11,12 +11,11 @@ import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import fr.aphp.mapbuilder.controller.MatchBoxController;
+import fr.aphp.mapbuilder.controller.TestControllers;
 import fr.aphp.mapbuilder.controller.ValidationServerProblems;
 import fr.aphp.mapbuilder.engine.EngineFactory;
 import fr.aphp.mapbuilder.engine.EngineHolder;
 import fr.aphp.mapbuilder.packages.TestPackages;
-import fr.aphp.mapbuilder.service.MatchBoxService;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -74,7 +73,7 @@ class VariableInferenceCorpusTest {
                 });
             }
         }
-        mockMvc = MockMvcBuilders.standaloneSetup(new MatchBoxController(new MatchBoxService(holder)))
+        mockMvc = MockMvcBuilders.standaloneSetup(TestControllers.on(holder))
                 .setControllerAdvice(new ValidationServerProblems())
                 .build();
     }

@@ -6,6 +6,7 @@ import fr.aphp.mapbuilder.core.model.ValidationError;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import org.hl7.fhir.r4.model.StructureMap;
 import org.hl7.fhir.utilities.validation.ValidationMessage;
 
@@ -28,6 +29,7 @@ class FakeEngine implements Engine {
     Validator onMap = map -> List.of();
     Validator onResult = result -> List.of();
     Transformer transformer = data -> data;
+    FhirPathEvaluation evaluation = new FhirPathEvaluation(List.of(), Map.of(), null);
 
     @Override
     public EngineSession open() {
@@ -50,6 +52,12 @@ class FakeEngine implements Engine {
             public String transform(String data, StructureMap map) throws TransformationError, DefinitionMissingError {
                 events.add("transform with " + map.getUrl());
                 return transformer.transform(data);
+            }
+
+            @Override
+            public FhirPathEvaluation evaluateFhirPath(FhirPathRequest request, String dataText, String fmlText) {
+                events.add("evaluate " + request.expression() + " on " + dataText + " with " + fmlText);
+                return evaluation;
             }
 
             @Override

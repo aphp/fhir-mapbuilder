@@ -21,7 +21,7 @@ import org.hl7.fhir.r4.model.StructureMap.StructureMapStructureComponent;
  * file, once its parsing has failed. Never before: the engine starts a transformation with the first source and the
  * first target only, so a map that lacks another one may well run.
  */
-public final class MissingDefinitions {
+final class MissingDefinitions {
 
     private MissingDefinitions() {}
 
@@ -51,7 +51,7 @@ public final class MissingDefinitions {
      * The definition of the {@code resourceType} of a data file, a name or a canonical URL, when no loaded one could be
      * it. Empty when the file is not JSON or gives no type: the failure then has another cause.
      */
-    public static Optional<MissingDefinition> ofData(MatchboxEngine engine, String data) {
+    static Optional<MissingDefinition> ofData(MatchboxEngine engine, String data) {
         return resourceType(data)
                 .filter(type -> engine.getContext().fetchResourcesByType(StructureDefinition.class).stream()
                         .noneMatch(definition -> defines(definition, type)))

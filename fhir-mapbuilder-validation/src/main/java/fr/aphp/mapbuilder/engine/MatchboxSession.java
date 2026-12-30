@@ -2,7 +2,11 @@ package fr.aphp.mapbuilder.engine;
 
 import ch.ahdis.matchbox.engine.MatchboxEngine;
 import fr.aphp.mapbuilder.core.EngineSession;
+import fr.aphp.mapbuilder.core.FhirPathEvaluation;
+import fr.aphp.mapbuilder.core.FhirPathRequest;
+import fr.aphp.mapbuilder.core.model.DataInvalidError;
 import fr.aphp.mapbuilder.core.model.DefinitionMissingError;
+import fr.aphp.mapbuilder.core.model.FhirPathError;
 import fr.aphp.mapbuilder.core.model.MissingDefinition;
 import fr.aphp.mapbuilder.core.model.ParsingError;
 import fr.aphp.mapbuilder.core.model.TransformationError;
@@ -13,9 +17,11 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import org.hl7.fhir.exceptions.FHIRException;
 import org.hl7.fhir.model.utilities.formats.FhirFormat;
 import org.hl7.fhir.r4.model.StructureMap;
+import org.hl7.fhir.services.elementmodel.Element;
 import org.hl7.fhir.services.fhirpath.FHIRLexer;
 import org.hl7.fhir.utilities.validation.ValidationMessage;
 
@@ -121,6 +127,37 @@ final class MatchboxSession implements EngineSession {
                 .map(property -> ". The " + property + " property of the validation server sets this limit.")
                 .orElse("");
         return new TransformationError(message + hint, exception);
+    }
+
+    @Override
+    public FhirPathEvaluation evaluateFhirPath(FhirPathRequest request, String dataText, String fmlText)
+            throws DataInvalidError, DefinitionMissingError, FhirPathError {
+        Element input = parseInput(dataText);
+        try {
+            return FhirPathEvaluator.evaluate(engine, input, request, fmlText);
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+    }
+
+    // As for a transformation, the definition behind the failure is looked up, never read from the engine's text
+    private Element parseInput(String data) throws DataInvalidError, DefinitionMissingError {
+        try {
+            return FhirPathEvaluator.parseData(engine, data);
+        } catch (DataInvalidError invalid) {
+            Optional<MissingDefinition> missing;
+            try {
+                missing = MissingDefinitions.ofData(engine, data);
+            } catch (RuntimeException lookupFailure) {
+                invalid.addSuppressed(lookupFailure);
+                throw invalid;
+            }
+            if (missing.isPresent()) {
+                // Without the engine's failure: it may quote the data, which must not reach the log (#376)
+                throw new DefinitionMissingError(List.of(missing.get()), null);
+            }
+            throw invalid;
+        }
     }
 
     @Override

@@ -1,4 +1,4 @@
-package fr.aphp.mapbuilder.service;
+package fr.aphp.mapbuilder.engine;
 
 import java.util.ArrayList;
 import java.util.IdentityHashMap;

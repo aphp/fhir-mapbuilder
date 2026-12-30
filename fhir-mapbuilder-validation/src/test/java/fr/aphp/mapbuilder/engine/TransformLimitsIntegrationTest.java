@@ -1,4 +1,4 @@
-package fr.aphp.mapbuilder.service;
+package fr.aphp.mapbuilder.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
@@ -6,10 +6,6 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import ch.ahdis.matchbox.engine.MatchboxEngine;
 import fr.aphp.mapbuilder.core.RunResult;
 import fr.aphp.mapbuilder.core.model.TransformationError;
-import fr.aphp.mapbuilder.engine.EngineFactory;
-import fr.aphp.mapbuilder.engine.EngineHolder;
-import fr.aphp.mapbuilder.engine.TransformLimits;
-import fr.aphp.mapbuilder.packages.TestPackages;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.stream.Collectors;
@@ -88,7 +84,7 @@ class TransformLimitsIntegrationTest {
                         .mapToObj("{\"fullUrl\":\"http://example.org/%d\"}"::formatted)
                         .collect(Collectors.joining(
                                 ",", "{\"resourceType\":\"Bundle\",\"type\":\"collection\",\"entry\":[", "]}")));
-        return new MatchBoxService(new EngineHolder(() -> engine, TestPackages.noSource()))
+        return TestEngines.runs(TestEngines.of(engine))
                 .run(map.toString(), data.toString(), tmp.resolve("out").toString());
     }
 }

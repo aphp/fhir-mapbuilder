@@ -1,12 +1,13 @@
-package fr.aphp.mapbuilder.service;
+package fr.aphp.mapbuilder.engine;
 
+import fr.aphp.mapbuilder.core.FhirPathRequest;
+import fr.aphp.mapbuilder.core.VariableType;
 import fr.aphp.mapbuilder.core.model.FhirPathError;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.regex.Pattern;
 import org.hl7.fhir.model.Base;
 import org.hl7.fhir.model.core.BooleanType;
@@ -42,21 +43,6 @@ final class FhirPathVariables {
     // A name the map defines may be the one of a standard constant (`resource`): written without its %, it is still the
     // variable of the map, so it needs a name of its own
     private static final String BARE_PREFIX = "map variable ";
-
-    private static final Map<String, Function<String, Base>> TYPES = Map.of(
-            "string", StringType::new,
-            "integer", IntegerType::new,
-            "decimal", DecimalType::new,
-            "boolean", value -> new BooleanType(matching(BOOLEAN, value)),
-            "date", DateType::new,
-            "dateTime", DateTimeType::new,
-            "time", value -> new TimeType(matching(TIME, value)),
-            "code", value -> new CodeType(matching(CODE, value)));
-
-    /** The types a value can have. */
-    static Set<String> types() {
-        return TYPES.keySet();
-    }
 
     private final VariableUses uses;
     private final Map<String, Bound> bound = new HashMap<>();
@@ -131,15 +117,27 @@ final class FhirPathVariables {
     }
 
     private static Base value(String name, FhirPathRequest.Variable variable) throws FhirPathError {
-        Function<String, Base> type = TYPES.get(variable.type());
-        if (type == null) {
-            throw new FhirPathError("The type of %" + name + " is not supported: " + variable.type() + ".", null);
-        }
+        VariableType type = VariableType.of(variable.type())
+                .orElseThrow(() -> new FhirPathError(
+                        "The type of %" + name + " is not supported: " + variable.type() + ".", null));
         try {
-            return type.apply(variable.value());
+            return value(type, variable.value());
         } catch (RuntimeException refused) {
             throw new FhirPathError("The value of %" + name + " is not a valid " + variable.type() + ".", refused);
         }
+    }
+
+    private static Base value(VariableType type, String text) {
+        return switch (type) {
+            case STRING -> new StringType(text);
+            case INTEGER -> new IntegerType(text);
+            case DECIMAL -> new DecimalType(text);
+            case BOOLEAN -> new BooleanType(matching(BOOLEAN, text));
+            case DATE -> new DateType(text);
+            case DATE_TIME -> new DateTimeType(text);
+            case TIME -> new TimeType(matching(TIME, text));
+            case CODE -> new CodeType(matching(CODE, text));
+        };
     }
 
     private static String matching(Pattern pattern, String value) {

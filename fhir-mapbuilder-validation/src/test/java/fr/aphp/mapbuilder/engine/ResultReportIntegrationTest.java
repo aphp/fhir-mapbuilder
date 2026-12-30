@@ -1,4 +1,4 @@
-package fr.aphp.mapbuilder.service;
+package fr.aphp.mapbuilder.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -14,10 +14,8 @@ import ch.ahdis.matchbox.engine.MatchboxEngine;
 import com.jayway.jsonpath.JsonPath;
 import fr.aphp.mapbuilder.core.ResultReport;
 import fr.aphp.mapbuilder.core.RunResult;
+import fr.aphp.mapbuilder.core.ValidationRuns;
 import fr.aphp.mapbuilder.core.model.TransformationError;
-import fr.aphp.mapbuilder.engine.EngineFactory;
-import fr.aphp.mapbuilder.engine.EngineHolder;
-import fr.aphp.mapbuilder.packages.TestPackages;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -160,7 +158,7 @@ class ResultReportIntegrationTest {
         Path data = Files.writeString(tmp.resolve("data.json"), "not JSON");
         Path out = tmp.resolve("out");
 
-        assertThatThrownBy(() -> service(engine).run(map.toString(), data.toString(), out.toString()))
+        assertThatThrownBy(() -> runs(engine).run(map.toString(), data.toString(), out.toString()))
                 .isInstanceOf(TransformationError.class);
 
         try (var files = Files.list(out)) {
@@ -180,12 +178,12 @@ class ResultReportIntegrationTest {
         Path map = Files.writeString(tmp.resolve("map.fml"), MAP.formatted(rule));
         Path data = Files.writeString(
                 tmp.resolve("data.json"), "{\"resourceType\":\"Patient\",\"id\":\"p1\",\"gender\":\"female\"}");
-        return service(engine)
+        return runs(engine)
                 .run(map.toString(), data.toString(), tmp.resolve("out").toString());
     }
 
-    private static MatchBoxService service(MatchboxEngine engine) {
-        return new MatchBoxService(new EngineHolder(() -> engine, TestPackages.noSource()));
+    private static ValidationRuns runs(MatchboxEngine engine) {
+        return TestEngines.runs(TestEngines.of(engine));
     }
 
     private static List<ValidationMessage> errors(RunResult run) {

@@ -6,8 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import fr.aphp.mapbuilder.service.MatchBoxService;
-import fr.aphp.mapbuilder.service.TestServices;
+import fr.aphp.mapbuilder.engine.TestEngines;
 import java.nio.file.Path;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -31,9 +30,8 @@ class MatchBoxControllerParseIntegrationTest {
 
     @BeforeAll
     void setUp() {
-        MatchBoxService service = TestServices.onAnR4Engine();
-        mockMvc =
-                MockMvcBuilders.standaloneSetup(new MatchBoxController(service)).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(TestControllers.on(TestEngines.r4()))
+                .build();
     }
 
     @Test

@@ -1,12 +1,15 @@
 package fr.aphp.mapbuilder.mcp;
 
+import fr.aphp.mapbuilder.core.Engine;
+import fr.aphp.mapbuilder.core.FhirPathEvaluations;
+import fr.aphp.mapbuilder.core.FhirPathJson;
+import fr.aphp.mapbuilder.core.FhirPathRequest;
 import fr.aphp.mapbuilder.core.PackageLoadJson;
 import fr.aphp.mapbuilder.core.ResultReport;
 import fr.aphp.mapbuilder.core.RunJson;
 import fr.aphp.mapbuilder.core.RunResult;
+import fr.aphp.mapbuilder.core.ValidationRuns;
 import fr.aphp.mapbuilder.problems.ValidationServerProblem;
-import fr.aphp.mapbuilder.service.FhirPathRequest;
-import fr.aphp.mapbuilder.service.MatchBoxService;
 import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.json.TypeRef;
 import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecification;
@@ -33,11 +36,15 @@ public final class AgentTools {
 
     private static final TypeRef<Map<String, Object>> OBJECT = new TypeRef<>() {};
 
-    private final MatchBoxService service;
+    private final ValidationRuns runs;
+    private final FhirPathEvaluations evaluations;
+    private final Engine engine;
     private final McpJsonMapper json;
 
-    public AgentTools(MatchBoxService service, McpJsonMapper json) {
-        this.service = service;
+    public AgentTools(ValidationRuns runs, FhirPathEvaluations evaluations, Engine engine, McpJsonMapper json) {
+        this.runs = runs;
+        this.evaluations = evaluations;
+        this.engine = engine;
         this.json = json;
     }
 
@@ -62,7 +69,7 @@ public final class AgentTools {
         return new SyncToolSpecification(
                 tool,
                 (context, request) -> answer(() -> {
-                    String structureMap = new JsonParser().composeString(service.parse(argument(request, "source")));
+                    String structureMap = new JsonParser().composeString(runs.parse(argument(request, "source")));
                     return json.readValue(structureMap, OBJECT);
                 }));
     }
@@ -110,7 +117,7 @@ public final class AgentTools {
         return new SyncToolSpecification(
                 tool,
                 (context, request) -> answer(() -> {
-                    RunResult run = service.run(
+                    RunResult run = runs.run(
                             argument(request, "source"), argument(request, "data"), argument(request, "output"));
                     return json.readValue(RunJson.of(run), OBJECT);
                 }));
@@ -221,7 +228,8 @@ public final class AgentTools {
         return new SyncToolSpecification(
                 tool,
                 (context, request) -> answer(() -> json.readValue(
-                        service.evaluateFhirPath(json.convertValue(request.arguments(), FhirPathRequest.class)),
+                        FhirPathJson.of(
+                                evaluations.evaluate(json.convertValue(request.arguments(), FhirPathRequest.class))),
                         OBJECT)));
     }
 
@@ -248,8 +256,8 @@ public final class AgentTools {
                 .build();
         return new SyncToolSpecification(
                 tool,
-                (context, request) -> answer(() -> json.readValue(
-                        PackageLoadJson.of(service.resetAndLoadEngine(argument(request, "path"))), OBJECT)));
+                (context, request) -> answer(() ->
+                        json.readValue(PackageLoadJson.of(engine.loadPackage(argument(request, "path"))), OBJECT)));
     }
 
     @FunctionalInterface

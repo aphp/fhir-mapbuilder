@@ -1,4 +1,4 @@
-package fr.aphp.mapbuilder.service;
+package fr.aphp.mapbuilder.engine;
 
 /** The map given with a FHIRPath expression cannot be used: the message says why, and the evaluation goes on (#382). */
 final class MapNotUsedException extends Exception {

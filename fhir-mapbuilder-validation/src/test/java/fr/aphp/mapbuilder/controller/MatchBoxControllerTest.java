@@ -9,11 +9,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import fr.aphp.mapbuilder.core.Engine;
+import fr.aphp.mapbuilder.core.FhirPathEvaluations;
 import fr.aphp.mapbuilder.core.MissingPackage;
 import fr.aphp.mapbuilder.core.PackageId;
 import fr.aphp.mapbuilder.core.PackageLoad;
 import fr.aphp.mapbuilder.core.ResultReport;
 import fr.aphp.mapbuilder.core.RunResult;
+import fr.aphp.mapbuilder.core.ValidationRuns;
 import fr.aphp.mapbuilder.core.model.DefinitionMissingError;
 import fr.aphp.mapbuilder.core.model.FileUnreadableError;
 import fr.aphp.mapbuilder.core.model.MissingDefinition;
@@ -21,7 +24,6 @@ import fr.aphp.mapbuilder.core.model.PackageUnloadableError;
 import fr.aphp.mapbuilder.core.model.ParsingError;
 import fr.aphp.mapbuilder.core.model.TransformationError;
 import fr.aphp.mapbuilder.core.model.ValidationError;
-import fr.aphp.mapbuilder.service.MatchBoxService;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
@@ -39,8 +41,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
- * Teste les codes HTTP et le mapping d'erreurs des endpoints, pas la logique de
- * {@link MatchBoxService} (mocké).
+ * Teste les codes HTTP et le mapping d'erreurs des endpoints, pas la logique du
+ * cœur (mocké).
  */
 @WebMvcTest(MatchBoxController.class)
 @AutoConfigureMockMvc(addFilters = false) // authentication is covered by ApiTokenAuthenticationTest
@@ -50,7 +52,13 @@ class MatchBoxControllerTest {
     private MockMvc mockMvc;
 
     @MockitoBean
-    private MatchBoxService matchBoxService;
+    private ValidationRuns runs;
+
+    @MockitoBean
+    private FhirPathEvaluations evaluations;
+
+    @MockitoBean
+    private Engine engine;
 
     // ---- /api/matchbox/validate -------------------------------------------------
 
@@ -60,7 +68,7 @@ class MatchBoxControllerTest {
                 .setLevel(ValidationMessage.IssueSeverity.ERROR)
                 .setLocation("Patient.gender")
                 .setMessage("Code non trouvé");
-        when(matchBoxService.run("map.fml", "data.json", "out"))
+        when(runs.run("map.fml", "data.json", "out"))
                 .thenReturn(new RunResult(
                         new StructureMap(),
                         "{\"resourceType\":\"Patient\",\"multipleBirthInteger\":2}",
@@ -89,7 +97,7 @@ class MatchBoxControllerTest {
     @Test
     void validate_answers500WithAnInternalProblem_whenTheValidationEngineFails() throws Exception {
         // A failing validation is an engine failure: the map's own findings go to qa.json, not to an error
-        when(matchBoxService.run(anyString(), anyString(), anyString()))
+        when(runs.run(anyString(), anyString(), anyString()))
                 .thenThrow(new ValidationError("engine exploded", new IllegalStateException()));
 
         expectInternalProblem(performValidate()).andExpect(content().string(not(containsString("engine exploded"))));
@@ -97,7 +105,7 @@ class MatchBoxControllerTest {
 
     @Test
     void validate_answers422WithATransformationProblem_whenTheEngineCannotTransformTheData() throws Exception {
-        when(matchBoxService.run(anyString(), anyString(), anyString()))
+        when(runs.run(anyString(), anyString(), anyString()))
                 .thenThrow(new TransformationError("Rule \"r1\": no source", new IllegalStateException()));
 
         performValidate()
@@ -111,7 +119,7 @@ class MatchBoxControllerTest {
 
     @Test
     void validate_answers422WithTheMissingDefinitions_theBlockingOneFirst() throws Exception {
-        when(matchBoxService.run(anyString(), anyString(), anyString()))
+        when(runs.run(anyString(), anyString(), anyString()))
                 .thenThrow(new DefinitionMissingError(
                         List.of(
                                 new MissingDefinition("http://example.org/A", "source"),
@@ -140,14 +148,14 @@ class MatchBoxControllerTest {
 
     @Test
     void validate_answers500WithAnInternalProblem_whenTheOutputFolderCannotBeCreated() throws Exception {
-        when(matchBoxService.run(anyString(), anyString(), anyString())).thenThrow(new IOException("disk full"));
+        when(runs.run(anyString(), anyString(), anyString())).thenThrow(new IOException("disk full"));
 
         expectInternalProblem(performValidate()).andExpect(content().string(not(containsString("disk full"))));
     }
 
     @Test
     void validate_answers500WithAnInternalProblem_whenWritingTheResultFails() throws Exception {
-        when(matchBoxService.run(anyString(), anyString(), anyString())).thenThrow(new IOException("io boom"));
+        when(runs.run(anyString(), anyString(), anyString())).thenThrow(new IOException("io boom"));
 
         expectInternalProblem(performValidate()).andExpect(content().string(not(containsString("io boom"))));
     }
@@ -171,7 +179,7 @@ class MatchBoxControllerTest {
     @Test
     void parse_answers500WithAnInternalProblem_whenTheEngineCannotReadDuringTheParse() throws Exception {
         // The service turns an engine read failure into an UncheckedIOException: a server failure, not a map error
-        when(matchBoxService.parse(anyString())).thenThrow(new UncheckedIOException(new IOException("io boom")));
+        when(runs.parse(anyString())).thenThrow(new UncheckedIOException(new IOException("io boom")));
 
         expectInternalProblem(mockMvc.perform(get("/api/matchbox/parse").param("source", "map.fml")))
                 .andExpect(content().string(not(containsString("io boom"))));
@@ -182,7 +190,7 @@ class MatchBoxControllerTest {
         StructureMap map = new StructureMap();
         map.setUrl("http://example.org/StructureMap/tiny");
         map.addGroup().setName("Tiny");
-        when(matchBoxService.parse(anyString())).thenReturn(map);
+        when(runs.parse(anyString())).thenReturn(map);
 
         mockMvc.perform(get("/api/matchbox/parse").param("source", "map.fml"))
                 .andExpect(status().isOk())
@@ -194,7 +202,7 @@ class MatchBoxControllerTest {
 
     @Test
     void parse_answers422WithAnFmlSyntaxProblem_whenTheParserRejectsTheMap() throws Exception {
-        when(matchBoxService.parse(anyString()))
+        when(runs.parse(anyString()))
                 .thenThrow(new ParsingError(
                         "Error during parsing process: Error @7, 18: Found \"tgt\" expecting \";\"",
                         "Found \"tgt\" expecting \";\"",
@@ -214,7 +222,7 @@ class MatchBoxControllerTest {
 
     @Test
     void parse_leavesThePositionOut_whenTheParserGivesNone() throws Exception {
-        when(matchBoxService.parse(anyString()))
+        when(runs.parse(anyString()))
                 .thenThrow(new ParsingError("Error during parsing process: boom", "boom", null, null, null));
 
         mockMvc.perform(get("/api/matchbox/parse").param("source", "map.fml"))
@@ -226,7 +234,7 @@ class MatchBoxControllerTest {
 
     @Test
     void parse_answers500WithAFileUnreadableProblem_withoutThePath() throws Exception {
-        when(matchBoxService.parse(anyString()))
+        when(runs.parse(anyString()))
                 .thenThrow(new FileUnreadableError(
                         "The FML file could not be read. See the validation server logs.",
                         new java.nio.file.NoSuchFileException("/home/alice/secret.fml")));
@@ -243,7 +251,7 @@ class MatchBoxControllerTest {
     @Test
     void parse_keepsSpringsOwnStatus_forASpringErrorThatIsNotAnErrorResponse() throws Exception {
         // TypeMismatchException is resolved to 400 by Spring; the catch-all must not turn it into a 500 "internal"
-        when(matchBoxService.parse(anyString()))
+        when(runs.parse(anyString()))
                 .thenThrow(new org.springframework.beans.TypeMismatchException("abc", Integer.class));
 
         mockMvc.perform(get("/api/matchbox/parse").param("source", "map.fml"))
@@ -260,7 +268,7 @@ class MatchBoxControllerTest {
 
     @Test
     void resetAndLoadEngine_answersTheLoadedAndTheMissingPackages() throws Exception {
-        when(matchBoxService.resetAndLoadEngine("ig.tgz"))
+        when(engine.loadPackage("ig.tgz"))
                 .thenReturn(new PackageLoad(
                         List.of(new PackageId("aphp.fhir.fr.dm", "0.1.0"), new PackageId("hl7.fhir.fr.core", "2.1.0")),
                         List.of(new MissingPackage(new PackageId("aphp.fhir.fr.edsh", "dev"), "Not found."))));
@@ -276,7 +284,7 @@ class MatchBoxControllerTest {
 
     @Test
     void resetAndLoadEngine_answers500WithAPackageUnloadableProblem_whenTheIgPackageCannotBeLoaded() throws Exception {
-        when(matchBoxService.resetAndLoadEngine(anyString()))
+        when(engine.loadPackage(anyString()))
                 .thenThrow(new PackageUnloadableError(
                         "The IG package could not be loaded. See the validation server logs.",
                         new IOException("/home/alice/ig/package.tgz is not a gzip")));
@@ -300,7 +308,7 @@ class MatchBoxControllerTest {
 
     @Test
     void validate_hidesUnexpectedExceptionDetails_fromTheResponse() throws Exception {
-        when(matchBoxService.run(anyString(), anyString(), anyString()))
+        when(runs.run(anyString(), anyString(), anyString()))
                 .thenThrow(new IllegalStateException("/home/alice/secret.key is unreadable"));
 
         expectInternalProblem(performValidate()).andExpect(content().string(not(containsString("secret.key"))));
@@ -308,7 +316,7 @@ class MatchBoxControllerTest {
 
     @Test
     void parse_hidesUnexpectedExceptionDetails_fromTheResponse() throws Exception {
-        when(matchBoxService.parse(anyString())).thenThrow(new IllegalStateException("/home/alice/secret.key"));
+        when(runs.parse(anyString())).thenThrow(new IllegalStateException("/home/alice/secret.key"));
 
         expectInternalProblem(mockMvc.perform(get("/api/matchbox/parse").param("source", "map.fml")))
                 .andExpect(content().string(not(containsString("secret.key"))));

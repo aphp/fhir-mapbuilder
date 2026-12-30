@@ -1,4 +1,4 @@
-package fr.aphp.mapbuilder.service;
+package fr.aphp.mapbuilder.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -6,6 +6,7 @@ import com.jayway.jsonpath.JsonPath;
 import fr.aphp.mapbuilder.core.FileUtils;
 import fr.aphp.mapbuilder.core.PackageId;
 import fr.aphp.mapbuilder.core.RunResult;
+import fr.aphp.mapbuilder.core.ValidationRuns;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -27,11 +28,11 @@ import org.junit.jupiter.api.io.TempDir;
  * ConceptMap, of the core packages and of the IG packages alike: {@code translate()} could not
  * find the IG's ConceptMap and the StructureMap QA reported the core ValueSets as not found.
  * matchbox-engine fixed it in 5.0.0 ({@code LazyTerminologyLoader}). This test replays the
- * reproduction of the issue through {@link MatchBoxService}; it only fails on Windows, so run it
+ * reproduction of the issue through {@link ValidationRuns}; it only fails on Windows, so run it
  * there ({@code mvn verify}) after any change to the matchbox version.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class MatchBoxServiceTerminologyIntegrationTest {
+class TerminologyIntegrationTest {
 
     private static final String PACKAGE_FOLDER = "integration/terminology-package/";
     private static final List<String> PACKAGE_FILES = List.of("package.json", ".index.json", "ConceptMap-gender.json");
@@ -39,7 +40,7 @@ class MatchBoxServiceTerminologyIntegrationTest {
     @TempDir
     static Path workDir;
 
-    private MatchBoxService service;
+    private ValidationRuns runs;
     private String fml;
     private String inputJson;
 
@@ -49,8 +50,9 @@ class MatchBoxServiceTerminologyIntegrationTest {
         fml = copyResource("integration/translate.map", workDir.resolve("translate.map"));
         inputJson = copyResource("integration/input.json", workDir.resolve("input.json"));
 
-        service = TestServices.onAnR4Engine();
-        assertThat(service.resetAndLoadEngine(tgz.toString()).loaded())
+        EngineHolder engine = TestEngines.r4();
+        runs = TestEngines.runs(engine);
+        assertThat(engine.loadPackage(tgz.toString()).loaded())
                 .containsExactly(new PackageId("aphp.test.terminology", "0.1.0"));
     }
 
@@ -58,7 +60,7 @@ class MatchBoxServiceTerminologyIntegrationTest {
     void run_translatesWithAConceptMapOfTheLoadedPackage() throws Exception {
         Path out = Files.createDirectories(workDir.resolve("transform"));
 
-        String result = service.run(fml, inputJson, out.toString()).transformationResult();
+        String result = runs.run(fml, inputJson, out.toString()).transformationResult();
 
         assertThat((String) JsonPath.read(result, "$.id")).isEqualTo("pat1");
         // the ConceptMap maps female -> male: only a resolved ConceptMap gives "male"
@@ -69,7 +71,7 @@ class MatchBoxServiceTerminologyIntegrationTest {
     void run_validatesWithTheCoreValueSets() throws Exception {
         Path out = Files.createDirectories(workDir.resolve("validate"));
 
-        RunResult run = service.run(fml, inputJson, out.toString());
+        RunResult run = runs.run(fml, inputJson, out.toString());
 
         assertThat(FileUtils.serializeListObject(run.qualityReport()))
                 .doesNotContainPattern("ValueSet 'http://hl7.org/fhir/ValueSet/[^']*' not found");
