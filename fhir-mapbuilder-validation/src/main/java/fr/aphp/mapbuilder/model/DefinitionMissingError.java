@@ -3,10 +3,11 @@ package fr.aphp.mapbuilder.model;
 import java.util.List;
 
 /**
- * A transformation failed, and the first source or the first target structure of the map is not in the loaded packages:
- * a domain error, shown to the user (ADR 0008, #377).
+ * A transformation failed, and the first source or the first target structure of the map is not in the loaded packages,
+ * or the data file of a FHIRPath evaluation is of a type that is not: a domain error, shown to the user (ADR 0008, #377).
  *
- * <p>The message is ours and names the blocking definition; the engine's failure is the cause, for the log.
+ * <p>The message is ours and names the blocking definition; the engine's failure is the cause, for the log. A FHIRPath
+ * evaluation gives none, since it may quote the data.
  */
 public class DefinitionMissingError extends Exception {
     // An array: an exception is serializable, a List may not be

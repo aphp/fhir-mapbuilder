@@ -3,9 +3,9 @@ package fr.aphp.mapbuilder.model;
 import java.io.Serializable;
 
 /**
- * A StructureDefinition a map declares in {@code uses} that is not in the loaded packages.
+ * A StructureDefinition that is not in the loaded packages: one a map declares in {@code uses}, or the type of a data file.
  *
- * @param url its canonical URL, as the map writes it
- * @param mode {@code source} or {@code target}
+ * @param url its canonical URL, as the map writes it, or the {@code resourceType} of the data file, which may be a name
+ * @param mode {@code source} or {@code target}; {@code source} for a data file
  */
 public record MissingDefinition(String url, String mode) implements Serializable {}

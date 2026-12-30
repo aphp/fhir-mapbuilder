@@ -23,6 +23,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import org.hl7.fhir.exceptions.FHIRException;
 import org.hl7.fhir.model.utilities.formats.FhirFormat;
 import org.hl7.fhir.r4.formats.JsonParser;
@@ -237,14 +238,33 @@ public class MatchBoxService {
      * {@code {"items":[...],"variables":{...}}}.
      */
     public String evaluateFhirPath(FhirPathRequest request)
-            throws FileUnreadableError, DataInvalidError, FhirPathError, IOException {
+            throws FileUnreadableError, DataInvalidError, DefinitionMissingError, FhirPathError, IOException {
         log.info("Start FHIRPath evaluation");
         String data = readData(request.data());
         String fml = request.source() == null ? null : readFml(request.source());
         // Held for both operations: they must see the same engine
         try (EngineHolder.Hold held = engineHolder.hold()) {
-            Element input = engineHolder.withEngine(engine -> FhirPathEvaluator.parseData(engine, data));
-            return evaluate(request, input, fml);
+            return evaluate(request, parseInput(data), fml);
+        }
+    }
+
+    // As for a transformation, the definition behind the failure is looked up, never read from the engine's text
+    private Element parseInput(String data) throws DataInvalidError, DefinitionMissingError {
+        try {
+            return engineHolder.withEngine(engine -> FhirPathEvaluator.parseData(engine, data));
+        } catch (DataInvalidError invalid) {
+            Optional<MissingDefinition> missing;
+            try {
+                missing = engineHolder.withEngine(engine -> MissingDefinitions.ofData(engine, data));
+            } catch (RuntimeException lookupFailure) {
+                invalid.addSuppressed(lookupFailure);
+                throw invalid;
+            }
+            if (missing.isPresent()) {
+                // Without the engine's failure: it may quote the data, which must not reach the log (#376)
+                throw new DefinitionMissingError(List.of(missing.get()), null);
+            }
+            throw invalid;
         }
     }
 
