@@ -9,8 +9,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import fr.aphp.mapbuilder.config.ApiTokenFilter;
+import fr.aphp.mapbuilder.core.Engine;
+import fr.aphp.mapbuilder.core.FhirPathEvaluations;
+import fr.aphp.mapbuilder.core.ValidationRuns;
 import fr.aphp.mapbuilder.engine.EngineHolder;
-import fr.aphp.mapbuilder.service.MatchBoxService;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.hl7.fhir.r4.model.StructureMap;
@@ -44,7 +46,10 @@ class ApiTokenAuthenticationTest {
     private MockMvc mockMvc;
 
     @MockitoBean
-    private MatchBoxService matchBoxService;
+    private ValidationRuns runs;
+
+    @MockitoBean
+    private FhirPathEvaluations evaluations;
 
     @MockitoBean
     private EngineHolder engineHolder;
@@ -87,7 +92,7 @@ class ApiTokenAuthenticationTest {
 
     @Test
     void api_returns200_whenTokenIsCorrect() throws Exception {
-        Mockito.when(matchBoxService.parse("map.fml")).thenReturn(new StructureMap());
+        Mockito.when(runs.parse("map.fml")).thenReturn(new StructureMap());
 
         mockMvc.perform(get("/api/matchbox/parse").param("source", "map.fml").header(HEADER, "secret-token"))
                 .andExpect(status().isOk());
@@ -121,10 +126,11 @@ class ApiTokenAuthenticationTest {
 
     @Test
     void generatedToken_isLoggedOnce_andAuthenticatesRequests(CapturedOutput output) throws Exception {
-        MatchBoxService service = Mockito.mock(MatchBoxService.class);
-        Mockito.when(service.parse("map.fml")).thenReturn(new StructureMap());
+        ValidationRuns parser = Mockito.mock(ValidationRuns.class);
+        Mockito.when(parser.parse("map.fml")).thenReturn(new StructureMap());
         MockMvc standalone = MockMvcBuilders.standaloneSetup(
-                        new MatchBoxController(service),
+                        new MatchBoxController(
+                                parser, Mockito.mock(FhirPathEvaluations.class), Mockito.mock(Engine.class)),
                         new ShutdownController(Mockito.mock(ConfigurableApplicationContext.class)))
                 .addFilters(new ApiTokenFilter(""))
                 .build();

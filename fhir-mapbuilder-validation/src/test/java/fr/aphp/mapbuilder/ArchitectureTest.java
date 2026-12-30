@@ -36,10 +36,9 @@ class ArchitectureTest {
 
     @Test
     void onlyTheEngineAdapter_usesMatchbox() {
-        // "service" is an exception until the FHIRPath evaluation moves behind the engine port (#402)
         noClasses()
                 .that()
-                .resideOutsideOfPackages("fr.aphp.mapbuilder.engine..", "fr.aphp.mapbuilder.service..")
+                .resideOutsideOfPackage("fr.aphp.mapbuilder.engine..")
                 .should()
                 .dependOnClassesThat()
                 .resideInAPackage("ch.ahdis.matchbox..")

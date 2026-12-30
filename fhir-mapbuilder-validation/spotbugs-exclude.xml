@@ -9,8 +9,8 @@
 
     <!-- Dépendances injectées par le conteneur Spring (singletons gérés).
          Une copie défensive n'aurait aucun sens : EngineHolder (le détenteur du
-         moteur, partagé par HealthController, MatchBoxService et StartupLoad) /
-         ConfigurableApplicationContext / FilesystemPackageCacheManager sont des
+         moteur, partagé par HealthController, MatchBoxController, AgentTools et
+         StartupLoad) / ConfigurableApplicationContext / FilesystemPackageCacheManager sont des
          singletons Spring, injectés par constructeur, non clonables. Motif
          standard sur du code à injection par constructeur. AgentTools reçoit
          de même le mapper JSON partagé du SDK MCP (2026-12-08, #338). -->
@@ -23,7 +23,6 @@
             <Class name="fr.aphp.mapbuilder.controller.ShutdownController"/>
             <Class name="fr.aphp.mapbuilder.engine.StartupLoad"/>
             <Class name="fr.aphp.mapbuilder.mcp.AgentTools"/>
-            <Class name="fr.aphp.mapbuilder.service.MatchBoxService"/>
         </Or>
     </Match>
 

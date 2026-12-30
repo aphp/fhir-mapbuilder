@@ -1,6 +1,8 @@
 package fr.aphp.mapbuilder.core;
 
+import fr.aphp.mapbuilder.core.model.DataInvalidError;
 import fr.aphp.mapbuilder.core.model.DefinitionMissingError;
+import fr.aphp.mapbuilder.core.model.FhirPathError;
 import fr.aphp.mapbuilder.core.model.ParsingError;
 import fr.aphp.mapbuilder.core.model.TransformationError;
 import fr.aphp.mapbuilder.core.model.ValidationError;
@@ -27,6 +29,20 @@ public interface EngineSession extends AutoCloseable {
 
     /** The data transformed with a map that this engine has parsed, as JSON. */
     String transform(String data, StructureMap map) throws TransformationError, DefinitionMissingError;
+
+    /**
+     * What an expression gives on the input resource (#376). Its values are complete: none of them needs the engine once
+     * the session is closed.
+     *
+     * @param request the expression, its variables and the group it comes from; the files it names are given as texts
+     * @param dataText the text of the data file, in JSON
+     * @param fmlText the text of the map the expression comes from, or {@code null}: the variables without a value are
+     *     inferred from it (#382). Unlike {@link #parse}, it does not register the map
+     * @throws DefinitionMissingError when the type of the data is not in the loaded packages; without a cause, as the
+     *     engine's failure may quote the data, which must not reach the log
+     */
+    FhirPathEvaluation evaluateFhirPath(FhirPathRequest request, String dataText, String fmlText)
+            throws DataInvalidError, DefinitionMissingError, FhirPathError;
 
     @Override
     void close();

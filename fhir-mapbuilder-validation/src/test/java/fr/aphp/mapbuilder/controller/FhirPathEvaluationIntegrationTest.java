@@ -15,7 +15,6 @@ import com.google.gson.Gson;
 import fr.aphp.mapbuilder.engine.EngineFactory;
 import fr.aphp.mapbuilder.engine.EngineHolder;
 import fr.aphp.mapbuilder.packages.TestPackages;
-import fr.aphp.mapbuilder.service.MatchBoxService;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -80,7 +79,7 @@ class FhirPathEvaluationIntegrationTest {
                 });
             }
         }
-        mockMvc = MockMvcBuilders.standaloneSetup(new MatchBoxController(new MatchBoxService(holder)))
+        mockMvc = MockMvcBuilders.standaloneSetup(TestControllers.on(holder))
                 .setControllerAdvice(new ValidationServerProblems())
                 .build();
     }

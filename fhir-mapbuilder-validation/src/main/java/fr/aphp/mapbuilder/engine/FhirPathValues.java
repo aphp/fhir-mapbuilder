@@ -1,17 +1,19 @@
-package fr.aphp.mapbuilder.service;
+package fr.aphp.mapbuilder.engine;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
+import fr.aphp.mapbuilder.core.FhirPathEvaluation;
+import fr.aphp.mapbuilder.core.FhirPathEvaluation.Item;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.apache.commons.lang3.StringUtils;
@@ -22,53 +24,28 @@ import org.hl7.fhir.services.context.IWorkerContext;
 import org.hl7.fhir.services.elementmodel.Element;
 import org.hl7.fhir.services.fhirpath.FHIRPathUtilityClasses.ClassTypeInfo;
 
-/** The items of a FHIRPath evaluation as JSON: the one answer of the REST API and of the agent tool (#376). */
-final class FhirPathJson {
+/** The engine's FHIRPath values as those of the core, which need no engine: each one as FHIR JSON (#376). */
+final class FhirPathValues {
 
     private static final String RESOURCE_TYPE = "resourceType";
 
-    private static final Gson GSON =
-            new GsonBuilder().disableHtmlEscaping().serializeNulls().create();
+    private FhirPathValues() {}
 
-    private FhirPathJson() {}
-
-    /**
-     * {@code {"items":[{"type","path","value"}],"variables":{"<name>":{"type","path"}}}}, without {@code path} for a
-     * computed value. A variable that is not an element of the data file has a {@code value} instead of a {@code path}
-     * (#382). {@code mapNotUsed} says why the map could not be used, when one was given.
-     */
-    static String of(
+    static FhirPathEvaluation of(
             List<Base> items, Map<String, FhirPathVariables.Bound> variables, String mapNotUsed, IWorkerContext context)
             throws IOException {
-        JsonArray array = new JsonArray();
+        List<Item> found = new ArrayList<>();
         for (Base item : items) {
-            JsonObject json = new JsonObject();
-            json.addProperty("type", item.fhirType());
-            if (item instanceof Element element && element.getPath() != null) {
-                json.addProperty("path", element.getPath());
-            }
-            json.add("value", value(item, context));
-            array.add(json);
+            String path = item instanceof Element element ? element.getPath() : null;
+            found.add(new Item(item.fhirType(), path, value(item, context)));
         }
-        JsonObject answer = new JsonObject();
-        answer.add("items", array);
-        JsonObject used = new JsonObject();
+        Map<String, Item> used = new LinkedHashMap<>();
         for (Map.Entry<String, FhirPathVariables.Bound> variable : variables.entrySet()) {
             Base value = variable.getValue().value();
-            JsonObject json = new JsonObject();
-            json.addProperty("type", value.fhirType());
-            if (variable.getValue().path() == null) {
-                json.add("value", value(value, context));
-            } else {
-                json.addProperty("path", variable.getValue().path());
-            }
-            used.add(variable.getKey(), json);
+            String path = variable.getValue().path();
+            used.put(variable.getKey(), new Item(value.fhirType(), path, path == null ? value(value, context) : null));
         }
-        answer.add("variables", used);
-        if (mapNotUsed != null) {
-            answer.addProperty("mapNotUsed", mapNotUsed);
-        }
-        return GSON.toJson(answer);
+        return new FhirPathEvaluation(found, used, mapNotUsed);
     }
 
     private static JsonElement value(Base item, IWorkerContext context) throws IOException {

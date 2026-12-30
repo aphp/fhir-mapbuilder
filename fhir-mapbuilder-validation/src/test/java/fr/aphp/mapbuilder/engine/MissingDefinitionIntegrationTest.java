@@ -1,10 +1,14 @@
-package fr.aphp.mapbuilder.service;
+package fr.aphp.mapbuilder.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
+import fr.aphp.mapbuilder.core.FhirPathEvaluations;
+import fr.aphp.mapbuilder.core.FhirPathJson;
+import fr.aphp.mapbuilder.core.FhirPathRequest;
 import fr.aphp.mapbuilder.core.RunResult;
+import fr.aphp.mapbuilder.core.ValidationRuns;
 import fr.aphp.mapbuilder.core.model.DefinitionMissingError;
 import fr.aphp.mapbuilder.core.model.MissingDefinition;
 import fr.aphp.mapbuilder.core.model.TransformationError;
@@ -27,14 +31,14 @@ class MissingDefinitionIntegrationTest {
     // The engine refuses it: a Patient has no such property
     private static final String BROKEN = "src.id as i -> tgt.nothing = i \"broken\";";
 
-    private static MatchBoxService service;
+    private static ValidationRuns runs;
 
     @TempDir
     Path tmp;
 
     @BeforeAll
     static void startTheEngine() {
-        service = TestServices.onAnR4Engine();
+        runs = TestEngines.runs(TestEngines.r4());
     }
 
     @Test
@@ -84,7 +88,8 @@ class MissingDefinitionIntegrationTest {
     @Test
     void aFhirPathEvaluation_namesTheLogicalModelOfItsData_andWorksOnceThePackageIsLoaded() throws Exception {
         Path corpus = Path.of("src", "test", "resources", "reference-corpus").toAbsolutePath();
-        MatchBoxService fresh = TestServices.onAnR4Engine();
+        EngineHolder fresh = TestEngines.r4();
+        FhirPathEvaluations evaluations = new FhirPathEvaluations(fresh);
         FhirPathRequest request = new FhirPathRequest(
                 "patient.nom",
                 corpus.resolve("inputs/test-ehr-Dupont-Jean.json").toString(),
@@ -92,14 +97,14 @@ class MissingDefinitionIntegrationTest {
                 null,
                 Map.of());
 
-        assertThatThrownBy(() -> fresh.evaluateFhirPath(request))
+        assertThatThrownBy(() -> evaluations.evaluate(request))
                 .isInstanceOfSatisfying(
                         DefinitionMissingError.class,
                         error -> assertThat(error.getMissingDefinitions())
                                 .containsExactly(new MissingDefinition("ehr", "source")));
 
-        fresh.resetAndLoadEngine(corpus.resolve("packages/aphp.fhir.fr.dm.tgz").toString());
-        assertThat(fresh.evaluateFhirPath(request)).contains("Dupont");
+        fresh.loadPackage(corpus.resolve("packages/aphp.fhir.fr.dm.tgz").toString());
+        assertThat(FhirPathJson.of(evaluations.evaluate(request))).contains("Dupont");
     }
 
     private DefinitionMissingError missing(String rule, String... uses) {
@@ -117,7 +122,7 @@ class MissingDefinitionIntegrationTest {
                 + "\ngroup main(source src, target tgt) {\n  " + rule + "\n}\n";
         Path map = Files.writeString(tmp.resolve("map.fml"), fml);
         Path data = Files.writeString(tmp.resolve("data.json"), "{\"resourceType\":\"Patient\",\"id\":\"pat1\"}");
-        return service.run(map.toString(), data.toString(), tmp.resolve("out").toString());
+        return runs.run(map.toString(), data.toString(), tmp.resolve("out").toString());
     }
 
     private String resultFile() throws IOException {

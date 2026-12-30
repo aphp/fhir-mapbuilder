@@ -1,6 +1,7 @@
-package fr.aphp.mapbuilder.service;
+package fr.aphp.mapbuilder.engine;
 
 import ch.ahdis.matchbox.engine.MatchboxEngine;
+import fr.aphp.mapbuilder.core.VariableType;
 import fr.aphp.mapbuilder.core.model.UnboundVariable;
 import java.io.IOException;
 import java.util.HashMap;
@@ -292,6 +293,6 @@ final class MapVariables {
         String type = bound.value().fhirType();
         // One of the types the caller can give a text
         return new UnboundVariable.Candidate(
-                text, FhirPathRequest.variableTypes().contains(type) ? type : "string", null, text);
+                text, VariableType.of(type).orElse(VariableType.STRING).code(), null, text);
     }
 }

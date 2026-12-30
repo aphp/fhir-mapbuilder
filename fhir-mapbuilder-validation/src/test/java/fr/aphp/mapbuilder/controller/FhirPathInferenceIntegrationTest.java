@@ -11,8 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.google.gson.Gson;
 import fr.aphp.mapbuilder.engine.EngineFactory;
 import fr.aphp.mapbuilder.engine.EngineHolder;
+import fr.aphp.mapbuilder.engine.TestEngines;
 import fr.aphp.mapbuilder.packages.TestPackages;
-import fr.aphp.mapbuilder.service.MatchBoxService;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -54,7 +54,6 @@ class FhirPathInferenceIntegrationTest {
             """;
 
     private EngineHolder holder;
-    private MatchBoxService service;
     private MockMvc mockMvc;
 
     @TempDir
@@ -63,8 +62,7 @@ class FhirPathInferenceIntegrationTest {
     @BeforeAll
     void setUp() {
         holder = new EngineHolder(EngineFactory.r4(), TestPackages.noSource());
-        service = new MatchBoxService(holder);
-        mockMvc = MockMvcBuilders.standaloneSetup(new MatchBoxController(service))
+        mockMvc = MockMvcBuilders.standaloneSetup(TestControllers.on(holder))
                 .setControllerAdvice(new ValidationServerProblems())
                 .build();
     }
@@ -207,7 +205,7 @@ class FhirPathInferenceIntegrationTest {
     @ParameterizedTest
     @ValueSource(strings = {"http://example.org/StructureMap/imported", "http://example.org/StructureMap/import*"})
     void aGroupOfAnImportedMap_isFollowed(String imported) throws Exception {
-        service.parse(write("imported.fml", """
+        TestEngines.runs(holder).parse(write("imported.fml", """
                 map "http://example.org/StructureMap/imported" = "imported"
                 imports "http://example.org/StructureMap/test"
                 group shared(source person, target t) { person.name as n then local(n, t) "n"; }

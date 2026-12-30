@@ -1,4 +1,4 @@
-package fr.aphp.mapbuilder.service;
+package fr.aphp.mapbuilder.engine;
 
 import ch.ahdis.matchbox.engine.MatchboxEngine;
 import ch.ahdis.matchbox.mappinglanguage.MatchboxFHIRPathHostServices;

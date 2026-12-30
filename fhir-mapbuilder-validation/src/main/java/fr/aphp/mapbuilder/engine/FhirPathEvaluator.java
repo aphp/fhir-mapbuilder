@@ -1,10 +1,11 @@
-package fr.aphp.mapbuilder.service;
+package fr.aphp.mapbuilder.engine;
 
 import ch.ahdis.matchbox.engine.MatchboxEngine;
+import fr.aphp.mapbuilder.core.FhirPathEvaluation;
+import fr.aphp.mapbuilder.core.FhirPathRequest;
 import fr.aphp.mapbuilder.core.model.DataInvalidError;
 import fr.aphp.mapbuilder.core.model.FhirPathError;
 import fr.aphp.mapbuilder.core.model.UnboundVariable;
-import fr.aphp.mapbuilder.engine.LexerErrors;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -58,11 +59,11 @@ final class FhirPathEvaluator {
     }
 
     /**
-     * The items the expression gives on the input resource, as JSON (see {@link FhirPathJson}).
+     * What the expression gives on the input resource.
      *
      * @param fml the map the expression comes from, or {@code null}: the variables without a value are inferred from it
      */
-    static String evaluate(MatchboxEngine engine, Element input, FhirPathRequest request, String fml)
+    static FhirPathEvaluation evaluate(MatchboxEngine engine, Element input, FhirPathRequest request, String fml)
             throws FhirPathError, IOException {
         FHIRPathEngine fhirPath = engine.getValidator(null).getFHIRPathEngine();
         ExpressionNode expression = refusable(() -> fhirPath.parse(request.expression()));
@@ -96,7 +97,7 @@ final class FhirPathEvaluator {
                 new ValidationFrame(engine.getValidatorSettings(), new ValidatorSession(), new ArrayList<>()), input);
         Map<String, List<Base>> values = variables.rewriteForEngine();
         List<Base> items = refusable(() -> fhirPath.evaluate(context, input, input, input, expression, values));
-        return FhirPathJson.of(items, variables.used(), mapNotUsed, engine.getContext());
+        return FhirPathValues.of(items, variables.used(), mapNotUsed, engine.getContext());
     }
 
     // A variable with one candidate has its value; the others are the caller's to give

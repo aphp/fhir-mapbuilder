@@ -1,4 +1,4 @@
-package fr.aphp.mapbuilder.service;
+package fr.aphp.mapbuilder.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -7,9 +7,8 @@ import com.jayway.jsonpath.JsonPath;
 import fr.aphp.mapbuilder.core.MissingPackage;
 import fr.aphp.mapbuilder.core.PackageId;
 import fr.aphp.mapbuilder.core.PackageLoad;
+import fr.aphp.mapbuilder.core.ValidationRuns;
 import fr.aphp.mapbuilder.core.model.PackageUnloadableError;
-import fr.aphp.mapbuilder.engine.EngineFactory;
-import fr.aphp.mapbuilder.engine.EngineHolder;
 import fr.aphp.mapbuilder.packages.CachePackageSource;
 import fr.aphp.mapbuilder.packages.TestPackages;
 import java.io.ByteArrayInputStream;
@@ -30,17 +29,17 @@ import org.junit.jupiter.api.io.TempDir;
  *
  * <p>The IG depends on a package that only the cache holds. It carries a ConceptMap and a StructureDefinition (a
  * logical model): {@code translate()} can only map the gender with that ConceptMap, and the transformation can only
- * build its target with that StructureDefinition. Like {@link MatchBoxServiceTerminologyIntegrationTest}, run it on
+ * build its target with that StructureDefinition. Like {@link TerminologyIntegrationTest}, run it on
  * Windows too: a dependency's terminology must go through matchbox's {@code LazyTerminologyLoader} (#276). No package
  * server is configured, so nothing goes to the network.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class MatchBoxServicePackageDependenciesIntegrationTest {
+class PackageDependenciesIntegrationTest {
 
     @TempDir
     static Path workDir;
 
-    private MatchBoxService service;
+    private ValidationRuns runs;
     private PackageLoad load;
     private String inputJson;
 
@@ -77,19 +76,20 @@ class MatchBoxServicePackageDependenciesIntegrationTest {
                         "{\"index-version\": 2, \"files\": []}")));
         inputJson = copyResource("integration/input.json", workDir.resolve("input.json"));
 
-        service = new MatchBoxService(new EngineHolder(EngineFactory.r4(), new CachePackageSource(pcm)));
-        load = service.resetAndLoadEngine(ig.toString());
+        EngineHolder engine = new EngineHolder(EngineFactory.r4(), new CachePackageSource(pcm));
+        runs = TestEngines.runs(engine);
+        load = engine.loadPackage(ig.toString());
     }
 
     @Test
-    void resetAndLoadEngine_reportsTheIgAndTheDependenciesItLoaded() {
+    void loadPackage_reportsTheIgAndTheDependenciesItLoaded() {
         assertThat(load.loaded())
                 .containsExactly(
                         new PackageId("aphp.test.ig", "0.2.0"), new PackageId("aphp.test.dependency", "0.1.0"));
     }
 
     @Test
-    void resetAndLoadEngine_reportsTheDependencyItCouldNotFind() {
+    void loadPackage_reportsTheDependencyItCouldNotFind() {
         assertThat(load.missing()).containsExactly(MissingPackage.notFound(new PackageId("aphp.test.absent", "1.0.0")));
     }
 
@@ -111,11 +111,10 @@ class MatchBoxServicePackageDependenciesIntegrationTest {
     }
 
     @Test
-    void resetAndLoadEngine_fails_whenTheIgPackageCannotBeRead() {
-        MatchBoxService other = TestServices.onAnR4Engine();
+    void loadPackage_fails_whenTheIgPackageCannotBeRead() {
+        EngineHolder other = TestEngines.r4();
 
-        assertThatThrownBy(() ->
-                        other.resetAndLoadEngine(workDir.resolve("absent.tgz").toString()))
+        assertThatThrownBy(() -> other.loadPackage(workDir.resolve("absent.tgz").toString()))
                 .isInstanceOf(PackageUnloadableError.class)
                 .hasMessageNotContaining(workDir.toString());
     }
@@ -124,7 +123,7 @@ class MatchBoxServicePackageDependenciesIntegrationTest {
         Path out = Files.createDirectories(workDir.resolve(name));
         String fml = copyResource(map, workDir.resolve(name + ".map"));
 
-        return service.run(fml, inputJson, out.toString()).transformationResult();
+        return runs.run(fml, inputJson, out.toString()).transformationResult();
     }
 
     private String copyResource(String classpath, Path dest) throws IOException {

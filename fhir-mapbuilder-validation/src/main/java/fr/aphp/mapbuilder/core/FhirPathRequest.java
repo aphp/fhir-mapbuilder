@@ -1,8 +1,10 @@
-package fr.aphp.mapbuilder.service;
+package fr.aphp.mapbuilder.core;
 
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * A FHIRPath evaluation to run (#376), as REST and the agent tool receive it.
@@ -25,7 +27,7 @@ public record FhirPathRequest(
 
     /** The types a variable can have. */
     public static Set<String> variableTypes() {
-        return FhirPathVariables.types();
+        return Stream.of(VariableType.values()).map(VariableType::code).collect(Collectors.toUnmodifiableSet());
     }
 
     /**
@@ -44,7 +46,7 @@ public record FhirPathRequest(
             if (path != null && type != null) {
                 throw new IllegalArgumentException("A variable with a path has the type of its element");
             }
-            type = type == null && path == null ? "string" : type;
+            type = type == null && path == null ? VariableType.STRING.code() : type;
         }
     }
 }

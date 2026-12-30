@@ -1,4 +1,4 @@
-package fr.aphp.mapbuilder.service;
+package fr.aphp.mapbuilder.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -7,11 +7,10 @@ import ch.ahdis.matchbox.engine.MatchboxEngine;
 import com.jayway.jsonpath.JsonPath;
 import fr.aphp.mapbuilder.core.FileUtils;
 import fr.aphp.mapbuilder.core.RunResult;
+import fr.aphp.mapbuilder.core.ValidationRuns;
 import fr.aphp.mapbuilder.core.model.FileUnreadableError;
 import fr.aphp.mapbuilder.core.model.ParsingError;
 import fr.aphp.mapbuilder.core.model.TransformationError;
-import fr.aphp.mapbuilder.engine.EngineHolder;
-import fr.aphp.mapbuilder.packages.TestPackages;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -23,18 +22,18 @@ import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Exercise {@link MatchBoxService} against a real, offline R4 Matchbox engine.
+ * Exercise {@link ValidationRuns} against a real, offline R4 Matchbox engine.
  *
  * <p>The {@code matchbox-engine} jar bundles {@code hl7.fhir.r4.core}, so {@code getEngineR4()}
  * needs no network. One engine is built for the whole class ({@code PER_CLASS}).
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class MatchBoxServiceIntegrationTest {
+class ValidationRunsIntegrationTest {
 
     private static final String MAP_URL = "http://aphp.fr/fhir/StructureMap/tiny";
 
     private MatchboxEngine engine;
-    private MatchBoxService service;
+    private ValidationRuns runs;
 
     @TempDir
     static Path outDir;
@@ -46,7 +45,7 @@ class MatchBoxServiceIntegrationTest {
     @BeforeAll
     void setUp() throws Exception {
         engine = new MatchboxEngine.MatchboxEngineBuilder().getEngineR4();
-        service = new MatchBoxService(new EngineHolder(() -> engine, TestPackages.noSource()));
+        runs = TestEngines.runs(TestEngines.of(engine));
         fml = copyResource("integration/tiny.map", "tiny.map");
         // tiny.map with the "->" of the rule on line 7 removed
         brokenFml = copyResource("integration/broken-syntax.map", "broken-syntax.map");
@@ -76,7 +75,7 @@ class MatchBoxServiceIntegrationTest {
 
     @Test
     void run_returnsTheResultAndTheQualityReportItWrote(@TempDir Path out) throws Exception {
-        RunResult run = service.run(fml, inputJson, out.toString());
+        RunResult run = runs.run(fml, inputJson, out.toString());
 
         assertThat(run.structureMap().getUrl()).isEqualTo(MAP_URL);
         assertThat((String) JsonPath.read(run.transformationResult(), "$.gender"))
@@ -106,15 +105,15 @@ class MatchBoxServiceIntegrationTest {
     @Test
     void parse_isIdempotent_whenTheMapIsAlreadyRegistered() throws Exception {
         // first parse registers the canonical resource; the second exercises the drop + re-add branch
-        assertThat(service.parse(fml)).isNotNull();
-        assertThat(service.parse(fml)).isNotNull();
+        assertThat(runs.parse(fml)).isNotNull();
+        assertThat(runs.parse(fml)).isNotNull();
         assertThat(registeredMaps(MAP_URL)).isEqualTo(1);
     }
 
     @Test
     void run_appliesTheMapAndWritesTheResult(@TempDir Path out) throws Exception {
         String result =
-                Files.readString(service.run(fml, inputJson, out.toString()).resultFile());
+                Files.readString(runs.run(fml, inputJson, out.toString()).resultFile());
 
         assertThat((String) JsonPath.read(result, "$.resourceType")).isEqualTo("Patient");
         assertThat((String) JsonPath.read(result, "$.id")).isEqualTo("pat1");
@@ -126,7 +125,7 @@ class MatchBoxServiceIntegrationTest {
     @Test
     void parse_reportsAnUnreadableSource_withoutEchoingTheExceptionText() {
         // ADR 0004: only domain errors reach the response; an I/O failure gets a generic message, its detail the log
-        assertThatThrownBy(() -> service.parse(outDir.resolve("nope.map").toString()))
+        assertThatThrownBy(() -> runs.parse(outDir.resolve("nope.map").toString()))
                 .isInstanceOf(FileUnreadableError.class)
                 .hasMessage("The FML file could not be read. See the validation server logs.")
                 .hasCauseInstanceOf(java.nio.file.NoSuchFileException.class);
@@ -134,7 +133,7 @@ class MatchBoxServiceIntegrationTest {
 
     @Test
     void parse_reportsTheFmlSyntaxErrorWithItsPosition() {
-        assertThatThrownBy(() -> service.parse(brokenFml))
+        assertThatThrownBy(() -> runs.parse(brokenFml))
                 .isInstanceOfSatisfying(ParsingError.class, error -> {
                     // #284: the position and the parser's own text travel apart, for a problem+json response
                     assertThat(error.getDetail()).isEqualTo("Found \"tgt\" expecting \";\"");
@@ -146,7 +145,7 @@ class MatchBoxServiceIntegrationTest {
 
     @Test
     void run_reportsTheFmlSyntaxErrorWithItsPosition_andKeepsTheParserExceptionForTheLog(@TempDir Path out) {
-        assertThatThrownBy(() -> service.run(brokenFml, inputJson, out.toString()))
+        assertThatThrownBy(() -> runs.run(brokenFml, inputJson, out.toString()))
                 .isInstanceOfSatisfying(ParsingError.class, error -> {
                     assertThat(error.getDetail()).isEqualTo("Found \"tgt\" expecting \";\"");
                     assertThat(error.getLine()).isEqualTo(7);
@@ -160,7 +159,7 @@ class MatchBoxServiceIntegrationTest {
         // ADR 0008: matchbox-engine 4.1.21 threw a StringIndexOutOfBoundsException here, so a 500; 5.0 gives a position
         String truncated = writeMap("truncated.map", tinyMapWithLf().replaceFirst("(?s)\\{.*", "{"));
 
-        assertThatThrownBy(() -> service.parse(truncated)).isInstanceOfSatisfying(ParsingError.class, error -> {
+        assertThatThrownBy(() -> runs.parse(truncated)).isInstanceOfSatisfying(ParsingError.class, error -> {
             assertThat(error.getDetail()).isEqualTo("premature termination expecting 'endgroup'");
             assertThat(error.getLine()).isEqualTo(6);
             assertThat(error.getColumn()).isEqualTo(63);
@@ -172,7 +171,7 @@ class MatchBoxServiceIntegrationTest {
         // ADR 0008: matchbox-engine 4.1.21 never named the comment, at best the "premature termination" it causes
         String unclosed = writeMap("unclosed-comment.map", tinyMapWithLf().replaceFirst("[{]", "{ /* never closed"));
 
-        assertThatThrownBy(() -> service.parse(unclosed)).isInstanceOfSatisfying(ParsingError.class, error -> {
+        assertThatThrownBy(() -> runs.parse(unclosed)).isInstanceOfSatisfying(ParsingError.class, error -> {
             assertThat(error.getDetail()).isEqualTo("Unfinished comment");
             // The last character the lexer read: the line feed after the closing "}"
             assertThat(error.getLine()).isEqualTo(11);
@@ -187,7 +186,7 @@ class MatchBoxServiceIntegrationTest {
         String commented =
                 writeMap("commented.map", tinyMapWithLf().replaceFirst("src[.]id as s", "/* note */ src.id ss s"));
 
-        assertThatThrownBy(() -> service.parse(commented)).isInstanceOfSatisfying(ParsingError.class, error -> {
+        assertThatThrownBy(() -> runs.parse(commented)).isInstanceOfSatisfying(ParsingError.class, error -> {
             assertThat(error.getDetail()).isEqualTo("Found \"ss\" expecting \";\"");
             // "  /* note */ src.id ss s": "ss" spans columns 21-22, and the column ends the token (ADR 0008)
             assertThat(error.getLine()).isEqualTo(7);
@@ -197,7 +196,7 @@ class MatchBoxServiceIntegrationTest {
 
     @Test
     void run_reportsAnUnreadableSource(@TempDir Path out) {
-        assertThatThrownBy(() -> service.run(outDir.resolve("nope.map").toString(), inputJson, out.toString()))
+        assertThatThrownBy(() -> runs.run(outDir.resolve("nope.map").toString(), inputJson, out.toString()))
                 .isInstanceOf(FileUnreadableError.class);
     }
 
@@ -205,7 +204,7 @@ class MatchBoxServiceIntegrationTest {
     void run_reportsTheEngineFailure_withItsMessageAndCause(@TempDir Path out) throws Exception {
         String badData = copyResource("integration/input-not-json.json", "input-not-json.json");
 
-        assertThatThrownBy(() -> service.run(fml, badData, out.toString()))
+        assertThatThrownBy(() -> runs.run(fml, badData, out.toString()))
                 .isInstanceOf(TransformationError.class)
                 .hasMessage(
                         "Error parsing JSON source: One or more parenthesis were not closed: [{] at Line 2 (path=[/id])")
@@ -214,7 +213,7 @@ class MatchBoxServiceIntegrationTest {
 
     @Test
     void run_reportsAnUnreadableDataFile_withoutEchoingTheExceptionText(@TempDir Path out) {
-        assertThatThrownBy(() -> service.run(fml, outDir.resolve("nope.json").toString(), out.toString()))
+        assertThatThrownBy(() -> runs.run(fml, outDir.resolve("nope.json").toString(), out.toString()))
                 .isInstanceOf(FileUnreadableError.class)
                 .hasMessage("The data file could not be read. See the validation server logs.")
                 .hasCauseInstanceOf(java.nio.file.NoSuchFileException.class);

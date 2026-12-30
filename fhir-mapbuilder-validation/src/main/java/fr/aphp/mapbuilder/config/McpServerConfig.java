@@ -1,7 +1,9 @@
 package fr.aphp.mapbuilder.config;
 
+import fr.aphp.mapbuilder.core.Engine;
+import fr.aphp.mapbuilder.core.FhirPathEvaluations;
+import fr.aphp.mapbuilder.core.ValidationRuns;
 import fr.aphp.mapbuilder.mcp.AgentTools;
-import fr.aphp.mapbuilder.service.MatchBoxService;
 import io.modelcontextprotocol.json.McpJsonDefaults;
 import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.server.McpServer;
@@ -31,7 +33,10 @@ public class McpServerConfig {
 
     @Bean(destroyMethod = "close")
     public McpStatelessSyncServer mcpServer(
-            HttpServletStatelessServerTransport mcpTransport, MatchBoxService matchBoxService) {
+            HttpServletStatelessServerTransport mcpTransport,
+            ValidationRuns runs,
+            FhirPathEvaluations evaluations,
+            Engine engine) {
         McpJsonMapper json = McpJsonDefaults.getMapper();
         // The jar's version, when run from the jar
         String version =
@@ -41,7 +46,7 @@ public class McpServerConfig {
                 .jsonMapper(json)
                 // The servlet transport already blocks its request thread on the answer: no second thread per call
                 .immediateExecution(true)
-                .tools(new AgentTools(matchBoxService, json).specifications())
+                .tools(new AgentTools(runs, evaluations, engine, json).specifications())
                 .build();
     }
 
