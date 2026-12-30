@@ -10,13 +10,9 @@ import { mapDiagramHtml } from "./core/MapDiagramPaint";
 import type { DiagramError, HostMessage, Scene, ScenePlace, ViewMessage } from "./core/MapDiagramScene";
 import { MapDiagramSession, type FmlEditors, type MapParseSource, type View } from "./core/MapDiagramSession";
 import { locate, type SourceRange, type SourceReference } from "./core/SourceLocator";
+import { isFmlFile } from "./utils";
 
 const VIEW_TYPE = "fhirMapBuilder.mapDiagram";
-
-/** Whether the document is an FML file on disk: the only files the validation server parses. */
-export function isFmlFile(document: vscode.TextDocument): boolean {
-    return document.languageId === "fml" && document.uri.scheme === "file";
-}
 
 export class MapDiagramPanel implements View {
     private static current: { panel: MapDiagramPanel; session: MapDiagramSession } | undefined;

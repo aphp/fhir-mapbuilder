@@ -16,7 +16,6 @@ import {
     extractTGZ,
     getAllParamsFromUrl,
     getDataFile,
-    isEmptyOrBlank,
     logData,
     testPath,
 } from "../../utils";
@@ -33,14 +32,6 @@ suite("utils", () => {
     });
 
     teardown(standardTeardown);
-
-    suite("string parsing helpers", () => {
-        test("isEmptyOrBlank", () => {
-            assert.strictEqual(isEmptyOrBlank(""), true);
-            assert.strictEqual(isEmptyOrBlank("   "), true);
-            assert.strictEqual(isEmptyOrBlank("x"), false);
-        });
-    });
 
     suite("filesystem helpers", () => {
         test("collectFilesWithExtension walks directories recursively", () => {

@@ -10,13 +10,14 @@ import { FmlDiagnostics } from "./FmlDiagnostics";
 import { FmlValidation } from "./FmlValidation";
 import { MapBuilderWatcher } from "./MapBuilderWatcher";
 import { mcpServerConfiguration, mcpServerDefinition } from "./McpServerDefinition";
-import { isFmlFile, MapDiagramPanel } from "./MapDiagramPanel";
+import { MapDiagramPanel } from "./MapDiagramPanel";
 import type { MapParse } from "./core/MapParse";
 import { serverAddress } from "./ServerAddress";
 import { notifyTokenMismatch } from "./TokenMismatch";
 import { ValidationServer, ValidationServerConfig } from "./ValidationServer";
 import { axiosHttpClient, childProcessLauncher, outputChannelLogger } from "./ValidationServerAdapters";
 import { UiConstants } from "./constants/UiConstants";
+import { isFmlFile } from "./utils";
 
 const FML_MODE = { language: "fml", scheme: "file" };
 const DEFAULT_PORT = 9031;
