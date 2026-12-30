@@ -1,20 +1,20 @@
 import vscode, { FileSystemWatcher, OutputChannel, TextDocument, Uri, workspace, WorkspaceConfiguration } from "vscode";
 import { FmlFileEvents, MapParse } from "./core/MapParse";
-import type { PackageLoad, Result, StructureMapJson } from "./core/ServerResults";
-import { loadedMessage, reportMissingDependencies } from "./PackageLoadMessages";
-import { collectFilesWithExtension, executeWithProgress, logData } from "./utils";
+import type { Result, StructureMapJson } from "./core/ServerResults";
+import { WorkingPackage, type PackageServer } from "./core/WorkingPackage";
+import { packageLoadView } from "./PackageLoadMessages";
+import { collectFilesWithExtension, logData } from "./utils";
 import { UiConstants } from "./constants/UiConstants";
 
 /** The validation server, as the watcher uses it. */
-export interface MapBuilderWatcherServer {
+export interface MapBuilderWatcherServer extends PackageServer {
     ensureRunning(): Promise<Result<unknown>>;
     parseStructureMap(filePath: string): Promise<Result<StructureMapJson>>;
-    resetAndLoadEngine(): Promise<Result<PackageLoad>>;
 }
 
 /**
  * Watches the workspace for FML files and IG packages. It feeds the FML file events to the map parse, logs or shows
- * each published parse, and re-parses every map when a package is loaded.
+ * each published parse, and loads the package once it is built.
  */
 export class MapBuilderWatcher {
     logger: OutputChannel;
@@ -24,6 +24,8 @@ export class MapBuilderWatcher {
     packageWatcher!: FileSystemWatcher;
     /** The one place FML files are parsed (#312): subscribe to it for the result of each parse. */
     readonly mapParse: MapParse;
+    /** The one way to load the package (#399), for the commands too. */
+    readonly workingPackage: WorkingPackage;
     // The files whose next published parse follows their creation: logged as new, not as updated
     private readonly added = new Set<string>();
 
@@ -36,6 +38,10 @@ export class MapBuilderWatcher {
         this.fmlWatcher.onDidCreate((uri) => this.added.add(uri.fsPath));
         this.mapParse = new MapParse((file) => server.parseStructureMap(file), fmlFileEvents(this.fmlWatcher));
         this.mapParse.onParsed((file, result) => this.report(file, result));
+        this.workingPackage = new WorkingPackage(server, async () => {
+            const nbFiles = await this.parseAllFmlFiles();
+            logData(`${nbFiles} files are parsed!`, this.logger);
+        });
         this.packageWatcher = workspace.createFileSystemWatcher(UiConstants.qaPathToWatch);
         this.packageWatcher.onDidChange(this.loadPackageAndParseFmlFiles, this);
         this.packageWatcher.onDidCreate(this.loadPackageAndParseFmlFiles, this);
@@ -43,16 +49,7 @@ export class MapBuilderWatcher {
     }
 
     public async loadPackageAndParseFmlFiles() {
-        await executeWithProgress("Loading new package in progress...", async () => {
-            const result = await this.server.resetAndLoadEngine();
-            if (result.ok) {
-                logData(loadedMessage(result.data), this.logger);
-                reportMissingDependencies(result.data, this.logger);
-                this.parseAllFmlFiles().then((nbFiles) => logData(`${nbFiles} files are parsed!`, this.logger));
-            } else {
-                vscode.window.showErrorMessage(`Failed to load package: ${result.message}`);
-            }
-        });
+        await this.workingPackage.load(packageLoadView(this.logger, (message) => logData(message, this.logger)));
     }
 
     public async parseFmlFilesFromPath(
@@ -67,7 +64,7 @@ export class MapBuilderWatcher {
         }
 
         const fmlFilePaths: string[] = [];
-        collectFilesWithExtension(targetPath, fmlFilePaths, ".fml");
+        collectFilesWithExtension(targetPath, fmlFilePaths, ".fml", this.logger);
 
         let parsedFileCount = 0;
 
@@ -126,7 +123,7 @@ export class MapBuilderWatcher {
         // No folder open (the agent tools can activate the extension without one, #339): nothing to parse
         (workspace.workspaceFolders ?? []).forEach((folder) => {
             const folderPath = folder.uri.fsPath;
-            collectFilesWithExtension(folderPath, fmlFiles, ".fml");
+            collectFilesWithExtension(folderPath, fmlFiles, ".fml", this.logger);
         });
         return fmlFiles;
     }

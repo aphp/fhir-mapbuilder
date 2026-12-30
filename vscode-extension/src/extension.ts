@@ -58,15 +58,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<{
     const diagnosticCollection = vscode.languages.createDiagnosticCollection(FML_MODE.language);
     context.subscriptions.push(diagnosticCollection);
     const diagnostics = new FmlDiagnostics(diagnosticCollection);
-    const newValidation = () => new FmlValidation(principalChannel, validationServer, diagnostics);
+    watcher = new MapBuilderWatcher(detailsChannel, validationServer);
+    const { mapParse, workingPackage } = watcher;
+    // Every parse of a map, published once (#312): the diagnostics show its syntax error
+    mapParse.onParsed((file, result) => diagnostics.update(file, result));
+    const newValidation = () => new FmlValidation(principalChannel, validationServer, diagnostics, workingPackage);
 
     addValidationCommand(newValidation, context);
     addValidationWithDefaultFilesCommand(newValidation, context);
     addValidationAfterLoadingPackageCommand(newValidation, context);
-    watcher = new MapBuilderWatcher(detailsChannel, validationServer);
-    // Every parse of a map, published once (#312): the diagnostics show its syntax error
-    watcher.mapParse.onParsed((file, result) => diagnostics.update(file, result));
-    addMapDiagramCommand(watcher.mapParse, context);
+    addMapDiagramCommand(mapParse, context);
     registerFhirPathEvaluation(validationServer, (missing) => newValidation().offerToLoadPackage(missing), context);
     addAgentTools(config, validationServer, context);
 
@@ -216,12 +217,7 @@ function addValidationWithDefaultFilesCommand(newValidation: () => FmlValidation
 function addValidationAfterLoadingPackageCommand(newValidation: () => FmlValidation, context: vscode.ExtensionContext) {
     context.subscriptions.push(
         vscode.commands.registerCommand("fhirMapBuilder.ValidationAfterLoadingPackage", async () => {
-            const fmlValidation = newValidation();
-            const isPackagePath = await fmlValidation.checkPackagePath();
-            if (isPackagePath) {
-                await fmlValidation.loadPackage();
-                await fmlValidation.validateWithPossibilityToChooseFiles();
-            }
+            await newValidation().validateAfterLoadingPackage();
         }),
     );
 }

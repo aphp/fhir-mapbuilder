@@ -8,6 +8,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { FmlDiagnostics } from "../../FmlDiagnostics";
+import { WorkingPackage } from "../../core/WorkingPackage";
 import { FmlValidation, type FmlValidationServer } from "../../FmlValidation";
 import {
     commands,
@@ -25,29 +26,43 @@ function makeServer(packagePath?: string): FmlValidationServer {
     return {
         packagePath,
         validateStructureMap: sinon.stub().resolves({ ok: true, data: undefined }),
-        resetAndLoadEngine: sinon.stub().resolves({ ok: true, data: { loaded: ["my.ig#0.1.0"], missing: [] } }),
     };
 }
 
 suite("FmlValidation", () => {
     let server: FmlValidationServer;
+    let load: sinon.SinonStub;
+    let parseMaps: sinon.SinonStub;
     let val: FmlValidation;
     let diagnostics: DiagnosticCollectionLike;
 
     setup(() => {
         server = makeServer();
         diagnostics = languages.createDiagnosticCollection("fml");
-        val = new FmlValidation(noopChannel, server, new FmlDiagnostics(diagnostics as never));
+        load = sinon.stub().resolves({ ok: true, data: LOADED });
+        parseMaps = sinon.stub().resolves();
+        val = makeValidation(server);
     });
 
     teardown(standardTeardown);
 
-    suite("loadPackage", () => {
+    function makeValidation(on: FmlValidationServer): FmlValidation {
+        const workingPackage = new WorkingPackage({ resetAndLoadEngine: load }, parseMaps);
+        return new FmlValidation(noopChannel, on, new FmlDiagnostics(diagnostics as never), workingPackage);
+    }
+
+    suite("validateAfterLoadingPackage", () => {
+        setup(() => {
+            sinon.stub(val, "isPackagePath").resolves(true);
+            window.activeTextEditor = { document: { uri: { fsPath: "/ws/map.fml" } } };
+            sinon.stub(window, "showOpenDialog").resolves([Uri.file("/data/in.json")]);
+        });
+
         test("shows an info message naming the package and the dependencies it loaded", async () => {
             const info = sinon.stub(window, "showInformationMessage");
             const warn = sinon.stub(window, "showWarningMessage");
-            (server.resetAndLoadEngine as sinon.SinonStub).resolves({ ok: true, data: LOADED });
-            await val.loadPackage();
+            load.resolves({ ok: true, data: LOADED });
+            await val.validateAfterLoadingPackage();
             assert.deepStrictEqual(info.firstCall.args, ["Package my.ig#0.1.0 loaded, with fr.core#2.1.0."]);
             assert.strictEqual(warn.called, false);
         });
@@ -55,16 +70,17 @@ suite("FmlValidation", () => {
         test("warns, without a modal, about the dependencies that could not be loaded", async () => {
             sinon.stub(window, "showInformationMessage");
             const warn = sinon.stub(window, "showWarningMessage");
-            (server.resetAndLoadEngine as sinon.SinonStub).resolves({ ok: true, data: PARTLY_LOADED });
-            await val.loadPackage();
+            load.resolves({ ok: true, data: PARTLY_LOADED });
+            await val.validateAfterLoadingPackage();
             assert.deepStrictEqual(warn.firstCall.args, [MISSING_WARNING]);
         });
 
-        test("shows an error message followed by its cause when nothing was loaded", async () => {
+        test("shows one error, followed by its cause, and validates nothing when nothing was loaded", async () => {
             const err = sinon.stub(window, "showErrorMessage");
-            (server.resetAndLoadEngine as sinon.SinonStub).resolves({ ok: false, message: "HTTP 500" });
-            await val.loadPackage();
-            assert.strictEqual(err.calledOnceWith("Failed to load package: HTTP 500"), true);
+            load.resolves({ ok: false, message: "HTTP 500" });
+            await val.validateAfterLoadingPackage();
+            assert.deepStrictEqual(err.args, [["Failed to load package: HTTP 500"]]);
+            assert.strictEqual((server.validateStructureMap as sinon.SinonStub).called, false);
         });
     });
 
@@ -225,13 +241,11 @@ suite("FmlValidation", () => {
         const FAILURE = failure(absent("CoreDataSet"), absent("A"), absent("CoreDataSet", "target"), absent("B|1.0"));
 
         let validate: sinon.SinonStub;
-        let load: sinon.SinonStub;
         let error: sinon.SinonStub;
         let picker: sinon.SinonStub;
 
         setup(() => {
             validate = server.validateStructureMap as sinon.SinonStub;
-            load = server.resetAndLoadEngine as sinon.SinonStub;
             error = sinon.stub(window, "showErrorMessage").resolves(undefined);
             picker = sinon.stub(window, "showOpenDialog").resolves(undefined);
             sinon.stub(window, "showInformationMessage").resolves(undefined);
@@ -280,7 +294,8 @@ suite("FmlValidation", () => {
                 ["/ws/map.fml", "/ws/in.json"],
                 ["/ws/map.fml", "/ws/in.json"],
             ]);
-            assert.strictEqual(load.firstCall.calledBefore(validate.secondCall), true);
+            assert.strictEqual(load.firstCall.calledBefore(parseMaps.firstCall), true);
+            assert.strictEqual(parseMaps.firstCall.calledBefore(validate.secondCall), true);
             assert.strictEqual(picker.called, false);
         });
 
@@ -437,7 +452,7 @@ suite("FmlValidation", () => {
 
         /** A validation whose server loads the working package from `packagePath`. */
         function validationFor(packagePath: string | undefined): FmlValidation {
-            return new FmlValidation(noopChannel, makeServer(packagePath), new FmlDiagnostics(diagnostics as never));
+            return makeValidation(makeServer(packagePath));
         }
 
         test("accepts a package path containing spaces when the file exists", async () => {
