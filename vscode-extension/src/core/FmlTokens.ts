@@ -28,10 +28,14 @@ export function tokenize(fml: string): Token[] {
     return tokens;
 }
 
-/** Whether tokens[i] opens a group declaration, `group <name>(`, of any name or of the one given. */
+/**
+ * Whether tokens[i] opens a group declaration, `group <name>(`, of any name or of the one given. An element named group
+ * does not: `src.group where (…)`.
+ */
 export function isGroupDeclaration(tokens: Token[], i: number, name?: string): boolean {
     return (
         tokens[i].text === "group" &&
+        tokens[i - 1]?.text !== "." &&
         tokens[i + 1] !== undefined &&
         (name === undefined || tokens[i + 1].text === name) &&
         tokens[i + 2]?.text === "("
