@@ -1,12 +1,4 @@
-import type { MissingDefinition, ServerProblem } from "./ValidationServer";
-
-/**
- * The definitions behind a failed validation run (#377) or FHIRPath evaluation, the blocking one first: undefined for
- * any other failure.
- */
-export function missingDefinitionsOf(problem: ServerProblem | undefined): MissingDefinition[] | undefined {
-    return problem?.type === "definition-missing" ? problem.missingDefinitions : undefined;
-}
+import type { MissingDefinition } from "./ServerResults";
 
 /** Names the blocking definition and counts the others. */
 export function missingMessage(missing: MissingDefinition[]): string {

@@ -1,9 +1,9 @@
 /**
- * Unit suite for `src/MapParse.ts` (#312): driven by a fake parse function and fake file events, no `vscode`.
+ * Unit suite for `src/core/MapParse.ts` (#312): driven by a fake parse function and fake file events, no `vscode`.
  */
 import * as assert from "assert";
-import { FmlFileEvents, MapParse } from "../../MapParse";
-import type { Result, StructureMapJson } from "../../ValidationServer";
+import { FmlFileEvents, MapParse } from "../../core/MapParse";
+import type { Result, StructureMapJson } from "../../core/ServerResults";
 
 type Parsed = Result<StructureMapJson>;
 

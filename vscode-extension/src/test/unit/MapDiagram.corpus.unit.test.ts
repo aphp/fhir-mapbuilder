@@ -1,13 +1,13 @@
 /**
- * `src/MapDiagram.ts` (#313) on every StructureMap of the reference corpus (#246), as `/parse` returns them: real
+ * `src/core/MapDiagram.ts` (#313) on every StructureMap of the reference corpus (#246), as `/parse` returns them: real
  * maps, written by hand. The expectations walk the StructureMap on their own and check properties of the scenes.
  */
 import * as assert from "assert";
 import * as fs from "fs";
 import * as path from "path";
-import { buildGroupDiagram, buildOverview } from "../../MapDiagram";
-import type { Box, Scene } from "../../MapDiagramScene";
-import type { StructureMapJson } from "../../ValidationServer";
+import { buildGroupDiagram, buildOverview } from "../../core/MapDiagram";
+import type { Box, Scene } from "../../core/MapDiagramScene";
+import type { StructureMapJson } from "../../core/ServerResults";
 import { assertInputColumns, assertWellFormed, boxesOf, ownerOf } from "./_scene";
 
 // out/test/unit → repository root.

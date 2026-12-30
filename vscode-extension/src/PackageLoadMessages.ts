@@ -1,6 +1,6 @@
 import { OutputChannel, window } from "vscode";
 import { logData } from "./utils";
-import type { PackageLoad } from "./ValidationServer";
+import type { PackageLoad } from "./core/ServerResults";
 
 /** What the user is told once the package is loaded: the IG, then the dependencies loaded with it (ADR 0009). */
 export function loadedMessage(load: PackageLoad): string {

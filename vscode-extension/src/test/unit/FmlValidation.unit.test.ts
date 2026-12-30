@@ -8,8 +8,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { FmlDiagnostics } from "../../FmlDiagnostics";
-import { FmlValidation } from "../../FmlValidation";
-import type { ValidationServer } from "../../ValidationServer";
+import { FmlValidation, type FmlValidationServer } from "../../FmlValidation";
 import {
     commands,
     DiagnosticCollectionLike,
@@ -22,15 +21,16 @@ import {
 } from "./vscode.mock";
 import { LOADED, MISSING_WARNING, noopChannel, PARTLY_LOADED, standardTeardown } from "./_helpers";
 
-function makeServer(): ValidationServer {
+function makeServer(packagePath?: string): FmlValidationServer {
     return {
+        packagePath,
         validateStructureMap: sinon.stub().resolves({ ok: true, data: undefined }),
         resetAndLoadEngine: sinon.stub().resolves({ ok: true, data: { loaded: ["my.ig#0.1.0"], missing: [] } }),
-    } as unknown as ValidationServer;
+    };
 }
 
 suite("FmlValidation", () => {
-    let server: ValidationServer;
+    let server: FmlValidationServer;
     let val: FmlValidation;
     let diagnostics: DiagnosticCollectionLike;
 
@@ -437,8 +437,7 @@ suite("FmlValidation", () => {
 
         /** A validation whose server loads the working package from `packagePath`. */
         function validationFor(packagePath: string | undefined): FmlValidation {
-            const withPackage = { ...makeServer(), packagePath } as unknown as ValidationServer;
-            return new FmlValidation(noopChannel, withPackage, new FmlDiagnostics(diagnostics as never));
+            return new FmlValidation(noopChannel, makeServer(packagePath), new FmlDiagnostics(diagnostics as never));
         }
 
         test("accepts a package path containing spaces when the file exists", async () => {

@@ -1,10 +1,10 @@
 /**
- * `src/SourceLocator.ts` (#316) on every map of the reference corpus (#246): real FML, written by hand.
+ * `src/core/SourceLocator.ts` (#316) on every map of the reference corpus (#246): real FML, written by hand.
  */
 import * as assert from "assert";
 import * as fs from "fs";
 import * as path from "path";
-import { locate } from "../../SourceLocator";
+import { locate } from "../../core/SourceLocator";
 
 // out/test/unit → repository root.
 const CORPUS_MAPS = path.resolve(

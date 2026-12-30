@@ -5,9 +5,9 @@
 import * as assert from "assert";
 import * as sinon from "sinon";
 import { MapDiagramPanel } from "../../MapDiagramPanel";
-import type { HostMessage, ViewMessage } from "../../MapDiagramScene";
-import type { ParsedListener } from "../../MapParse";
-import type { Result, StructureMapJson } from "../../ValidationServer";
+import type { HostMessage, ViewMessage } from "../../core/MapDiagramScene";
+import type { ParsedListener } from "../../core/MapParse";
+import type { Result, StructureMapJson } from "../../core/ServerResults";
 import { standardTeardown } from "./_helpers";
 import { Uri, ViewColumn, window, workspace } from "./vscode.mock";
 

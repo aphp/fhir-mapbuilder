@@ -13,18 +13,18 @@ import {
 } from "vscode";
 import path from "path";
 import { isFmlFile } from "./MapDiagramPanel";
-import { missingDefinitionsOf, stillMissingMessage } from "./MissingDefinitionMessages";
-import { groupAt, groupNames } from "./SourceLocator";
+import { stillMissingMessage } from "./core/MissingDefinitionMessages";
 import {
-    FhirPathAnswer,
-    FhirPathRequest,
-    FhirPathVariable,
-    MissingDefinition,
-    Result,
-    ServerProblem,
-    ValidationServer,
-    VariableCandidate,
-} from "./ValidationServer";
+    missingDefinitionsOf,
+    type FhirPathAnswer,
+    type FhirPathRequest,
+    type FhirPathVariable,
+    type MissingDefinition,
+    type Result,
+    type ServerProblem,
+    type VariableCandidate,
+} from "./core/ServerResults";
+import { groupAt, groupNames } from "./core/SourceLocator";
 import { executeWithProgress, getDataFile, isEmptyOrBlank, pickDataFile, testPath } from "./utils";
 
 const RESULT_SCHEME = "fhir-mapbuilder-fhirpath";
@@ -47,6 +47,11 @@ const CHOOSE_A_FILE = { label: "$(folder-opened) Choose another file..." };
 /** The group an expression is evaluated in. Without a name, the map says nothing of the variables. */
 interface GroupChoice {
     group?: string;
+}
+
+/** The validation server, as the evaluation uses it. */
+export interface FhirPathServer {
+    evaluateFhirPath(request: FhirPathRequest): Promise<Result<FhirPathAnswer>>;
 }
 
 /** Offers to load the package that may have the missing definitions: whether it was loaded. */
@@ -95,7 +100,7 @@ export class FhirPathEvaluation {
     private readonly lastGroups = new Map<string, GroupChoice>();
 
     constructor(
-        private readonly server: ValidationServer,
+        private readonly server: FhirPathServer,
         private readonly offerToLoadPackage: OfferToLoadPackage,
     ) {}
 
@@ -145,7 +150,7 @@ export class FhirPathEvaluation {
             });
         } else {
             // Still missing: the user already accepted to load the package
-            const missing = missingDefinitionsOf(result.problem);
+            const missing = missingDefinitionsOf(result);
             void window.showErrorMessage(
                 missing ? stillMissingMessage(missing) : `FHIRPath evaluation failed: ${result.message}`,
             );
@@ -195,7 +200,7 @@ export class FhirPathEvaluation {
     // load it, or when it cannot be loaded, which they have been told
     private async evaluateLoadingPackage(request: FhirPathRequest): Promise<Result<FhirPathAnswer> | undefined> {
         const result = await this.evaluate(request);
-        const missing = result.ok ? undefined : missingDefinitionsOf(result.problem);
+        const missing = missingDefinitionsOf(result);
         if (missing === undefined) {
             return result;
         }
@@ -352,7 +357,7 @@ function currentFirst<T>(choices: T[], isCurrent: (choice: T) => boolean): T[] {
 
 /** Registers the command and the document that shows its result. */
 export function registerFhirPathEvaluation(
-    server: ValidationServer,
+    server: FhirPathServer,
     offerToLoadPackage: OfferToLoadPackage,
     context: ExtensionContext,
 ): void {

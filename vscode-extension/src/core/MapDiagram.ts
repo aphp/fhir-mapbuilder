@@ -7,7 +7,7 @@
 import ELK, { ElkExtendedEdge, ElkNode } from "elkjs/lib/elk.bundled.js";
 import { TEXT, type Box, type BoxKind, type Edge, type EdgeStyle, type Port, type Scene } from "./MapDiagramScene";
 import type { SourceReference } from "./SourceLocator";
-import type { StructureMapJson } from "./ValidationServer";
+import type { StructureMapJson } from "./ServerResults";
 
 // ---- The StructureMap, as far as the diagram reads it --------------------------------------------------------------
 

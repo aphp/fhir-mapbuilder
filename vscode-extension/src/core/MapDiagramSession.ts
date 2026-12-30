@@ -5,8 +5,8 @@
  */
 import type { DiagramError, Scene, ScenePlace } from "./MapDiagramScene";
 import type { Disposable, ParsedListener } from "./MapParse";
-import { syntaxErrorOf, tokenEndingAt, type SourceRange, type SourceReference } from "./SourceLocator";
-import type { Result, ServerProblem, StructureMapJson } from "./ValidationServer";
+import { syntaxErrorOf, type Result, type StructureMapJson } from "./ServerResults";
+import { tokenEndingAt, type SourceRange, type SourceReference } from "./SourceLocator";
 
 /** The seam between the session and what paints it: the webview panel, or a recording fake. */
 export interface View {
@@ -197,6 +197,6 @@ export class MapDiagramSession {
 }
 
 // The parser's own message and position when the server reports a syntax error (ADR 0008), else the failure's message
-function errorOf(failure: { message: string; problem?: ServerProblem }): DiagramError {
-    return syntaxErrorOf(failure.problem) ?? { message: failure.message };
+function errorOf(failure: Extract<Result<unknown>, { ok: false }>): DiagramError {
+    return syntaxErrorOf(failure) ?? { message: failure.message };
 }

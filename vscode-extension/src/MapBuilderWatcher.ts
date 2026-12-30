@@ -1,9 +1,16 @@
 import vscode, { FileSystemWatcher, OutputChannel, TextDocument, Uri, workspace, WorkspaceConfiguration } from "vscode";
-import { FmlFileEvents, MapParse } from "./MapParse";
+import { FmlFileEvents, MapParse } from "./core/MapParse";
+import type { PackageLoad, Result, StructureMapJson } from "./core/ServerResults";
 import { loadedMessage, reportMissingDependencies } from "./PackageLoadMessages";
-import { Result, StructureMapJson, ValidationServer } from "./ValidationServer";
 import { collectFilesWithExtension, executeWithProgress, logData } from "./utils";
 import { UiConstants } from "./constants/UiConstants";
+
+/** The validation server, as the watcher uses it. */
+export interface MapBuilderWatcherServer {
+    ensureRunning(): Promise<Result<unknown>>;
+    parseStructureMap(filePath: string): Promise<Result<StructureMapJson>>;
+    resetAndLoadEngine(): Promise<Result<PackageLoad>>;
+}
 
 /**
  * Watches the workspace for FML files and IG packages. It feeds the FML file events to the map parse, logs or shows
@@ -12,7 +19,7 @@ import { UiConstants } from "./constants/UiConstants";
 export class MapBuilderWatcher {
     logger: OutputChannel;
     config: WorkspaceConfiguration;
-    server: ValidationServer;
+    server: MapBuilderWatcherServer;
     fmlWatcher!: FileSystemWatcher;
     packageWatcher!: FileSystemWatcher;
     /** The one place FML files are parsed (#312): subscribe to it for the result of each parse. */
@@ -20,7 +27,7 @@ export class MapBuilderWatcher {
     // The files whose next published parse follows their creation: logged as new, not as updated
     private readonly added = new Set<string>();
 
-    constructor(outputChannel: OutputChannel, server: ValidationServer) {
+    constructor(outputChannel: OutputChannel, server: MapBuilderWatcherServer) {
         this.logger = outputChannel;
         this.config = workspace.getConfiguration(UiConstants.configName);
         this.server = server;

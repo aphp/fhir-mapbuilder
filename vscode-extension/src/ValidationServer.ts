@@ -2,135 +2,19 @@ import { spawnSync } from "node:child_process";
 import { accessSync, constants, existsSync } from "fs";
 import { API_TOKEN_ENV_VAR } from "./ApiToken";
 import { ServerAddress, serverAddress } from "./ServerAddress";
-
-/**
- * A failure the validation server described as `application/problem+json` (ADR 0008). `type` is the short name
- * (`fml-syntax`, `fhirpath`...). `line` and `column` are 1-based and mark the end of the offending token; only a syntax
- * error, in the FML or in a FHIRPath expression, has them. `unboundVariables` names the variables of a FHIRPath
- * expression that have no value. When the request named the map, `candidates` says what each of them can be,
- * `suggestion` how to change the map to get some, and `mapNotUsed` why the map could not be used (#382).
- * `missingDefinitions` lists the definitions a `definition-missing` map or data file lacks, the blocking one first; it is
- * never empty.
- */
-export type ServerProblemType =
-    | "fml-syntax"
-    | "transformation"
-    | "definition-missing"
-    | "fhirpath"
-    | "data-invalid"
-    | "file-unreadable"
-    | "internal"
-    | "package-unloadable";
-
-const PROBLEM_TYPES: ReadonlySet<string> = new Set<ServerProblemType>([
-    "fml-syntax",
-    "transformation",
-    "definition-missing",
-    "fhirpath",
-    "data-invalid",
-    "file-unreadable",
-    "internal",
-    "package-unloadable",
-]);
-
-export interface ServerProblem {
-    type: ServerProblemType;
-    detail: string;
-    line?: number;
-    column?: number;
-    unboundVariables?: string[];
-    candidates?: Record<string, VariableCandidates>;
-    suggestion?: string;
-    mapNotUsed?: string;
-    missingDefinitions?: MissingDefinition[];
-}
-
-/** What a variable of the map can be in the data file; without any element, `reason` says why. */
-export interface VariableCandidates {
-    elements: VariableCandidate[];
-    reason?: string;
-}
-
-/** An element of the data file, by its `path`, or a `value` the map computes. */
-export interface VariableCandidate {
-    label: string;
-    type: string;
-    path?: string;
-    value?: string;
-}
-
-/** A source or target structure of a map, or the type of a data file, that is not in the loaded packages (#377). */
-export interface MissingDefinition {
-    /** The canonical URL, or the `resourceType` of the data file, which may be a name. */
-    url: string;
-    mode: "source" | "target";
-}
-
-/**
- * What the validation server loaded (ADR 0009): the IG package then its dependencies, as `id#version`, and the
- * dependencies it could not load. A missing dependency does not fail the load.
- */
-export interface PackageLoad {
-    loaded: string[];
-    missing: { package: string; reason: string }[];
-}
-
-/**
- * The value of a variable of a FHIRPath expression: a text, with the FHIR primitive type it is converted to, or the path
- * of an element of the data file.
- */
-export type FhirPathVariable = { type: string; value: string } | { path: string };
-
-/**
- * A FHIRPath evaluation to run (#376). `variables` are named without their `%`. The server infers the others from the
- * map (#382) when it has `source`, the FML file, and `group`, the group that holds the expression.
- */
-export interface FhirPathRequest {
-    expression: string;
-    data: string;
-    source?: string;
-    group?: string;
-    variables: Record<string, FhirPathVariable>;
-}
-
-/** `variables` are those the expression used, given or inferred. `mapNotUsed` says why the map could not be used. */
-export interface FhirPathAnswer {
-    items: FhirPathItem[];
-    variables: Record<string, unknown>;
-    mapNotUsed?: string;
-}
-
-/** An item a FHIRPath expression gives. It has no `path` when the expression computed it. */
-export interface FhirPathItem {
-    type: string;
-    path?: string;
-    value: unknown;
-}
-
-const RESULT_STATUSES = ["checked", "partially-checked", "not-checked"] as const;
-
-/**
- * The validator's findings on the transformation result of a run (#375). `status` says how much of the result was
- * checked, not whether it conforms; `reason` says why part or all of it was not. `file` is the report on disk.
- */
-export interface ResultReport {
-    status: (typeof RESULT_STATUSES)[number];
-    reason?: string;
-    findings: { level: string }[];
-    file: string;
-}
-
-/**
- * A StructureMap as FHIR R4 JSON, as the validation server's engine serialises it. Only its resource type is checked:
- * its readers take the elements they need.
- */
-export interface StructureMapJson {
-    resourceType: "StructureMap";
-    [element: string]: unknown;
-}
-
-/** The outcome of a call: the data on success, or a message that says why it failed, and the server's problem. */
-export type Result<T> = { ok: true; data: T } | { ok: false; message: string; problem?: ServerProblem };
+import {
+    PROBLEM_TYPES,
+    RESULT_STATUSES,
+    type FhirPathAnswer,
+    type FhirPathRequest,
+    type MissingDefinition,
+    type PackageLoad,
+    type Result,
+    type ResultReport,
+    type ServerProblem,
+    type StructureMapJson,
+    type VariableCandidates,
+} from "./core/ServerResults";
 
 // The dependencies are narrow interfaces, not library types: fakes stay trivial and the adapters stay thin (ADR 0007)
 
@@ -613,11 +497,12 @@ function readProblem(data: unknown): ServerProblem | undefined {
     ) {
         return undefined;
     }
-    const type = body.type.slice(PROBLEM_TYPE_PREFIX.length);
-    if (!PROBLEM_TYPES.has(type)) {
+    const name = body.type.slice(PROBLEM_TYPE_PREFIX.length);
+    const type = PROBLEM_TYPES.find((known) => known === name);
+    if (type === undefined) {
         return undefined; // a newer server's type: read the body as text rather than guess
     }
-    const problem: ServerProblem = { type: type as ServerProblemType, detail: body.detail };
+    const problem: ServerProblem = { type, detail: body.detail };
     if (typeof body.line === "number" && typeof body.column === "number") {
         problem.line = body.line;
         problem.column = body.column;

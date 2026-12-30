@@ -1,11 +1,11 @@
 /**
- * Unit suite for `src/MapDiagram.ts` (#313), on small hand-written StructureMaps: StructureMap JSON in, laid-out
+ * Unit suite for `src/core/MapDiagram.ts` (#313), on small hand-written StructureMaps: StructureMap JSON in, laid-out
  * scene out, through elkjs. It checks properties of the scene, never exact coordinates.
  */
 import * as assert from "assert";
-import { buildGroupDiagram, buildOverview } from "../../MapDiagram";
-import type { Scene } from "../../MapDiagramScene";
-import type { StructureMapJson } from "../../ValidationServer";
+import { buildGroupDiagram, buildOverview } from "../../core/MapDiagram";
+import type { Scene } from "../../core/MapDiagramScene";
+import type { StructureMapJson } from "../../core/ServerResults";
 import {
     assertInputColumns,
     assertWellFormed,

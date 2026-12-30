@@ -8,7 +8,6 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { FhirPathEvaluation } from "../../FhirPathEvaluation";
-import type { ValidationServer } from "../../ValidationServer";
 import { setConfig, setWorkspaceConfig, Uri, window, workspace } from "./vscode.mock";
 import { standardTeardown } from "./_helpers";
 
@@ -84,7 +83,7 @@ suite("FhirPathEvaluation", () => {
         sinon.stub(workspace, "openTextDocument").resolves("the document");
         show = sinon.stub(window, "showTextDocument").resolves();
         offerToLoad = sinon.stub().resolves(false);
-        command = new FhirPathEvaluation({ evaluateFhirPath: evaluate } as unknown as ValidationServer, offerToLoad);
+        command = new FhirPathEvaluation({ evaluateFhirPath: evaluate }, offerToLoad);
     });
 
     teardown(() => {

@@ -1,5 +1,5 @@
 import { commands, Uri, window } from "vscode";
-import type { ResultReport } from "./ValidationServer";
+import type { ResultReport } from "./core/ServerResults";
 
 const OPEN_REPORT = "Open result report";
 

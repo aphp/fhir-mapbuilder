@@ -71,6 +71,30 @@ module.exports = tseslint.config(
         },
     },
 
+    // Le cœur (ADR 0012, depuis 2026-12-30) : liste de ce qui est permis, pas de ce qui est interdit. L'allonger change
+    // l'ADR. La règle voit aussi les imports de types, mais pas un `import()` dynamique : à surveiller en revue.
+    {
+        files: ["src/core/**/*.ts"],
+        rules: {
+            "no-restricted-imports": [
+                "error",
+                {
+                    patterns: [
+                        {
+                            regex: "^(?!\\./\\w+$|elkjs(/|$)|path$)",
+                            message: "Le cœur n'importe que lui-même, elkjs et path (ADR 0012).",
+                        },
+                    ],
+                },
+            ],
+            // `import("vscode").Uri` dans un type : no-restricted-imports ne le voit pas
+            "no-restricted-syntax": [
+                "error",
+                { selector: "TSImportType", message: "Importer le type en tête de fichier (ADR 0012)." },
+            ],
+        },
+    },
+
     // Le script de la webview (#314) tourne dans le navigateur : son propre tsconfig, avec les types DOM
     {
         files: ["src/webview/**/*.ts"],

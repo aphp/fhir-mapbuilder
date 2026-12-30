@@ -1,7 +1,7 @@
 import { readFileSync } from "fs";
 import { Diagnostic, DiagnosticCollection, DiagnosticSeverity, Range, Uri } from "vscode";
-import { syntaxErrorOf, tokenRangeEndingAt } from "./SourceLocator";
-import { Result } from "./ValidationServer";
+import { mapParsed, syntaxErrorOf, type Result } from "./core/ServerResults";
+import { tokenRangeEndingAt } from "./core/SourceLocator";
 
 const SOURCE = "FHIR MapBuilder";
 
@@ -16,12 +16,11 @@ export class FmlDiagnostics {
     // unreadable file...) leaves the current diagnostic as it is.
     update(filePath: string, result: Result<unknown>): void {
         const uri = Uri.file(filePath);
-        const type = result.ok ? undefined : result.problem?.type;
-        if (result.ok || type === "transformation" || type === "definition-missing") {
-            this.collection.delete(uri); // the map parsed
+        if (mapParsed(result)) {
+            this.collection.delete(uri);
             return;
         }
-        const error = syntaxErrorOf(result.problem);
+        const error = syntaxErrorOf(result);
         if (error === undefined) {
             return;
         }
