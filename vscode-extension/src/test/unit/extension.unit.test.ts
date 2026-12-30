@@ -25,6 +25,7 @@ import {
     setWorkspaceFolders,
     Uri,
     window,
+    workspace,
 } from "./vscode.mock";
 import { standardTeardown } from "./_helpers";
 
@@ -135,6 +136,26 @@ suite("extension activation", () => {
             assert.strictEqual(stored.get(SECRET_KEY), "shared-token");
             assert.strictEqual(spawnEnv()?.MAPBUILDER_API_TOKEN, "shared-token");
         });
+    });
+
+    test("every file watcher is disposed with the extension", async () => {
+        const disposals: sinon.SinonSpy[] = [];
+        sinon.stub(workspace, "createFileSystemWatcher").callsFake(() => {
+            const nothing = () => ({ dispose: () => {} });
+            const dispose = sinon.spy();
+            disposals.push(dispose);
+            return { onDidChange: nothing, onDidCreate: nothing, onDidDelete: nothing, dispose };
+        });
+        const { context } = contextWithSecrets("t");
+        await activate(context);
+        await settle();
+
+        // What VS Code does when it stops the extension
+        await deactivate();
+        context.subscriptions.forEach((subscription) => subscription.dispose());
+
+        assert.strictEqual(disposals.length, 3); // FML files, built packages, SUSHI configuration
+        disposals.forEach((dispose) => sinon.assert.called(dispose));
     });
 
     suite("startup", () => {
