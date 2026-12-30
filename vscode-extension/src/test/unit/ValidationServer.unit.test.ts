@@ -42,6 +42,8 @@ type Route = (url: string, headers?: Record<string, string>) => HttpResponse | P
 /** An HTTP fake: a running flag drives /health, `routes` answer the other endpoints by path. */
 class FakeHttp implements HttpClient {
     running = false;
+    /** A server that loads its packages: it answers, but is not ready. */
+    starting = false;
     calls: { url: string; headers?: Record<string, string>; body?: unknown }[] = [];
     routes: Record<string, Route> = {};
 
@@ -49,6 +51,9 @@ class FakeHttp implements HttpClient {
         this.calls.push({ url, headers });
         const { pathname } = new URL(url);
         if (pathname === "/health") {
+            if (this.starting) {
+                return { status: 503, data: "Application is starting up." };
+            }
             if (!this.running) {
                 throw new Error("connect ECONNREFUSED");
             }
@@ -61,6 +66,27 @@ class FakeHttp implements HttpClient {
     async post(url: string, body: unknown, headers?: Record<string, string>): Promise<HttpResponse> {
         this.calls.push({ url, headers, body });
         return this.routes[new URL(url).pathname](url, headers);
+    }
+
+    /** The declarations and withdrawals that reached the server. */
+    consumerCalls: { method: string; url: string; headers: Record<string, string> }[] = [];
+    /** False for a server older than the consumers (ADR 0013). */
+    knowsConsumers = true;
+
+    async put(url: string, headers: Record<string, string>, _timeoutMs: number): Promise<HttpResponse> {
+        return this.consumer("PUT", url, headers);
+    }
+
+    async delete(url: string, headers: Record<string, string>, _timeoutMs: number): Promise<HttpResponse> {
+        return this.consumer("DELETE", url, headers);
+    }
+
+    private consumer(method: string, url: string, headers: Record<string, string>): HttpResponse {
+        if (!this.running) {
+            throw new Error("connect ECONNREFUSED");
+        }
+        this.consumerCalls.push({ method, url, headers });
+        return { status: this.knowsConsumers ? 204 : 404, data: "" };
     }
 
     callsTo(pathname: string) {
@@ -162,6 +188,7 @@ suite("ValidationServer", () => {
                     command: "java",
                     args: [
                         "-Dserver.port=9555",
+                        "-Dmapbuilder.stop-without-consumers=true",
                         "-Dfile.encoding=UTF-8",
                         "-Xmx4g",
                         "-jar",
@@ -370,7 +397,6 @@ suite("ValidationServer", () => {
             const s = server();
             await s.validateStructureMap("/ws/a.fml");
             await s.parseStructureMap("/ws/a.fml");
-            await s.shutdown();
 
             for (const call of http.calls) {
                 const expected = new URL(call.url).pathname === "/health" ? undefined : { "X-MapBuilder-Token": TOKEN };
@@ -451,8 +477,8 @@ suite("ValidationServer", () => {
                 await s.validateStructureMap("/ws/a.fml"),
                 await s.parseStructureMap("/ws/a.fml"),
                 await s.resetAndLoadEngine(),
-                await s.shutdown(),
             ];
+            await s.withdraw();
 
             assert.strictEqual(onTokenMismatch.callCount, 1);
             assert.strictEqual(http.calls.length, sent);
@@ -740,29 +766,170 @@ suite("ValidationServer", () => {
         });
     });
 
-    suite("shutdown", () => {
-        test("launches nothing and succeeds when no server answers", async () => {
-            const result = await server().shutdown();
+    suite("server consumers (ADR 0013)", () => {
+        let clock: sinon.SinonFakeTimers;
 
-            assert.deepStrictEqual(result, { ok: true, data: undefined });
-            assert.strictEqual(launcher.spawns.length, 0);
+        setup(() => {
+            clock = sinon.useFakeTimers();
+        });
+
+        test("the window declares itself with the token, whether it launched the server or not", async () => {
+            for (const running of [false, true]) {
+                http.consumerCalls = [];
+                http.running = running;
+                await server().ensureRunning();
+
+                assert.strictEqual(http.consumerCalls.length, 1);
+                const [{ method, url, headers }] = http.consumerCalls;
+                assert.strictEqual(method, "PUT");
+                assert.match(url, /^http:\/\/127\.0\.0\.1:9031\/consumers\/[0-9a-f-]{36}$/);
+                assert.deepStrictEqual(headers, { "X-MapBuilder-Token": TOKEN });
+            }
+        });
+
+        test("two windows have two identifiers", async () => {
+            await server().ensureRunning();
+            await server().ensureRunning();
+            assert.notStrictEqual(http.consumerCalls[0].url, http.consumerCalls[1].url);
+        });
+
+        test("it renews every 20 s with the same call, however many requests it makes, and logs nothing", async () => {
+            const s = server();
+            await s.ensureRunning();
+            await s.parseStructureMap("/ws/a.fml");
+            const logged = logger.lines.length;
+            await clock.tickAsync(60_000);
+
+            assert.strictEqual(http.consumerCalls.length, 1 + 3);
+            assert.strictEqual(new Set(http.consumerCalls.map(({ method, url }) => method + url)).size, 1);
+            assert.strictEqual(logger.lines.length, logged);
+        });
+
+        test("a renewal never launches a server, and reaches the one another window launched", async () => {
+            await server().ensureRunning();
+            http.running = false;
+            await clock.tickAsync(40_000);
+            assert.strictEqual(launcher.spawns.length, 1);
+
+            http.running = true;
+            http.consumerCalls = [];
+            await clock.tickAsync(20_000);
+            assert.deepStrictEqual(
+                http.consumerCalls.map(({ method }) => method),
+                ["PUT"],
+            );
+        });
+
+        test("the window declares itself at once to a server it launches again", async () => {
+            const s = server();
+            await s.ensureRunning();
+            http.running = false;
+            http.consumerCalls = [];
+            await s.ensureRunning();
+
+            assert.strictEqual(launcher.spawns.length, 2);
+            assert.strictEqual(http.consumerCalls.length, 1);
+            await clock.tickAsync(20_000);
+            assert.strictEqual(http.consumerCalls.length, 2, "a single renewal goes on");
+        });
+
+        test("a window that closes withdraws, does not stop the server, and renews no more", async () => {
+            const s = server();
+            await s.ensureRunning();
+            await s.withdraw();
+            await clock.tickAsync(60_000);
+
+            const [declared, withdrawn, ...others] = http.consumerCalls;
+            assert.strictEqual(withdrawn.method, "DELETE");
+            assert.strictEqual(withdrawn.url, declared.url);
+            assert.deepStrictEqual(withdrawn.headers, { "X-MapBuilder-Token": TOKEN });
+            assert.deepStrictEqual(others, []);
             assert.strictEqual(http.callsTo("/shutdown").length, 0);
         });
 
-        test("calls /shutdown with the token and waits for the answer", async () => {
-            http.running = true;
-            let answered = false;
-            http.routes["/shutdown"] = async () => {
-                await Promise.resolve();
-                answered = true;
-                return { status: 200, data: "Application is shutting down..." };
-            };
+        test("it withdraws only after a declaration under way", async () => {
+            const s = server();
+            await s.ensureRunning();
+            const order: string[] = [];
+            sinon.stub(http, "put").callsFake(async () => {
+                await new Promise((resolve) => setTimeout(resolve, 500));
+                order.push("declared");
+                return { status: 204, data: "" };
+            });
+            sinon.stub(http, "delete").callsFake(async () => {
+                order.push("withdrawn");
+                return { status: 204, data: "" };
+            });
+            await clock.tickAsync(20_000);
+            const closed = s.withdraw();
+            await clock.tickAsync(500);
+            await closed;
 
-            const result = await server().shutdown();
+            assert.deepStrictEqual(order, ["declared", "withdrawn"]);
+        });
 
-            assert.strictEqual(answered, true);
-            assert.deepStrictEqual(result, { ok: true, data: undefined });
+        test("it stops a server too old to know consumers", async () => {
+            http.knowsConsumers = false;
+            const s = server();
+            await s.ensureRunning();
+            await s.withdraw();
+
             assert.deepStrictEqual(http.callsTo("/shutdown")[0].headers, { "X-MapBuilder-Token": TOKEN });
+        });
+
+        test("a window that closes during the start does not declare itself afterwards", async () => {
+            launcher.comesUp = false;
+            const s = server();
+            const start = s.ensureRunning();
+            await clock.tickAsync(1000);
+            await s.withdraw();
+            http.running = true;
+            await clock.tickAsync(60_000);
+            await start;
+
+            assert.deepStrictEqual(http.consumerCalls, []);
+        });
+
+        test("a window that closes launches nothing, with or without a server before", async () => {
+            await server().withdraw();
+            assert.strictEqual(http.calls.length, 0);
+
+            const s = server();
+            await s.ensureRunning();
+            http.running = false;
+            await s.withdraw();
+            assert.strictEqual(launcher.spawns.length, 1);
+            assert.strictEqual(http.callsTo("/shutdown").length, 0);
+        });
+
+        test("a window that opens with another one waits for the server of the other, and declares itself", async () => {
+            launcher.comesUp = false;
+            const start = server().ensureRunning();
+            await clock.tickAsync(500);
+            // The other window's server got the port first, so this one's ends
+            http.starting = true;
+            launcher.processes[0].exit?.(1);
+            await clock.tickAsync(5000);
+            assert.deepStrictEqual(http.consumerCalls, []);
+
+            http.starting = false;
+            http.running = true;
+            await clock.tickAsync(1000);
+            assert.deepStrictEqual(await start, { ok: true, data: { started: false } });
+            assert.strictEqual(launcher.spawns.length, 1);
+            assert.strictEqual(http.consumerCalls.length, 1);
+            assert.strictEqual(http.callsTo("/api/matchbox/parse").length, 1, "the token of the other is probed");
+        });
+
+        test("a window whose token is rejected neither declares itself nor withdraws", async () => {
+            http.running = true;
+            http.routes["/api/matchbox/parse"] = () => ({ status: 401, data: "" });
+            const s = server();
+            await s.ensureRunning();
+            await s.withdraw();
+
+            assert.deepStrictEqual(http.consumerCalls, []);
+            assert.strictEqual(http.callsTo("/shutdown").length, 0);
         });
     });
 

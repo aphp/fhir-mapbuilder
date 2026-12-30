@@ -94,10 +94,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<{
     return { completionProviderInstance };
 }
 
-// VS Code waits for the returned promise, so the server is stopped before the window goes
+// VS Code waits for the returned promise, so the server knows that the window goes
 export function deactivate(): Promise<unknown> | undefined {
     watcher?.dispose();
-    return server?.shutdown();
+    return server?.withdraw();
 }
 
 // Read once: a change to a FhirMapBuilder.* setting applies after a window reload

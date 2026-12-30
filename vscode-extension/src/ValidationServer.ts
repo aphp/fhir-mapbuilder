@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { accessSync, constants, existsSync } from "fs";
 import { API_TOKEN_ENV_VAR } from "./ApiToken";
 import { ServerAddress, serverAddress } from "./ServerAddress";
@@ -28,6 +29,8 @@ export interface HttpClient {
     get(url: string, headers?: Record<string, string>, timeoutMs?: number): Promise<HttpResponse>;
     /** Sends the body as JSON. */
     post(url: string, body: unknown, headers?: Record<string, string>): Promise<HttpResponse>;
+    put(url: string, headers: Record<string, string>, timeoutMs: number): Promise<HttpResponse>;
+    delete(url: string, headers: Record<string, string>, timeoutMs: number): Promise<HttpResponse>;
 }
 
 export interface LaunchedProcess {
@@ -66,19 +69,28 @@ const READY_INTERVAL_MS = 1000;
 const READY_MAX_WAIT_MS = 400_000;
 const READY_REQUEST_TIMEOUT_MS = 5000;
 const PROBE_TIMEOUT_MS = 5000;
+// A declaration lasts 60 s (ADR 0013): the window is still known when a renewal is lost
+const RENEWAL_INTERVAL_MS = 20_000;
+// VS Code gives a closing window about 5 s: enough for a renewal under way, then the withdrawal
+const CONSUMER_TIMEOUT_MS = 2000;
 
 const ok = <T>(data: T): Result<T> => ({ ok: true, data });
 const fail = <T>(message: string): Result<T> => ({ ok: false, message });
 
 /**
  * The validation server as the extension sees it: check it runs, launch it if needed, wait until it is ready, check
- * the API token, call its endpoints and stop it. Nothing here talks to the user: callers decide what to show.
+ * the API token, call its endpoints, and declare this window as a consumer of it (ADR 0013). Nothing here talks to the
+ * user: callers decide what to show.
  */
 export class ValidationServer {
     private pendingStart: Promise<Result<{ started: boolean }>> | undefined;
     private tokenAccepted = false;
     private tokenRejected = false;
     private readonly address: ServerAddress;
+    private readonly consumerUrl: string;
+    private renewal: ReturnType<typeof setInterval> | undefined;
+    private latestDeclaration: Promise<void> = Promise.resolve();
+    private windowClosed = false;
 
     constructor(
         private readonly config: ValidationServerConfig,
@@ -88,6 +100,7 @@ export class ValidationServer {
         private readonly onTokenMismatch: () => void,
     ) {
         this.address = serverAddress(config.port, config.apiToken);
+        this.consumerUrl = this.address.url(`/consumers/${randomUUID()}`);
     }
 
     /** The working package the server loads, if any: `extension.ts` decides where it is. */
@@ -103,9 +116,16 @@ export class ValidationServer {
         if (this.tokenRejected) {
             return Promise.resolve(this.skippedForRejectedToken());
         }
-        this.pendingStart ??= this.checkOrLaunch().finally(() => {
-            this.pendingStart = undefined;
-        });
+        this.pendingStart ??= this.checkOrLaunch()
+            .then((result) => {
+                if (result.ok) {
+                    this.becomeConsumer(result.data.started);
+                }
+                return result;
+            })
+            .finally(() => {
+                this.pendingStart = undefined;
+            });
         return this.pendingStart;
     }
 
@@ -197,15 +217,49 @@ export class ValidationServer {
         return ok(response.data);
     }
 
-    /** Never launches anything: a server that does not answer is already as stopped as it gets. */
-    public async shutdown(): Promise<Result<void>> {
-        if (this.tokenRejected) {
-            return this.skippedForRejectedToken();
+    /**
+     * The window closes: it no longer uses the server, which stops by itself once no window does. Never launches
+     * anything. A window that has not declared itself has nothing to withdraw, even if a start is under way.
+     */
+    public async withdraw(): Promise<void> {
+        this.windowClosed = true;
+        if (this.renewal === undefined) {
+            return;
         }
-        if (!(await this.isHealthy())) {
-            return ok(undefined);
+        clearInterval(this.renewal);
+        // A declaration that arrived after the withdrawal would keep the server for nothing
+        await this.latestDeclaration;
+        let status: number;
+        try {
+            ({ status } = await this.http.delete(this.consumerUrl, this.address.headers, CONSUMER_TIMEOUT_MS));
+        } catch {
+            // No server any more, or a declaration that will expire
+            return;
         }
-        return dropData(await this.call("/shutdown", {}));
+        if (status === 404) {
+            // A server older than the consumers never stops by itself
+            await this.call("/shutdown", {});
+        }
+    }
+
+    // Each renewal declares the window again, so a server that was launched again meanwhile knows it too
+    private becomeConsumer(serverIsNew: boolean): void {
+        if (this.windowClosed || (this.renewal !== undefined && !serverIsNew)) {
+            return;
+        }
+        clearInterval(this.renewal);
+        this.renewal = setInterval(() => this.declare(), RENEWAL_INTERVAL_MS);
+        // Alone, it must not keep the process alive
+        this.renewal.unref();
+        this.declare();
+    }
+
+    // Not logged, whatever happens: it comes every 20 s, and the calls the user asks for report their own failures
+    private declare(): void {
+        this.latestDeclaration = this.http.put(this.consumerUrl, this.address.headers, CONSUMER_TIMEOUT_MS).then(
+            () => undefined,
+            () => undefined,
+        );
     }
 
     private async checkOrLaunch(): Promise<Result<{ started: boolean }>> {
@@ -213,7 +267,7 @@ export class ValidationServer {
             return this.tokenAccepted ? ok({ started: false }) : this.probeToken();
         }
         const launched = await this.launch();
-        if (launched.ok) {
+        if (launched.ok && launched.data.started) {
             // Launched with our token: nothing to probe
             this.tokenAccepted = true;
         }
@@ -322,11 +376,15 @@ export class ValidationServer {
     }
 
     private async isHealthy(timeoutMs?: number): Promise<boolean> {
+        return (await this.healthStatus(timeoutMs)) === 200;
+    }
+
+    // Undefined without an answer; a server that is still loading its packages answers 503
+    private async healthStatus(timeoutMs?: number): Promise<number | undefined> {
         try {
-            const response = await this.http.get(this.address.url("/health"), undefined, timeoutMs);
-            return response.status === 200;
+            return (await this.http.get(this.address.url("/health"), undefined, timeoutMs)).status;
         } catch {
-            return false;
+            return undefined;
         }
     }
 
@@ -342,8 +400,14 @@ export class ValidationServer {
         proc.onStdout((chunk) => this.logger.log(chunk));
         proc.onStderr((chunk) => this.logger.log(chunk));
         // A process that ends before /health answers never will: stop waiting and say why
+        let hasEnded = false;
         let reportEnd!: (reason: string) => void;
-        const ended = new Promise<string>((resolve) => (reportEnd = resolve));
+        const ended = new Promise<string>((resolve) => {
+            reportEnd = (reason) => {
+                hasEnded = true;
+                resolve(reason);
+            };
+        });
         proc.onExit((code) => {
             this.logger.log(`Java process exited with code ${code}`);
             reportEnd(`the validation server exited with code ${code} before it was ready. See the log for details.`);
@@ -354,12 +418,22 @@ export class ValidationServer {
         });
 
         const ready = await this.waitUntilReady(ended);
-        return ready.ok ? ok({ started: true }) : ready;
+        if (ready.ok) {
+            return ok({ started: true });
+        }
+        if (!hasEnded || (await this.healthStatus(READY_REQUEST_TIMEOUT_MS)) === undefined) {
+            return ready;
+        }
+        // Ours ended but one answers: another window opened at the same time, and its server got the port first
+        this.logger.log("Another validation server is starting on the same port: waiting for that one.");
+        const other = await this.waitUntilReady(new Promise(() => {}));
+        return other.ok ? this.probeToken() : other;
     }
 
     private launchArgs(): string[] {
         const args = [
             `-Dserver.port=${this.config.port}`,
+            "-Dmapbuilder.stop-without-consumers=true",
             "-Dfile.encoding=UTF-8",
             ...this.config.javaVmArgs,
             "-jar",
@@ -563,10 +637,6 @@ function describeBody(data: unknown): string {
         return data ? `: ${data}` : "";
     }
     return data === undefined || data === null ? "" : `: ${JSON.stringify(data)}`;
-}
-
-function dropData(result: Result<unknown>): Result<void> {
-    return result.ok ? ok(undefined) : result;
 }
 
 function isExecutable(path: string): boolean {

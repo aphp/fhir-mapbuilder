@@ -12,6 +12,14 @@ export const axiosHttpClient: HttpClient = {
         const response = await axios.get(url, { headers, timeout: timeoutMs, validateStatus: () => true });
         return { status: response.status, data: response.data };
     },
+    async put(url, headers, timeoutMs) {
+        const response = await axios.put(url, undefined, { headers, timeout: timeoutMs, validateStatus: () => true });
+        return { status: response.status, data: response.data };
+    },
+    async delete(url, headers, timeoutMs) {
+        const response = await axios.delete(url, { headers, timeout: timeoutMs, validateStatus: () => true });
+        return { status: response.status, data: response.data };
+    },
     async post(url, body, headers) {
         const response = await axios.post(url, body, { headers, validateStatus: () => true });
         return { status: response.status, data: response.data };
