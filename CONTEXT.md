@@ -16,6 +16,10 @@ _Avoid_: API key, password, session
 A validation server that answers `/health` but rejects the extension's API token, because whoever started it used a different one.
 _Avoid_: Stale server, foreign server
 
+**Server consumer**:
+A VS Code window that has declared that it uses the **validation server**, and so keeps it running. An AI agent outside VS Code is not one, even while it calls an **agent tool**.
+_Avoid_: Client (anything that sends a request), subscriber, session
+
 **Validation run**:
 One compilation, validation and transformation of a StructureMap on a data file, which leaves its files in an **output folder**.
 _Avoid_: Execution, job
