@@ -174,3 +174,12 @@ group Second(source src, target tgt) { src.id as i -> tgt.id = i "i"; }
         assert.strictEqual(groupAt(unclosed, unclosed.length), "Open");
     });
 });
+
+suite("an element named group", () => {
+    const FML = "group g(source src : Measure) { src.group where (code = 1) as a -> a.b = 1; }";
+
+    test("is not a declaration", () => {
+        assert.deepStrictEqual(groupNames(FML), ["g"]);
+        assert.strictEqual(locate(FML, { group: "where" }), undefined);
+    });
+});

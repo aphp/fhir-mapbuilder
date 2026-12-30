@@ -66,6 +66,11 @@ group g(source src : Src) {
         assert.strictEqual(structure(fml, "src"), "http://acme/Src");
     });
 
+    test("does not take an element named group for a declaration", () => {
+        const fml = `${USES}group g(source src : Src) { src.group where (code = 1) as a -> a.b = 1; | }`;
+        assert.strictEqual(structure(fml, "src"), "http://acme/Src");
+    });
+
     test("reads a declaration on several lines, or with other spaces", () => {
         const fml = `uses   "http://acme/Src"\n  alias Src\n  as source // comment\ngroup g(source src:Src) { | }`;
         assert.strictEqual(structure(fml, "src"), "http://acme/Src");
