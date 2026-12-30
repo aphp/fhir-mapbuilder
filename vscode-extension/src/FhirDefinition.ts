@@ -1,6 +1,6 @@
 import { CompletionItem, FileSystemWatcher, FileType, OutputChannel, Uri, window, workspace } from "vscode";
 import { ElementInfo, EnhancedCompletionItem, FhirSettings, SushiConfiguration } from "./Models";
-import { downloadFHIRPackage, extractTGZ } from "./utils";
+import { downloadFHIRPackage, extractTGZ, logData } from "./utils";
 import YAML from "yaml";
 import path from "path";
 import os from "os";
@@ -47,9 +47,11 @@ export class FhirDefinition {
             let fhirVersion = "4.0.1";
             let parsedConfig: SushiConfiguration;
 
-            // first check if packagePath is valid. if not, give up right away
+            // first check the cache folder, absent until a FHIR tool has run on this machine. without it, give up right away
             try {
-                await workspace.fs.stat(Uri.file(this.cachePath));
+                await workspace.fs.stat(Uri.file(this.cachePath)).then(undefined, () => {
+                    fs.mkdirSync(this.cachePath, { recursive: true });
+                });
             } catch {
                 this.logger.appendLine(
                     `${new Date().toLocaleString("fr-FR")} : Couldn't load FHIR definitions from path: ${this.cachePath}`,
@@ -131,7 +133,14 @@ export class FhirDefinition {
             });
 
             // then, try to actually process the resource files for all those packages.
-            this.fhirEntities = await this.makeItemsFromDependencies(this.parsedDependencies);
+            const [cached, absent] = await this.splitByCache(this.parsedDependencies);
+            const entities = await this.makeItemsFromDependencies(cached);
+            this.fhirEntities = entities;
+
+            // the absent ones join them once downloaded: a slow registry must not hold back the cached ones
+            void this.makeItemsFromDependencies(absent, entities).catch((error) =>
+                logData(`Could not load the packages absent from the cache : ${error}`, this.logger),
+            );
         }
         this.logger.appendLine(`${new Date().toLocaleString("fr-FR")} : End updateFhirEntities`);
     }
@@ -141,42 +150,20 @@ export class FhirDefinition {
             packageId: string;
             version: string;
         }[],
+        updatedEntities: FhirDefinition["fhirEntities"] = new Map(),
     ): Promise<FhirDefinition["fhirEntities"]> {
         this.logger.appendLine(`${new Date().toLocaleString("fr-FR")} : Start makeItemsFromDependencies`);
-        const updatedEntities: FhirDefinition["fhirEntities"] = new Map();
-
         await Promise.all(
             dependencies.map(async (dependency) => {
-                let resolvedVersion: string;
-                if (/^\d+\.\d+\.x$/.test(dependency.version)) {
-                    resolvedVersion = await this.resolvePatchVersion(dependency.packageId, dependency.version);
-                } else {
-                    resolvedVersion = dependency.version;
-                }
-
+                const resolvedVersion = await this.resolveVersion(dependency);
                 const packageKey = `${dependency.packageId}#${resolvedVersion}`;
                 try {
-                    let download;
-                    if (!fileSystem.existsSync(path.join(this.cachePath, packageKey))) {
-                        download = downloadFHIRPackage(
-                            this.logger,
-                            this.packagesRegistry,
-                            `${dependency.packageId}`,
-                            `${resolvedVersion}`,
-                        );
-                        if (download) {
-                            const packageInput = path.join(
-                                os.homedir(),
-                                ".fhir",
-                                `${dependency.packageId}-${resolvedVersion}.tgz`,
-                            );
-                            const packageOutput = path.join(os.homedir(), ".fhir", "packages", packageKey);
-                            await extractTGZ(this.logger, packageInput, packageOutput);
-                        }
-                    }
-
-                    if (download === undefined || download) {
-                        const packagePath = path.join(this.cachePath, packageKey, "package");
+                    const cachedPath = path.join(this.cachePath, packageKey);
+                    if (
+                        fileSystem.existsSync(cachedPath) ||
+                        (await this.installPackage(dependency.packageId, resolvedVersion, cachedPath))
+                    ) {
+                        const packagePath = path.join(cachedPath, "package");
                         const packageFiles = await workspace.fs.readDirectory(Uri.file(packagePath));
                         await Promise.all(
                             packageFiles.map(async ([fileName, type]) => {
@@ -215,11 +202,11 @@ export class FhirDefinition {
                             }),
                         );
                     }
-                } catch {
+                } catch (error) {
                     console.error(`Could not load definition information for package ${packageKey}`);
                     window.showInformationMessage(`Could not load definition information for package ${packageKey}`);
                     this.logger.appendLine(
-                        `${new Date().toLocaleString("fr-FR")} : Could not load definition information for package ${packageKey}`,
+                        `${new Date().toLocaleString("fr-FR")} : Could not load definition information for package ${packageKey} : ${error}`,
                     );
                 }
                 return;
@@ -227,6 +214,51 @@ export class FhirDefinition {
         );
         this.logger.appendLine(`${new Date().toLocaleString("fr-FR")} : End makeItemsFromDependencies`);
         return updatedEntities;
+    }
+
+    /** The dependencies whose package is in the cache, then the others. */
+    private async splitByCache<T extends { packageId: string; version: string }>(
+        dependencies: T[],
+    ): Promise<[T[], T[]]> {
+        const cached: T[] = [];
+        const absent: T[] = [];
+        for (const dependency of dependencies) {
+            const packageKey = `${dependency.packageId}#${await this.resolveVersion(dependency)}`;
+            (fs.existsSync(path.join(this.cachePath, packageKey)) ? cached : absent).push(dependency);
+        }
+        return [cached, absent];
+    }
+
+    private async resolveVersion({ packageId, version }: { packageId: string; version: string }): Promise<string> {
+        return /^\d+\.\d+\.x$/.test(version) ? this.resolvePatchVersion(packageId, version) : version;
+    }
+
+    /**
+     * Downloads a package into the cache: false when no registry has it. The validation server reads the same cache
+     * (ADR 0009), so the package only appears there once it is whole.
+     */
+    private async installPackage(packageId: string, version: string, cachedPath: string): Promise<boolean> {
+        const staging = fs.mkdtempSync(path.join(path.dirname(this.cachePath), "download-"));
+        try {
+            const archivePath = path.join(staging, "package.tgz");
+            if (!(await downloadFHIRPackage(this.logger, this.packagesRegistry, packageId, version, archivePath))) {
+                return false;
+            }
+            const extracted = path.join(staging, "extracted");
+            await extractTGZ(this.logger, archivePath, extracted);
+            try {
+                fs.renameSync(extracted, cachedPath);
+            } catch (error) {
+                // Another pass, or the validation server, may have installed it meanwhile
+                if (!fs.existsSync(cachedPath)) {
+                    throw error;
+                }
+            }
+            return true;
+        } finally {
+            // On Windows, an antivirus may still hold a file just written
+            fs.rmSync(staging, { recursive: true, force: true, maxRetries: 3 });
+        }
     }
 
     public async resolvePatchVersion(packageId: string, version: string): Promise<string> {

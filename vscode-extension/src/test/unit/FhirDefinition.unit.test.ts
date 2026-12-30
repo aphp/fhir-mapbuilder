@@ -9,9 +9,12 @@
 import * as assert from "assert";
 import * as sinon from "sinon";
 import fs from "fs";
+import os from "os";
+import path from "path";
+import axios from "axios";
+import * as tar from "tar";
 import type { OutputChannel } from "vscode";
 import { FhirDefinition } from "../../FhirDefinition";
-import * as utils from "../../utils";
 import { FileType, Uri, window, workspace } from "./vscode.mock";
 import { makeLogger, priv, standardTeardown } from "./_helpers";
 
@@ -119,8 +122,9 @@ suite("FhirDefinition", () => {
             sinon.stub(priv(def), "makeItemsFromDependencies").resolves(new Map());
         });
 
-        test("throws when the cache path cannot be stat'd", async () => {
+        test("throws when there is no cache folder and it cannot be created", async () => {
             workspace.fs.stat = () => Promise.reject(new Error("nope"));
+            sinon.stub(fs, "mkdirSync").throws(new Error("read-only"));
             await assert.rejects(def.updateFhirEntities(), /Couldn't load FHIR definitions/);
         });
 
@@ -132,7 +136,7 @@ suite("FhirDefinition", () => {
 
             const last = def.parsedDependencies.at(-1);
             assert.deepStrictEqual(last, { packageId: "hl7.fhir.r4.core", version: "4.0.1" });
-            assert.strictEqual((priv(def).makeItemsFromDependencies as sinon.SinonStub).calledOnce, true);
+            assert.strictEqual((priv(def).makeItemsFromDependencies as sinon.SinonStub).called, true);
         });
 
         async function runWithConfig(yaml: string): Promise<void> {
@@ -228,18 +232,6 @@ suite("FhirDefinition", () => {
             assert.strictEqual(resolve.calledOnceWithExactly("acme.core", "1.2.x"), true);
         });
 
-        test("downloads and extracts a package that is not cached", async () => {
-            sinon.stub(fs, "existsSync").returns(false);
-            const download = sinon.stub(utils, "downloadFHIRPackage").returns(true);
-            const extract = sinon.stub(utils, "extractTGZ").resolves();
-            workspace.fs.readDirectory = () => Promise.resolve([]);
-
-            await def.makeItemsFromDependencies([{ packageId: "acme.core", version: "1.0.0" }]);
-
-            assert.strictEqual(download.calledOnce, true);
-            assert.strictEqual(extract.calledOnce, true);
-        });
-
         test("ignores an unparseable StructureDefinition without failing the batch", async () => {
             sinon.stub(fs, "existsSync").returns(true);
             workspace.fs.readDirectory = () => Promise.resolve([["StructureDefinition-bad.json", FileType.File]]);
@@ -259,6 +251,166 @@ suite("FhirDefinition", () => {
 
             assert.strictEqual(entities.size, 0);
             assert.strictEqual(info.called, true);
+        });
+    });
+
+    // A real cache folder and real archives: only the registries are fake
+    suite("a package absent from the cache", () => {
+        const ADDRESS_IN_FIRST = "http://packages.fhir.org/acme.core/1.0.0";
+        let home: string;
+        let get: sinon.SinonStub;
+
+        setup(() => {
+            home = fs.mkdtempSync(path.join(os.tmpdir(), "fhir-home-"));
+            fs.mkdirSync(path.join(home, ".fhir", "packages"), { recursive: true });
+            sinon.stub(os, "homedir").returns(home);
+            sinon.stub(console, "log");
+            get = sinon.stub(axios, "get").rejects(new Error("404"));
+            workspace.fs.readDirectory = async (uri) =>
+                fs
+                    .readdirSync(uri.fsPath, { withFileTypes: true })
+                    .map((entry) => [entry.name, entry.isDirectory() ? FileType.Directory : FileType.File]);
+            workspace.fs.readFile = async (uri) => fs.readFileSync(uri.fsPath);
+            def = new FhirDefinition(logger);
+            def.packagesRegistry = ["http://first/", "http://second"];
+        });
+
+        teardown(() => fs.rmSync(home, { recursive: true, force: true }));
+
+        /** Makes a registry answer this address with a package of one StructureDefinition, http://acme/Patient. */
+        async function serve(address: string): Promise<void> {
+            const src = fs.mkdtempSync(path.join(home, "src-"));
+            fs.mkdirSync(path.join(src, "package"));
+            fs.writeFileSync(
+                path.join(src, "package", "StructureDefinition-patient.json"),
+                JSON.stringify({
+                    url: "http://acme/Patient",
+                    type: "Patient",
+                    snapshot: { element: [{ path: "Patient.name", max: "1" }] },
+                }),
+            );
+            const file = path.join(src, "package.tgz");
+            await tar.create({ file, cwd: src, gzip: true }, ["package"]);
+            get.withArgs(address).resolves({ status: 200, data: fs.readFileSync(file) });
+        }
+
+        function asked(): string[] {
+            return get.getCalls().map((call) => call.args[0]);
+        }
+
+        test("is downloaded, extracted and offered in the same pass", async () => {
+            await serve("http://first/acme.core/1.0.0");
+
+            const entities = await def.makeItemsFromDependencies([{ packageId: "acme.core", version: "1.0.0" }]);
+
+            assert.deepStrictEqual(entities.get("http://acme/Patient")?.elements, [
+                { path: "name", types: [], children: [] },
+            ]);
+            assert.deepStrictEqual(asked(), ["http://first/acme.core/1.0.0"]);
+            assert.deepStrictEqual(fs.readdirSync(path.join(home, ".fhir")), ["packages"]);
+        });
+
+        test("is asked of the next registry only once the previous one has failed", async () => {
+            let refuse: (error: Error) => void = () => {};
+            get.withArgs("http://first/acme.core/1.0.0").returns(new Promise((_, reject) => (refuse = reject)));
+            await serve("http://second/acme.core/1.0.0");
+
+            const pass = def.makeItemsFromDependencies([{ packageId: "acme.core", version: "1.0.0" }]);
+            await new Promise(setImmediate);
+            assert.deepStrictEqual(asked(), ["http://first/acme.core/1.0.0"]);
+            refuse(new Error("timeout"));
+
+            assert.ok((await pass).has("http://acme/Patient"));
+            assert.deepStrictEqual(asked(), ["http://first/acme.core/1.0.0", "http://second/acme.core/1.0.0"]);
+        });
+
+        test("is logged when no registry has it, and the other packages still load", async () => {
+            await serve("http://first/acme.core/1.0.0");
+
+            const entities = await def.makeItemsFromDependencies([
+                { packageId: "acme.ig", version: "dev" },
+                { packageId: "acme.core", version: "1.0.0" },
+            ]);
+
+            assert.deepStrictEqual([...entities.keys()], ["http://acme/Patient"]);
+            sinon.assert.calledWithMatch(
+                logger.appendLine as sinon.SinonSpy,
+                "No registry gave the package acme.ig#dev",
+            );
+            assert.deepStrictEqual(fs.readdirSync(def.cachePath), ["acme.core#1.0.0"]);
+        });
+
+        test("leaves nothing in the cache when its archive cannot be extracted", async () => {
+            const info = sinon.stub(window, "showInformationMessage");
+            get.withArgs("http://first/acme.core/1.0.0").resolves({ status: 200, data: Buffer.from("<html>") });
+
+            await def.makeItemsFromDependencies([{ packageId: "acme.core", version: "1.0.0" }]);
+
+            assert.strictEqual(info.calledOnce, true);
+            assert.deepStrictEqual(fs.readdirSync(path.join(home, ".fhir")), ["packages"]);
+            assert.deepStrictEqual(fs.readdirSync(def.cachePath), []);
+        });
+
+        test("is offered by two passes that download it at the same time", async () => {
+            await serve("http://first/acme.core/1.0.0");
+            const dependency = [{ packageId: "acme.core", version: "1.0.0" }];
+
+            const passes = await Promise.all([
+                def.makeItemsFromDependencies(dependency),
+                def.makeItemsFromDependencies(dependency),
+            ]);
+
+            assert.ok(passes.every((entities) => entities.has("http://acme/Patient")));
+            assert.strictEqual(asked().length, 2);
+        });
+
+        suite("for the project of the workspace", () => {
+            setup(() => {
+                workspace.fs.stat = async (uri) => {
+                    fs.statSync(uri.fsPath);
+                    return { type: FileType.Directory, ctime: 0, mtime: 0, size: 0 };
+                };
+                workspace.findFiles = () => Promise.resolve([Uri.file(path.join(home, "sushi-config.yaml"))]);
+                fs.writeFileSync(
+                    path.join(home, "sushi-config.yaml"),
+                    "id: acme.ig\nfhirVersion: 4.0.1\ndependencies:\n  acme.core: 1.0.0\n",
+                );
+            });
+
+            async function untilOffered(url: string): Promise<void> {
+                while (!def.fhirEntities.has(url)) {
+                    await new Promise((resolve) => setTimeout(resolve, 5));
+                }
+            }
+
+            test("does not hold back the packages of the cache while a registry is silent", async () => {
+                const core = path.join(def.cachePath, "hl7.fhir.r4.core#4.0.1", "package");
+                fs.mkdirSync(core, { recursive: true });
+                fs.writeFileSync(
+                    path.join(core, "StructureDefinition-Patient.json"),
+                    JSON.stringify({ url: "http://hl7/Patient", type: "Patient", snapshot: { element: [] } }),
+                );
+                await serve(ADDRESS_IN_FIRST);
+                const answer = get(ADDRESS_IN_FIRST);
+                let release: () => void = () => {};
+                get.withArgs(ADDRESS_IN_FIRST).returns(new Promise((resolve) => (release = () => resolve(answer))));
+
+                await def.updateFhirEntities();
+                assert.deepStrictEqual([...def.fhirEntities.keys()], ["http://hl7/Patient"]);
+
+                release();
+                await untilOffered("http://acme/Patient");
+                assert.ok(def.fhirEntities.has("http://hl7/Patient"));
+            });
+
+            test("is downloaded even when the cache folder does not exist yet", async () => {
+                fs.rmSync(path.join(home, ".fhir"), { recursive: true });
+                await serve(ADDRESS_IN_FIRST);
+
+                await def.updateFhirEntities();
+
+                await untilOffered("http://acme/Patient");
+            });
         });
     });
 });
