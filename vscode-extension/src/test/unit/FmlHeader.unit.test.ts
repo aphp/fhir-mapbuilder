@@ -13,7 +13,7 @@ uses "http://acme/Tgt" alias Tgt as target
 function structure(fml: string, name: string): string | undefined {
     const cursor = fml.indexOf("|");
     assert.ok(cursor >= 0, "no cursor in the text");
-    return structureUrlOfInput(fml.replace("|", ""), cursor, name);
+    return structureUrlOfInput(fml.slice(0, cursor) + fml.slice(cursor + 1), cursor, name);
 }
 
 suite("FmlHeader", () => {
