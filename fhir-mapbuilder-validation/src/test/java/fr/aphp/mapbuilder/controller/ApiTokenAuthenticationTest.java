@@ -1,8 +1,10 @@
 package fr.aphp.mapbuilder.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -13,6 +15,7 @@ import fr.aphp.mapbuilder.core.Engine;
 import fr.aphp.mapbuilder.core.FhirPathEvaluations;
 import fr.aphp.mapbuilder.core.ValidationRuns;
 import fr.aphp.mapbuilder.engine.EngineHolder;
+import fr.aphp.mapbuilder.lifecycle.ServerConsumers;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.hl7.fhir.r4.model.StructureMap;
@@ -36,7 +39,12 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
  */
 @ExtendWith(OutputCaptureExtension.class)
 @WebMvcTest(
-        controllers = {MatchBoxController.class, HealthController.class, ShutdownController.class},
+        controllers = {
+            MatchBoxController.class,
+            HealthController.class,
+            ShutdownController.class,
+            ConsumersController.class
+        },
         properties = "mapbuilder.api.token=secret-token")
 class ApiTokenAuthenticationTest {
 
@@ -53,6 +61,9 @@ class ApiTokenAuthenticationTest {
 
     @MockitoBean
     private EngineHolder engineHolder;
+
+    @MockitoBean
+    private ServerConsumers consumers;
 
     @Test
     void api_returns401_whenTokenIsMissing() throws Exception {
@@ -114,6 +125,22 @@ class ApiTokenAuthenticationTest {
     @Test
     void shutdown_returns401_whenTokenIsMissing() throws Exception {
         mockMvc.perform(get("/shutdown")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void consumers_return401_whenTokenIsMissing_andDeclareNothing() throws Exception {
+        expectTokenRejected(mockMvc.perform(put("/consumers/window")));
+        expectTokenRejected(mockMvc.perform(delete("/consumers/window")));
+        Mockito.verifyNoInteractions(consumers);
+    }
+
+    @Test
+    void consumers_areDeclaredAndWithdrawn_withTheToken() throws Exception {
+        mockMvc.perform(put("/consumers/window").header(HEADER, "secret-token")).andExpect(status().isNoContent());
+        Mockito.verify(consumers).declare("window");
+        mockMvc.perform(delete("/consumers/window").header(HEADER, "secret-token"))
+                .andExpect(status().isNoContent());
+        Mockito.verify(consumers).withdraw("window");
     }
 
     @Test

@@ -85,6 +85,9 @@ After few seconds, the results are available in the **fml-generated** folder.
 When the user first interact with an fml file, a matchbox-engine starts.
 The current \output\package.tgz file (assuming that the user is working on a FHIR IG), and all the fml files in the repo are loaded in the engine.
 
+* Every VS Code window shares this server. It stops by itself about 30 seconds after the last window that uses it has
+  closed, or up to 90 seconds after that window has crashed. A jar started by hand keeps running.
+
 * Any evolution in fml files in the repository (modification or creation) is automaticaly detected and lead to the loading of the modified fml file.
 
 * Building the IG is also detected (output/qa.json creation specifically) and lead to the loading of 'output/package.tgz', then of all the fml files in the repo.
@@ -98,7 +101,8 @@ The same setting changes the limits of a transformation, 1,000,000 rules and 60 
 `-Dmapbuilder.transform.max-rules=5000000 -Dmapbuilder.transform.max-millis=300000` raises both, and `0` removes a
 limit. An error that names one of these properties means that its limit stopped the transformation.
 
-* A server that is already running keeps its limits: stop its `java` process, then reload the VS Code window.
+* A server that is already running keeps its settings, even when the window is reloaded: close every VS Code window that
+  uses it, wait until it has stopped, then open them again.
 * The engine is shared by every VS Code window and every agent. With a higher limit, a slow map makes them wait until it
   ends.
 * A value that is not a whole number, 0 or more, stops the server at startup: see the "FHIR MapBuilder Service" output.
@@ -261,7 +265,8 @@ starts the server.
 **Outside VS Code** (Claude Code, Cursor…), run the command **FHIR MapBuilder: Copy MCP Server Configuration** and
 paste the JSON it copies into your client's MCP configuration, such as a `.mcp.json` file. It holds the URL of the
 server and the API token: keep it out of version control. The server must already run: VS Code open on an FML file,
-or the standalone jar, which logs its token at startup when none is given (see the validation server's README).
+or the standalone jar, which logs its token at startup when none is given (see the validation server's README). An agent
+does not keep the server running: it stops once no VS Code window uses it, even if the agent still needs it.
 
 A request with a wrong token gets `401` with the message "The API token does not match the validation server's." and
 no authentication challenge. A port change applies after a window reload: copy the configuration again.

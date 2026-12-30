@@ -221,6 +221,31 @@ curl -X GET -H "X-MapBuilder-Token: $MAPBUILDER_API_TOKEN" "http://localhost:808
 curl -X GET "http://localhost:8080/health"
 ```
 
+### Server consumers
+
+A **server consumer** is a VS Code window that has declared that it uses the server (ADR 0013). `{id}` is an identifier the
+window chooses.
+
+#### Endpoint: PUT /consumers/{id}
+
+Declares the consumer, or renews its declaration: without a renewal, it expires after 60 seconds.
+
+#### Endpoint: DELETE /consumers/{id}
+
+Withdraws the consumer. Withdrawing one that is not declared is no error.
+
+**Response (both):**
+
+- ```204 No Content```
+
+A server started with `-Dmapbuilder.stop-without-consumers=true`, as the extension does, stops by itself once it has had no
+consumer for 30 seconds since it is ready. A call in progress ends first, but an agent or another client that calls the
+server is not a consumer. Without this property, the server takes the declarations but never stops for lack of consumers.
+
+```shell
+curl -X PUT -H "X-MapBuilder-Token: $MAPBUILDER_API_TOKEN" "http://localhost:8080/consumers/my-window"
+```
+
 ### Shutdown Application
 
 #### Endpoint: GET /shutdown

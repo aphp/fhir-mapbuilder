@@ -68,6 +68,8 @@ async function settle(): Promise<void> {
 
 suite("extension activation", () => {
     let get: sinon.SinonStub;
+    let put: sinon.SinonStub;
+    let withdraw: sinon.SinonStub;
     let spawn: sinon.SinonStub;
     let spawnSync: sinon.SinonStub;
     let showInfo: sinon.SinonStub;
@@ -89,6 +91,8 @@ suite("extension activation", () => {
             }
             return { status: rejectsToken ? 401 : 200, data: "" };
         });
+        put = sinon.stub(axios, "put").resolves({ status: 204, data: "" });
+        withdraw = sinon.stub(axios, "delete").resolves({ status: 204, data: "" });
         spawn = sinon.stub(childProcess, "spawn").callsFake((() => {
             running = true;
             return fakeProcess();
@@ -99,7 +103,7 @@ suite("extension activation", () => {
     });
 
     teardown(async () => {
-        running = false; // keep deactivate() from calling /shutdown on the next suite's stubs
+        running = false;
         await deactivate();
         standardTeardown();
     });
@@ -301,22 +305,25 @@ suite("extension activation", () => {
     });
 
     suite("deactivate", () => {
-        test("stops a running server with an authenticated /shutdown, and waits for its answer", async () => {
+        test("withdraws the window from the server, and waits for the answer", async () => {
             running = true;
             await activate(contextWithSecrets("shared-token").context);
             await settle();
+            const [declared, , { headers }] = put.firstCall.args;
             let answered = false;
-            get.withArgs(sinon.match(/\/shutdown$/)).callsFake(async () => {
+            withdraw.callsFake(async () => {
                 await new Promise((resolve) => setImmediate(resolve));
                 answered = true;
-                return { status: 200, data: "Application is shutting down..." };
+                return { status: 204, data: "" };
             });
 
             await deactivate();
 
             assert.strictEqual(answered, true);
-            const [shutdown] = callsTo("/shutdown");
-            assert.deepStrictEqual(shutdown.args[1].headers, { "X-MapBuilder-Token": "shared-token" });
+            assert.deepStrictEqual(headers, { "X-MapBuilder-Token": "shared-token" });
+            assert.strictEqual(withdraw.firstCall.args[0], declared);
+            assert.deepStrictEqual(withdraw.firstCall.args[1].headers, headers);
+            assert.strictEqual(callsTo("/shutdown").length, 0);
         });
 
         test("launches nothing when no server is running", async () => {
