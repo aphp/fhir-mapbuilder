@@ -1,52 +1,40 @@
 import { CompletionItem, ConfigurationTarget, OutputChannel, ProgressLocation, window, workspace } from "vscode";
 import fs from "fs";
 import path from "path";
-import os from "os";
 import axios from "axios";
 import * as tar from "tar";
 import { FhirDefinition } from "./FhirDefinition";
 import { ElementInfo } from "./Models";
 import { UiConstants } from "./constants/UiConstants";
 
-export function downloadFHIRPackage(
+// How long a registry may stay silent before the next one is asked
+const REGISTRY_TIMEOUT_MS = 30_000;
+
+/** Asks the registries one after the other and writes the first archive given to `archivePath`: false when none has it. */
+export async function downloadFHIRPackage(
     logger: OutputChannel,
     registries: string[],
     packageName: string,
     version: string,
-): boolean {
-    logger.appendLine(
-        `${new Date().toLocaleString("fr-FR")} : Start downloadFHIRPackage for ${packageName}#${version}`,
-    );
-    let download = false;
-
-    registries.forEach((url) => {
+    archivePath: string,
+): Promise<boolean> {
+    const packageKey = `${packageName}#${version}`;
+    logData(`Start downloadFHIRPackage for ${packageKey}`, logger);
+    for (const registry of registries) {
+        let data: Uint8Array;
         try {
-            if (!download) {
-                axios.get(`${url}/${packageName}/${version}`, { responseType: "arraybuffer" }).then(
-                    (result) => {
-                        if (result.status === 200) {
-                            const filePath = path.join(os.homedir(), ".fhir", `${packageName}-${version}.tgz`);
-                            fs.writeFileSync(filePath, result.data);
-                            console.log(`Package downloaded successfully: ${filePath}`);
-                            logger.appendLine(`${new Date().toLocaleString("fr-FR")} : End downloadFHIRPackage`);
-                            download = true;
-                        }
-                    },
-                    () => {
-                        logger.appendLine(
-                            `${new Date().toLocaleString("fr-FR")} : Error downloading package ${packageName}#${version} from ${url}`,
-                        );
-                    },
-                );
-            }
-        } catch (er) {
-            logger.appendLine(
-                `${new Date().toLocaleString("fr-FR")} : Error downloading package ${packageName}#${version} : ${er}`,
-            );
-            console.error(`Error downloading package ${packageName}#${version} : ${er}`);
+            const url = `${registry.replace(/\/+$/, "")}/${packageName}/${version}`;
+            data = (await axios.get(url, { responseType: "arraybuffer", timeout: REGISTRY_TIMEOUT_MS })).data;
+        } catch (error) {
+            logData(`Error downloading package ${packageKey} from ${registry} : ${error}`, logger);
+            continue;
         }
-    });
-    return download;
+        fs.writeFileSync(archivePath, data);
+        logData(`End downloadFHIRPackage for ${packageKey}, from ${registry}`, logger);
+        return true;
+    }
+    logData(`No registry gave the package ${packageKey}`, logger);
+    return false;
 }
 
 export async function extractTGZ(logger: OutputChannel, filePath: string, outputDir: string): Promise<void> {

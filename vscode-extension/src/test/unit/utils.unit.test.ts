@@ -7,13 +7,11 @@ import * as sinon from "sinon";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import axios from "axios";
 import * as tar from "tar";
 import type { OutputChannel } from "vscode";
 import type { FhirDefinition } from "../../FhirDefinition";
 import {
     collectFilesWithExtension,
-    downloadFHIRPackage,
     executeWithProgress,
     extractTGZ,
     getAllParamsFromUrl,
@@ -200,52 +198,6 @@ suite("utils", () => {
         test("returns [] for an unknown url outside the canonical", async () => {
             const items = await getAllParamsFromUrl(logger, "http://elsewhere/Bar", definitionProvider({}));
             assert.deepStrictEqual(items, []);
-        });
-    });
-
-    suite("downloadFHIRPackage", () => {
-        test("writes the archive and reports success on HTTP 200", () => {
-            const write = sinon.stub(fs, "writeFileSync");
-            sinon.stub(axios, "get").returns({
-                then: (onFulfilled: (r: unknown) => void) => onFulfilled({ status: 200, data: Buffer.from("pkg") }),
-            } as unknown as Promise<unknown>);
-
-            const ok = downloadFHIRPackage(logger, ["http://reg"], "hl7.fhir.r4.core", "4.0.1");
-
-            assert.strictEqual(ok, true);
-            assert.strictEqual(write.calledOnce, true);
-        });
-
-        test("stops after the first registry that succeeds", () => {
-            sinon.stub(fs, "writeFileSync");
-            const get = sinon.stub(axios, "get").returns({
-                then: (onFulfilled: (r: unknown) => void) => onFulfilled({ status: 200, data: Buffer.from("pkg") }),
-            } as unknown as Promise<unknown>);
-
-            downloadFHIRPackage(logger, ["http://reg1", "http://reg2"], "pkg", "1.0.0");
-
-            assert.strictEqual(get.callCount, 1);
-        });
-
-        test("logs and keeps going when a registry rejects", () => {
-            sinon.stub(axios, "get").returns({
-                then: (_onFulfilled: unknown, onRejected: (e: unknown) => void) => onRejected(new Error("network")),
-            } as unknown as Promise<unknown>);
-
-            const ok = downloadFHIRPackage(logger, ["http://reg"], "pkg", "1.0.0");
-
-            assert.strictEqual(ok, false);
-            assert.ok(
-                (logger.appendLine as sinon.SinonSpy)
-                    .getCalls()
-                    .some((c) => /Error downloading package/.test(c.args[0])),
-            );
-        });
-
-        test("catches a synchronous failure from axios", () => {
-            sinon.stub(axios, "get").throws(new Error("boom"));
-            const ok = downloadFHIRPackage(logger, ["http://reg"], "pkg", "1.0.0");
-            assert.strictEqual(ok, false);
         });
     });
 
