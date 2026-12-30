@@ -186,11 +186,9 @@ function addAutoComplete(outputChannel: OutputChannel, context: vscode.Extension
     const catalogue = new DefinitionCatalogue(new PackageCache(outputChannel), {
         configurationUnreadable: (error) =>
             logData(`The SUSHI configuration could not be parsed: ${error}`, outputChannel),
-        packageFailed: (packageKey, error) => {
-            const message = `Could not load definition information for package ${packageKey}`;
-            void vscode.window.showInformationMessage(message);
-            logData(`${message} : ${error}`, outputChannel);
-        },
+        // No notification: nobody asked for the load, at activation or when the SUSHI configuration changes
+        packageFailed: (packageKey, error) =>
+            logData(`Could not load definition information for package ${packageKey} : ${error}`, outputChannel),
     });
     const completionProviderInstance = new FmlCompletionProvider(catalogue);
 
