@@ -1,5 +1,30 @@
 # Change Log
 
+## [1.15.0](https://github.com/aphp/fhir-mapbuilder/compare/v1.14.0...v1.15.0) (2026-12-30)
+
+
+### Features
+
+* add a command to restart the validation server ([02fa5d8](https://github.com/aphp/fhir-mapbuilder/commit/02fa5d81f69906a0ab5735b89c268c242e39aac8)), refs [#429](https://github.com/aphp/fhir-mapbuilder/issues/429)
+* **extension:** complete the inputs of the group the cursor is in ([1ea7d7e](https://github.com/aphp/fhir-mapbuilder/commit/1ea7d7e99e7653ed803f8f433e832ed78ed10c7f)), refs [#404](https://github.com/aphp/fhir-mapbuilder/issues/404)
+* start the server when a folder with FML files is opened ([3689fd9](https://github.com/aphp/fhir-mapbuilder/commit/3689fd9d4fe95d80ef92484cea5eba5407ddbc1f)), refs [#430](https://github.com/aphp/fhir-mapbuilder/issues/430)
+* stop the validation server when no window uses it ([e955e5d](https://github.com/aphp/fhir-mapbuilder/commit/e955e5d38b51e0b57b54744d35e3d84bba2a7196)), refs [#428](https://github.com/aphp/fhir-mapbuilder/issues/428)
+
+
+### Bug Fixes
+
+* **deps:** bump tar from 8.2.1 to 8.2.2 in /vscode-extension ([5db918b](https://github.com/aphp/fhir-mapbuilder/commit/5db918b0dee8e4e92e9f5bc15e83d2d9580a17fd))
+* **extension:** do not take an element named group for a group ([f3fcdcf](https://github.com/aphp/fhir-mapbuilder/commit/f3fcdcfd8046e8ab8e80a4ee9f3c45cf35f49a82))
+* **extension:** extract the packages downloaded for completion ([ba31e0d](https://github.com/aphp/fhir-mapbuilder/commit/ba31e0d70b5f68648a11a5125f2a041812365318)), refs [#395](https://github.com/aphp/fhir-mapbuilder/issues/395)
+* **extension:** keep the completion index going past an odd group ([035d921](https://github.com/aphp/fhir-mapbuilder/commit/035d92162f0a8596a9f7b7cb2bc37ad8998ea69d)), refs [#396](https://github.com/aphp/fhir-mapbuilder/issues/396)
+* **extension:** notice within a second that the server is ready ([8b446a6](https://github.com/aphp/fhir-mapbuilder/commit/8b446a6a8e1422e6cf453c4bfcaf655e022e8d5d)), refs [#427](https://github.com/aphp/fhir-mapbuilder/issues/427)
+* **extension:** offer to load the package for a FHIRPath evaluation ([4f6a605](https://github.com/aphp/fhir-mapbuilder/commit/4f6a605bbb66829d2adb22e54850bc72a3fa1b6b))
+* **extension:** only log a package that completion cannot load ([4aa69fb](https://github.com/aphp/fhir-mapbuilder/commit/4aa69fb2e8649f65fa047d1570b184e7c8bbd691)), refs [#435](https://github.com/aphp/fhir-mapbuilder/issues/435)
+* **extension:** parse the maps again when a command loads the package ([4bafdb8](https://github.com/aphp/fhir-mapbuilder/commit/4bafdb870b9015d68dcae9062e12e9868af73ed6)), refs [#399](https://github.com/aphp/fhir-mapbuilder/issues/399)
+* **extension:** stop completion packages from growing at each update ([9b157e8](https://github.com/aphp/fhir-mapbuilder/commit/9b157e853fb290aad811391ee13d2dae72a615b0)), refs [#405](https://github.com/aphp/fhir-mapbuilder/issues/405)
+* **extension:** validate the map open when the load command starts ([90b0218](https://github.com/aphp/fhir-mapbuilder/commit/90b02185292c515d71b51123a46206de7dab4acc))
+* **validation:** name the missing type of a FHIRPath data file ([e12a4cc](https://github.com/aphp/fhir-mapbuilder/commit/e12a4ccc1970eca2edaa46413e97e7d85424977a))
+
 ## [1.14.0](https://github.com/aphp/fhir-mapbuilder/compare/v1.13.3...v1.14.0) (2026-12-29)
 
 
