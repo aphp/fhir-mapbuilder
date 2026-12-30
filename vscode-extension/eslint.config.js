@@ -81,8 +81,8 @@ module.exports = tseslint.config(
                 {
                     patterns: [
                         {
-                            regex: "^(?!\\./\\w+$|elkjs(/|$)|path$)",
-                            message: "Le cœur n'importe que lui-même, elkjs et path (ADR 0012).",
+                            regex: "^(?!\\./\\w+$|elkjs(/|$)|(path|semver|yaml)$)",
+                            message: "Le cœur n'importe que lui-même, elkjs, path, semver et yaml (ADR 0012).",
                         },
                     ],
                 },

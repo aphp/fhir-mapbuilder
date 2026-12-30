@@ -1,18 +1,8 @@
-import {
-    CompletionItem,
-    ConfigurationTarget,
-    OutputChannel,
-    ProgressLocation,
-    TextDocument,
-    window,
-    workspace,
-} from "vscode";
+import { ConfigurationTarget, OutputChannel, ProgressLocation, TextDocument, window, workspace } from "vscode";
 import fs from "fs";
 import path from "path";
 import axios from "axios";
 import * as tar from "tar";
-import { FhirDefinition } from "./FhirDefinition";
-import { ElementInfo } from "./Models";
 import { UiConstants } from "./constants/UiConstants";
 
 // How long a registry may stay silent before the next one is asked
@@ -87,37 +77,6 @@ export function collectFilesWithExtension(
         }
         logger.appendLine(`${new Date().toLocaleString("fr-FR")} : Error reading ${filepath} : ${error}`);
     }
-}
-
-export async function getAllParamsFromUrl(
-    logger: OutputChannel,
-    url: string,
-    definitionProvider: FhirDefinition,
-): Promise<CompletionItem[]> {
-    logger.appendLine(`${new Date().toLocaleString("fr-FR")} : Start getAllParamsFromUrl`);
-
-    const completionItemList: CompletionItem[] = [];
-
-    if (url === "") {
-        logger.appendLine(`${new Date().toLocaleString("fr-FR")} : Error url empty`);
-        return [];
-    }
-
-    if (definitionProvider.fhirEntities && definitionProvider.fhirEntities.has(url)) {
-        definitionProvider.fhirEntities.forEach((value, key) => {
-            if (key === url) {
-                value.elements?.forEach((elem: ElementInfo) => {
-                    completionItemList.push(new CompletionItem(elem.path));
-                });
-            }
-        });
-    } else if (url.includes(definitionProvider.canonicalURL) && !definitionProvider.fhirEntities.has(url)) {
-        //registre local ou id#dev => déjà traité lors du chargement des définitions FHIR => reste qu'à afficher le message demandant de build la solution
-        completionItemList.push(new CompletionItem("You need to build IG to access autocomplete"));
-    }
-    logger.appendLine(`${new Date().toLocaleString("fr-FR")} : End getAllParamsFromUrl`);
-
-    return completionItemList;
 }
 
 export function testPath(pathToTest: string): boolean {

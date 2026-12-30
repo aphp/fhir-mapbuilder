@@ -9,12 +9,10 @@ import os from "os";
 import path from "path";
 import * as tar from "tar";
 import type { OutputChannel } from "vscode";
-import type { FhirDefinition } from "../../FhirDefinition";
 import {
     collectFilesWithExtension,
     executeWithProgress,
     extractTGZ,
-    getAllParamsFromUrl,
     getDataFile,
     logData,
     testPath,
@@ -109,45 +107,6 @@ suite("utils", () => {
         test("reads FhirMapBuilder.dataFile from configuration", () => {
             setConfig("dataFile", "/data/input.json");
             assert.strictEqual(getDataFile(), "/data/input.json");
-        });
-    });
-
-    suite("getAllParamsFromUrl", () => {
-        function definitionProvider(overrides: Partial<FhirDefinition>): FhirDefinition {
-            return {
-                canonicalURL: "http://canon/ig",
-                fhirEntities: new Map(),
-                ...overrides,
-            } as unknown as FhirDefinition;
-        }
-
-        test("returns [] for an empty url", async () => {
-            const items = await getAllParamsFromUrl(logger, "", definitionProvider({}));
-            assert.deepStrictEqual(items, []);
-        });
-
-        test("maps snapshot elements of a known entity to completion items", async () => {
-            const provider = definitionProvider({
-                fhirEntities: new Map([
-                    ["http://acme/Patient", { elements: [{ path: "name" }, { path: "gender" }] }],
-                ]) as unknown as FhirDefinition["fhirEntities"],
-            });
-            const items = await getAllParamsFromUrl(logger, "http://acme/Patient", provider);
-            assert.deepStrictEqual(
-                items.map((i) => i.label),
-                ["name", "gender"],
-            );
-        });
-
-        test("prompts to build the IG for an unknown url under the canonical", async () => {
-            const items = await getAllParamsFromUrl(logger, "http://canon/ig/Foo", definitionProvider({}));
-            assert.strictEqual(items.length, 1);
-            assert.match(String(items[0].label), /build IG/i);
-        });
-
-        test("returns [] for an unknown url outside the canonical", async () => {
-            const items = await getAllParamsFromUrl(logger, "http://elsewhere/Bar", definitionProvider({}));
-            assert.deepStrictEqual(items, []);
         });
     });
 

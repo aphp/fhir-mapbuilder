@@ -4,20 +4,22 @@ import os from "os";
 import path from "path";
 import { loadOrCreateApiToken } from "./ApiToken";
 import { FmlCompletionProvider } from "./FmlCompletionProvider";
-import { FhirDefinition } from "./FhirDefinition";
 import { registerFhirPathEvaluation } from "./FhirPathEvaluation";
 import { FmlDiagnostics } from "./FmlDiagnostics";
 import { FmlValidation } from "./FmlValidation";
 import { MapBuilderWatcher } from "./MapBuilderWatcher";
 import { mcpServerConfiguration, mcpServerDefinition } from "./McpServerDefinition";
 import { MapDiagramPanel } from "./MapDiagramPanel";
+import { DefinitionCatalogue } from "./core/DefinitionCatalogue";
 import type { MapParse } from "./core/MapParse";
+import { PackageCache } from "./PackageCache";
 import { serverAddress } from "./ServerAddress";
+import { SushiConfigWatcher } from "./SushiConfigWatcher";
 import { notifyTokenMismatch } from "./TokenMismatch";
 import { ValidationServer, ValidationServerConfig } from "./ValidationServer";
 import { axiosHttpClient, childProcessLauncher, outputChannelLogger } from "./ValidationServerAdapters";
 import { UiConstants } from "./constants/UiConstants";
-import { isFmlFile } from "./utils";
+import { isFmlFile, logData } from "./utils";
 
 const FML_MODE = { language: "fml", scheme: "file" };
 const DEFAULT_PORT = 9031;
@@ -36,7 +38,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<{
     const detailsChannel = UiConstants.detailsChannel;
 
     // Autocompletion first: it must work whatever happens to the validation server
-    const [, completionProviderInstance] = addAutoComplete(principalChannel, context);
+    const completionProviderInstance = addAutoComplete(principalChannel, context);
     addFMLTemplate(context);
 
     const apiToken = await loadOrCreateApiToken(context.secrets);
@@ -154,18 +156,24 @@ function addAgentTools(
     );
 }
 
-function addAutoComplete(
-    outputChannel: OutputChannel,
-    context: vscode.ExtensionContext,
-): [FhirDefinition, FmlCompletionProvider] {
-    const fhirDefinitionInstance = new FhirDefinition(outputChannel);
-    const completionProviderInstance = new FmlCompletionProvider(fhirDefinitionInstance, outputChannel);
+function addAutoComplete(outputChannel: OutputChannel, context: vscode.ExtensionContext): FmlCompletionProvider {
+    const catalogue = new DefinitionCatalogue(new PackageCache(outputChannel), {
+        configurationUnreadable: (error) =>
+            logData(`The SUSHI configuration could not be parsed: ${error}`, outputChannel),
+        packageFailed: (packageKey, error) => {
+            const message = `Could not load definition information for package ${packageKey}`;
+            void vscode.window.showInformationMessage(message);
+            logData(`${message} : ${error}`, outputChannel);
+        },
+    });
+    const completionProviderInstance = new FmlCompletionProvider(catalogue);
 
     context.subscriptions.push(
+        new SushiConfigWatcher(catalogue, outputChannel),
         vscode.languages.registerCompletionItemProvider(FML_MODE, completionProviderInstance, "."),
     );
 
-    return [fhirDefinitionInstance, completionProviderInstance];
+    return completionProviderInstance;
 }
 
 function addFMLTemplate(context: vscode.ExtensionContext) {

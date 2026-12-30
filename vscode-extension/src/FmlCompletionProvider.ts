@@ -1,34 +1,22 @@
 import {
+    CancellationToken,
+    CompletionItem,
     CompletionItemProvider,
-    TextDocument,
     Position,
     ProviderResult,
-    CompletionItem,
-    workspace,
-    CancellationToken,
-    OutputChannel,
+    TextDocument,
 } from "vscode";
-import { structureUrlOfInput } from "./core/FmlHeader";
-import { FhirDefinition } from "./FhirDefinition";
-import { getAllParamsFromUrl } from "./utils";
+import type { DefinitionCatalogue } from "./core/DefinitionCatalogue";
 
 /** Proposes the elements of the group's input that the user has just typed a dot after. */
 export class FmlCompletionProvider implements CompletionItemProvider {
-    constructor(
-        private readonly definitionProvider: FhirDefinition,
-        private readonly logger: OutputChannel,
-    ) {
-        if (workspace.workspaceFolders) {
-            void this.definitionProvider.updateFhirEntities();
-        }
-    }
+    constructor(private readonly catalogue: Pick<DefinitionCatalogue, "elementsAt">) {}
 
-    // The header is read in the editor's text, saved or not: the position of the cursor is one in that text
+    // The map is read in the editor's text, saved or not: the position of the cursor is one in that text
     public async provideCompletionItems(document: TextDocument, position: Position): Promise<CompletionItem[]> {
-        const linePrefix = document.lineAt(position).text.substring(0, position.character);
-        const name = /(\w+)\.$/.exec(linePrefix)?.[1];
-        const url = name && structureUrlOfInput(document.getText(), document.offsetAt(position), name);
-        return url ? getAllParamsFromUrl(this.logger, url, this.definitionProvider) : [];
+        const { elements, buildNeeded } = this.catalogue.elementsAt(document.getText(), document.offsetAt(position));
+        const labels = buildNeeded ? ["You need to build IG to access autocomplete"] : elements;
+        return labels.map((label) => new CompletionItem(label));
     }
 
     resolveCompletionItem?(_item: CompletionItem, _token: CancellationToken): ProviderResult<CompletionItem> {

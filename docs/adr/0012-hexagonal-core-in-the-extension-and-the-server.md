@@ -46,10 +46,12 @@ The rule is a list of what is allowed, not of what is forbidden:
 
 | | Allowed in the core |
 |---|---|
-| Extension | the core itself, `elkjs`, `path` |
+| Extension | the core itself, `elkjs`, `path`, `semver`, `yaml` |
 | Server | the core itself, the JDK, `org.hl7.fhir.r4.model`, `org.hl7.fhir.r4.formats`, `org.hl7.fhir.utilities.validation` (`ValidationMessage`), Gson, SLF4J |
 
-A new entry is a change to this list, seen in review.
+A new entry is a change to this list, seen in review. `semver` and `yaml` came with the
+definition catalogue (#405): it reads the SUSHI configuration and chooses the versions,
+and both libraries only compute.
 
 - **FHIR data, never an object tied to an engine.** The core may hold an R4
   `StructureMap`. It may not hold an `Element`, a `FHIRPathEngine` or an
