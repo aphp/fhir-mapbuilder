@@ -18,6 +18,7 @@ import {
     commands,
     DiagnosticCollectionLike,
     env,
+    FileType,
     languages,
     lm,
     McpHttpServerDefinition,
@@ -160,6 +161,56 @@ suite("extension activation", () => {
 
         assert.strictEqual(disposals.length, 3); // FML files, built packages, SUSHI configuration
         disposals.forEach((dispose) => sinon.assert.called(dispose));
+    });
+
+    test("a package that completion cannot load goes to the log only, at activation and after a change (#435)", async () => {
+        const home = fs.mkdtempSync(path.join(os.tmpdir(), "fml-435-"));
+        try {
+            // Only its presence counts: reading its folder fails
+            fs.mkdirSync(path.join(home, ".fhir", "packages"), { recursive: true });
+            sinon.stub(os, "homedir").returns(home);
+            workspace.fs.readDirectory = async (uri) => {
+                if (path.basename(uri.fsPath) === "packages") {
+                    return [["hl7.fhir.r4.core#4.0.1", FileType.Directory]];
+                }
+                throw new Error("EACCES");
+            };
+            setWorkspaceFolders([home]);
+            const changes: (() => unknown)[] = [];
+            const create = workspace.createFileSystemWatcher;
+            sinon.stub(workspace, "createFileSystemWatcher").callsFake((glob) => {
+                const watcher = create(glob);
+                if (glob.includes("sushi-config")) {
+                    watcher.onDidChange = (listener: (...args: unknown[]) => unknown, thisArg?: unknown) => {
+                        changes.push(() => listener.call(thisArg));
+                        return { dispose: () => {} };
+                    };
+                }
+                return watcher;
+            });
+            const showWarning = sinon.stub(window, "showWarningMessage").resolves(undefined);
+            const log = sinon.spy(UiConstants.principalChannel, "appendLine");
+            const failures = () =>
+                log
+                    .getCalls()
+                    .filter((c) => /package hl7\.fhir\.r4\.core#4\.0\.1 : Error: EACCES$/.test(c.args[0] as string))
+                    .length;
+
+            await activate(contextWithSecrets("t").context);
+            await settle();
+            assert.strictEqual(failures(), 1);
+
+            assert.strictEqual(changes.length, 1);
+            await changes[0]();
+            await settle();
+            assert.strictEqual(failures(), 2);
+
+            for (const show of [showInfo, showWarning, showError]) {
+                assert.deepStrictEqual(show.args, []);
+            }
+        } finally {
+            fs.rmSync(home, { recursive: true, force: true });
+        }
     });
 
     suite("startup", () => {
