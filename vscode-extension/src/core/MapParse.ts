@@ -1,4 +1,4 @@
-import { Result, StructureMapJson } from "./ValidationServer";
+import { Result, StructureMapJson } from "./ServerResults";
 
 /** Asks the validation server to parse an FML file. */
 export type ParseFile = (file: string) => Promise<Result<StructureMapJson>>;

@@ -1,13 +1,13 @@
 /**
- * Unit suite for `src/MapDiagramSession.ts` (#314): the session behind a recording `View`, with a fake map parse, fake
+ * Unit suite for `src/core/MapDiagramSession.ts` (#314): the session behind a recording `View`, with a fake map parse, fake
  * scene builders, a fake source locator and fake editors. No `vscode`.
  */
 import * as assert from "assert";
-import type { DiagramError, Scene, ScenePlace } from "../../MapDiagramScene";
-import { FmlEditors, MapDiagramSession, SceneBuilders, View } from "../../MapDiagramSession";
-import type { ParsedListener } from "../../MapParse";
-import type { SourceRange, SourceReference } from "../../SourceLocator";
-import type { Result, StructureMapJson } from "../../ValidationServer";
+import type { DiagramError, Scene, ScenePlace } from "../../core/MapDiagramScene";
+import { FmlEditors, MapDiagramSession, SceneBuilders, View } from "../../core/MapDiagramSession";
+import type { ParsedListener } from "../../core/MapParse";
+import type { SourceRange, SourceReference } from "../../core/SourceLocator";
+import type { Result, StructureMapJson } from "../../core/ServerResults";
 
 type Parsed = Result<StructureMapJson>;
 

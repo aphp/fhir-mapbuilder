@@ -9,8 +9,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { FmlDiagnostics } from "../../FmlDiagnostics";
-import { MapBuilderWatcher } from "../../MapBuilderWatcher";
-import type { ValidationServer } from "../../ValidationServer";
+import { MapBuilderWatcher, type MapBuilderWatcherServer } from "../../MapBuilderWatcher";
 import * as utils from "../../utils";
 import {
     DiagnosticCollectionLike,
@@ -25,16 +24,16 @@ import { LOADED, makeLogger, MISSING_WARNING, noopChannel, PARTLY_LOADED, standa
 
 const STRUCTURE_MAP = { resourceType: "StructureMap", url: "http://example.org/StructureMap/a" };
 
-function makeServer(): ValidationServer {
+function makeServer(): MapBuilderWatcherServer {
     return {
         ensureRunning: sinon.stub().resolves({ ok: true, data: { started: false } }),
         parseStructureMap: sinon.stub().resolves({ ok: true, data: STRUCTURE_MAP }),
         resetAndLoadEngine: sinon.stub().resolves({ ok: true, data: { loaded: ["my.ig#0.1.0"], missing: [] } }),
-    } as unknown as ValidationServer;
+    };
 }
 
 suite("MapBuilderWatcher", () => {
-    let server: ValidationServer;
+    let server: MapBuilderWatcherServer;
     let collect: sinon.SinonStub;
     let diagnostics: DiagnosticCollectionLike;
 

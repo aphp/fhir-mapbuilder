@@ -1,10 +1,10 @@
 /**
- * Unit suite for `src/MapDiagramPaint.ts` (#314): the SVG the webview paints from a scene, and the page around it.
+ * Unit suite for `src/core/MapDiagramPaint.ts` (#314): the SVG the webview paints from a scene, and the page around it.
  * Plain strings in and out, no DOM.
  */
 import * as assert from "assert";
-import type { Box, Scene } from "../../MapDiagramScene";
-import { cssVariable, mapDiagramHtml, paintScene } from "../../MapDiagramPaint";
+import type { Box, Scene } from "../../core/MapDiagramScene";
+import { cssVariable, mapDiagramHtml, paintScene } from "../../core/MapDiagramPaint";
 
 function box(overrides: Partial<Box>): Box {
     return {

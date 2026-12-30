@@ -1,8 +1,8 @@
 /**
- * Unit suite for `src/SourceLocator.ts` (#316): pure, no `vscode`.
+ * Unit suite for `src/core/SourceLocator.ts` (#316): pure, no `vscode`.
  */
 import * as assert from "assert";
-import { groupAt, groupNames, locate, SourceReference } from "../../SourceLocator";
+import { groupAt, groupNames, locate, SourceReference } from "../../core/SourceLocator";
 
 // The text a reference resolves to, or undefined when it does not resolve.
 function locatedText(fml: string, reference: SourceReference): string | undefined {

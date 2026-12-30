@@ -5,11 +5,11 @@
 import { randomBytes } from "crypto";
 import path from "path";
 import * as vscode from "vscode";
-import { buildGroupDiagram, buildOverview } from "./MapDiagram";
-import { mapDiagramHtml } from "./MapDiagramPaint";
-import type { DiagramError, HostMessage, Scene, ScenePlace, ViewMessage } from "./MapDiagramScene";
-import { MapDiagramSession, type FmlEditors, type MapParseSource, type View } from "./MapDiagramSession";
-import { locate, type SourceRange, type SourceReference } from "./SourceLocator";
+import { buildGroupDiagram, buildOverview } from "./core/MapDiagram";
+import { mapDiagramHtml } from "./core/MapDiagramPaint";
+import type { DiagramError, HostMessage, Scene, ScenePlace, ViewMessage } from "./core/MapDiagramScene";
+import { MapDiagramSession, type FmlEditors, type MapParseSource, type View } from "./core/MapDiagramSession";
+import { locate, type SourceRange, type SourceReference } from "./core/SourceLocator";
 
 const VIEW_TYPE = "fhirMapBuilder.mapDiagram";
 

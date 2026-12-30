@@ -1,14 +1,28 @@
 import vscode, { OutputChannel, Terminal, window, workspace, WorkspaceConfiguration } from "vscode";
 import fs from "fs";
 import { FmlDiagnostics } from "./FmlDiagnostics";
-import { missingDefinitionsOf, missingMessage, stillMissingMessage } from "./MissingDefinitionMessages";
+import { missingMessage, stillMissingMessage } from "./core/MissingDefinitionMessages";
+import {
+    missingDefinitionsOf,
+    type MissingDefinition,
+    type PackageLoad,
+    type Result,
+    type ResultReport,
+} from "./core/ServerResults";
 import { loadedMessage, reportMissingDependencies } from "./PackageLoadMessages";
 import { showResultReport } from "./ResultReportMessages";
-import { MissingDefinition, ValidationServer } from "./ValidationServer";
 import { executeWithProgress, getDataFile, logData, pickDataFile } from "./utils";
 import { UiConstants } from "./constants/UiConstants";
 
 const LOAD_AND_RUN_AGAIN = "Load package and run again";
+
+/** The validation server, as the validation commands use it. */
+export interface FmlValidationServer {
+    /** The working package the server loads, if any. */
+    readonly packagePath: string | undefined;
+    validateStructureMap(sourceFilePath: string, dataFile?: string): Promise<Result<ResultReport | undefined>>;
+    resetAndLoadEngine(): Promise<Result<PackageLoad>>;
+}
 
 /** The files of a validation run, kept to run it again whatever the active editor is by then. */
 interface RunInputs {
@@ -20,11 +34,11 @@ export class FmlValidation {
     logger: OutputChannel;
     terminal!: Terminal;
     config: WorkspaceConfiguration;
-    server: ValidationServer;
+    server: FmlValidationServer;
 
     constructor(
         outputChannel: OutputChannel,
-        server: ValidationServer,
+        server: FmlValidationServer,
         private readonly diagnostics: FmlDiagnostics,
     ) {
         this.logger = outputChannel;
@@ -91,7 +105,7 @@ export class FmlValidation {
             if (inputs.map) {
                 this.diagnostics.update(inputs.map, result);
             }
-            const missing = result.ok ? undefined : missingDefinitionsOf(result.problem);
+            const missing = missingDefinitionsOf(result);
             logData("End validation", this.logger);
             if (result.ok && result.data) {
                 // Not awaited: the progress would stay until the user closes the message
