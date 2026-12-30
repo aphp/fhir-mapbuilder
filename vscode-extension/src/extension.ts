@@ -93,7 +93,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<{
     void validationServer.ensureRunning().then(async (result) => {
         if (result.ok) {
             if (result.data.started) {
-                void vscode.window.showInformationMessage("Validation server started");
+                logData("Validation server started", detailsChannel);
             } else {
                 await serverRestart.offer();
             }
@@ -162,8 +162,8 @@ function addAgentTools(
         vscode.lm.registerMcpServerDefinitionProvider(MCP_PROVIDER_ID, {
             provideMcpServerDefinitions: () => [definition],
             // Best effort: VS Code may not call it when it forwards the definition to the Copilot harness, where the
-            // tools fail until the server runs (opening an FML file starts it). A server that cannot start fails with
-            // its cause, which VS Code hands to the language model.
+            // tools fail until the server runs (opening a folder with FML files starts it). A server that cannot start
+            // fails with its cause, which VS Code hands to the language model.
             resolveMcpServerDefinition: async (server) => {
                 const running = await validationServer.ensureRunning();
                 if (!running.ok) {

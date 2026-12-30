@@ -31,7 +31,8 @@
     "Autocompletion"
   ],
   "activationEvents": [
-    "onLanguage:fml"
+    "onLanguage:fml",
+    "workspaceContains:**/*.fml"
   ],
   "main": "./dist/extension.js",
   "contributes": {

@@ -28,6 +28,10 @@ export class MapBuilderWatcher {
     readonly workingPackage: WorkingPackage;
     // The files whose next published parse follows their creation: logged as new, not as updated
     private readonly added = new Set<string>();
+    // The files the user created or changed, until their next published parse: a failure is notified
+    private readonly touched = new Set<string>();
+    // The files parsed along with all the others, until their next published parse: a failure is only logged (#430)
+    private readonly parsedWithAll = new Set<string>();
 
     constructor(outputChannel: OutputChannel, server: MapBuilderWatcherServer) {
         this.logger = outputChannel;
@@ -35,7 +39,11 @@ export class MapBuilderWatcher {
         this.server = server;
         this.fmlWatcher = workspace.createFileSystemWatcher(UiConstants.fmlFilesPathToWatch);
         // Before the map parse subscribes: the file is marked before its parse starts
-        this.fmlWatcher.onDidCreate((uri) => this.added.add(uri.fsPath));
+        this.fmlWatcher.onDidCreate((uri) => {
+            this.added.add(uri.fsPath);
+            this.touched.add(uri.fsPath);
+        });
+        this.fmlWatcher.onDidChange((uri) => this.touched.add(uri.fsPath));
         this.mapParse = new MapParse((file) => server.parseStructureMap(file), fmlFileEvents(this.fmlWatcher));
         this.mapParse.onParsed((file, result) => this.report(file, result));
         this.workingPackage = new WorkingPackage(server, async () => {
@@ -83,16 +91,23 @@ export class MapBuilderWatcher {
         return parsedFileCount;
     }
 
-    // Each published parse, whoever asked for it: a log line on success, a toast on failure
+    // Each published parse, whoever asked for it: a log line on success, a toast on failure. When all the maps are
+    // parsed, a failure is only logged, except for a map the user touched meanwhile: one publication answers both.
     private report(filePath: string, result: Result<StructureMapJson>): void {
         const added = this.added.delete(filePath);
+        const touched = this.touched.delete(filePath);
+        const parsedWithAll = this.parsedWithAll.delete(filePath);
         if (result.ok) {
             const logMessage = added
                 ? `New file detected: ${filePath}. The StructureMap has been parsed.`
                 : `File updated: ${filePath}. As a result, the StructureMap has been parsed.`;
             logData(logMessage, this.logger);
         } else {
-            vscode.window.showErrorMessage(`Error parsing StructureMap in file ${filePath}: ${result.message}`);
+            const message = `Error parsing StructureMap in file ${filePath}: ${result.message}`;
+            logData(message, this.logger);
+            if (touched || !parsedWithAll) {
+                void vscode.window.showErrorMessage(message);
+            }
         }
     }
 
@@ -112,6 +127,7 @@ export class MapBuilderWatcher {
         let successfullyParsedCount = 0;
 
         for (const filePath of fmlFiles) {
+            this.parsedWithAll.add(filePath);
             successfullyParsedCount += await this.parseFmlFilesFromPath(filePath);
         }
 

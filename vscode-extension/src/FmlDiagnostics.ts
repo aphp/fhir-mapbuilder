@@ -25,7 +25,7 @@ export class FmlDiagnostics {
             return;
         }
         if (error.line === undefined || error.column === undefined) {
-            this.collection.delete(uri); // a syntax error without a place to show it: the toast says it
+            this.collection.delete(uri); // a syntax error without a place to show it: the toast or the log says it
             return;
         }
         const line = error.line - 1;
