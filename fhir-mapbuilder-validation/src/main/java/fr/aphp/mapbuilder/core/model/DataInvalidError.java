@@ -1,4 +1,4 @@
-package fr.aphp.mapbuilder.model;
+package fr.aphp.mapbuilder.core.model;
 
 /**
  * The data file of a FHIRPath evaluation can be read, but the engine cannot parse it: a domain error, shown to the user

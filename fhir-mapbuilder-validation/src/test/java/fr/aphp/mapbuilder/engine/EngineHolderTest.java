@@ -10,8 +10,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import ch.ahdis.matchbox.engine.MatchboxEngine;
-import fr.aphp.mapbuilder.model.PackageUnloadableError;
-import fr.aphp.mapbuilder.packages.PackageId;
+import fr.aphp.mapbuilder.core.EngineSession;
+import fr.aphp.mapbuilder.core.PackageId;
+import fr.aphp.mapbuilder.core.model.PackageUnloadableError;
 import fr.aphp.mapbuilder.packages.TestPackages;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -52,7 +53,7 @@ class EngineHolderTest {
     }
 
     @Test
-    void aPackageLoadStartedDuringAValidationRun_waitsForIt() throws Exception {
+    void aPackageLoadStartedDuringAnOperation_waitsForIt() throws Exception {
         EngineHolder holder = new EngineHolder(() -> mock(MatchboxEngine.class), TestPackages.noSource());
         CountDownLatch runStarted = new CountDownLatch(1);
         CountDownLatch endRun = new CountDownLatch(1);
@@ -63,7 +64,7 @@ class EngineHolderTest {
             return null;
         }));
         runStarted.await();
-        Future<?> load = threads.submit(() -> holder.replace(ig.toString()));
+        Future<?> load = threads.submit(() -> holder.loadPackage(ig.toString()));
 
         assertStillWaiting(load);
         endRun.countDown();
@@ -85,7 +86,7 @@ class EngineHolderTest {
             return null;
         });
         held.await();
-        Future<?> load = threads.submit(() -> holder.replace(ig.toString()));
+        Future<?> load = threads.submit(() -> holder.loadPackage(ig.toString()));
 
         assertStillWaiting(load);
         release.countDown();
@@ -94,19 +95,45 @@ class EngineHolderTest {
     }
 
     @Test
-    void aValidationRunStartedDuringAPackageLoad_waitsForTheLoad() throws Exception {
+    void whileASessionIsOpen_anotherSessionAndAPackageLoadWait() throws Exception {
+        // Parsing registers the map, so it writes to the engine: two sessions never use it at once (ADR 0011)
+        EngineHolder holder = new EngineHolder(() -> mock(MatchboxEngine.class), TestPackages.noSource());
+        CountDownLatch opened = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+
+        Future<?> first = threads.submit(() -> {
+            try (EngineSession session = holder.open()) {
+                opened.countDown();
+                release.await();
+            }
+            return null;
+        });
+        opened.await();
+        Future<?> second = threads.submit(() -> holder.open().close());
+        Future<?> load = threads.submit(() -> holder.loadPackage(ig.toString()));
+
+        assertStillWaiting(second);
+        assertThat(load).isNotDone();
+        release.countDown();
+        first.get(5, TimeUnit.SECONDS);
+        second.get(5, TimeUnit.SECONDS);
+        load.get(5, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void aSessionOpenedDuringAPackageLoad_waitsForTheLoad() throws Exception {
         CountDownLatch loadStarted = new CountDownLatch(1);
         CountDownLatch endLoad = new CountDownLatch(1);
         EngineHolder holder = new EngineHolder(() -> blockingEngine(loadStarted, endLoad), TestPackages.noSource());
 
-        Future<?> load = threads.submit(() -> holder.replace(ig.toString()));
+        Future<?> load = threads.submit(() -> holder.loadPackage(ig.toString()));
         loadStarted.await();
-        Future<MatchboxEngine> run = threads.submit(() -> holder.withEngine(engine -> engine));
+        Future<?> session = threads.submit(() -> holder.open().close());
 
-        assertStillWaiting(run);
+        assertStillWaiting(session);
         endLoad.countDown();
         load.get(5, TimeUnit.SECONDS);
-        assertThat(run.get(5, TimeUnit.SECONDS)).isNotNull();
+        session.get(5, TimeUnit.SECONDS);
     }
 
     @Test
@@ -117,7 +144,7 @@ class EngineHolderTest {
         Iterator<MatchboxEngine> engines = List.of(first, rejecting).iterator();
         EngineHolder holder = new EngineHolder(engines::next, TestPackages.noSource());
 
-        assertThatThrownBy(() -> holder.replace(ig.toString())).isInstanceOf(PackageUnloadableError.class);
+        assertThatThrownBy(() -> holder.loadPackage(ig.toString())).isInstanceOf(PackageUnloadableError.class);
 
         MatchboxEngine answering = holder.withEngine(engine -> engine);
         assertThat(answering).isSameAs(first);
@@ -130,7 +157,7 @@ class EngineHolderTest {
         Iterator<MatchboxEngine> engines = List.of(first, second).iterator();
         EngineHolder holder = new EngineHolder(engines::next, TestPackages.noSource());
 
-        assertThat(holder.replace(ig.toString()).loaded()).containsExactly(new PackageId("my.ig", "0.1.0"));
+        assertThat(holder.loadPackage(ig.toString()).loaded()).containsExactly(new PackageId("my.ig", "0.1.0"));
 
         MatchboxEngine answering = holder.withEngine(engine -> engine);
         assertThat(answering).isSameAs(second);

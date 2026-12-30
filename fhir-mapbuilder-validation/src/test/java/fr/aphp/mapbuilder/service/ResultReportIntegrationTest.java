@@ -12,9 +12,11 @@ import static org.mockito.Mockito.spy;
 
 import ch.ahdis.matchbox.engine.MatchboxEngine;
 import com.jayway.jsonpath.JsonPath;
+import fr.aphp.mapbuilder.core.ResultReport;
+import fr.aphp.mapbuilder.core.RunResult;
+import fr.aphp.mapbuilder.core.model.TransformationError;
 import fr.aphp.mapbuilder.engine.EngineFactory;
 import fr.aphp.mapbuilder.engine.EngineHolder;
-import fr.aphp.mapbuilder.model.TransformationError;
 import fr.aphp.mapbuilder.packages.TestPackages;
 import java.io.InputStream;
 import java.nio.file.Files;

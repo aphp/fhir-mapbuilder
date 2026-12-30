@@ -1,7 +1,13 @@
-package fr.aphp.mapbuilder.packages;
+package fr.aphp.mapbuilder.engine;
 
 import ch.ahdis.matchbox.engine.MatchboxEngine;
-import fr.aphp.mapbuilder.model.PackageUnloadableError;
+import fr.aphp.mapbuilder.core.MissingPackage;
+import fr.aphp.mapbuilder.core.PackageId;
+import fr.aphp.mapbuilder.core.PackageLoad;
+import fr.aphp.mapbuilder.core.model.PackageUnloadableError;
+import fr.aphp.mapbuilder.packages.PackageResolution;
+import fr.aphp.mapbuilder.packages.PackageResolver;
+import fr.aphp.mapbuilder.packages.PackageSource;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -13,13 +19,13 @@ import java.util.List;
 import org.hl7.fhir.utilities.npm.NpmPackage;
 
 /** Loads an IG package and its dependencies into an engine (ADR 0009). */
-public class PackageLoader {
+class PackageLoader {
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(PackageLoader.class);
 
     private final PackageResolver resolver;
 
-    public PackageLoader(PackageSource source) {
+    PackageLoader(PackageSource source) {
         this.resolver = new PackageResolver(source);
     }
 
@@ -27,7 +33,7 @@ public class PackageLoader {
      * The IG package, then its dependencies. Only the IG package itself failing fails the load: a dependency that
      * cannot be found or loaded is reported in {@link PackageLoad#missing()}.
      */
-    public PackageLoad load(MatchboxEngine engine, String packagePath) throws PackageUnloadableError {
+    PackageLoad load(MatchboxEngine engine, String packagePath) throws PackageUnloadableError {
         NpmPackage root;
         try {
             byte[] tgz = Files.readAllBytes(Path.of(packagePath));
@@ -37,13 +43,13 @@ public class PackageLoader {
             throw new PackageUnloadableError(
                     "The IG package could not be loaded. See the validation server logs.", exception);
         }
-        log.info("Loaded package {}", PackageId.of(root));
+        log.info("Loaded package {}", PackageResolver.idOf(root));
 
         PackageResolution resolution = resolver.resolve(root);
-        List<PackageId> loaded = new ArrayList<>(List.of(PackageId.of(root)));
+        List<PackageId> loaded = new ArrayList<>(List.of(PackageResolver.idOf(root)));
         List<MissingPackage> missing = new ArrayList<>(resolution.missing());
         for (NpmPackage dependency : resolution.dependencies()) {
-            PackageId id = PackageId.of(dependency);
+            PackageId id = PackageResolver.idOf(dependency);
             try {
                 engine.loadPackage(asTgz(dependency));
                 loaded.add(id);

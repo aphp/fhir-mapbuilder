@@ -1,12 +1,12 @@
 package fr.aphp.mapbuilder.controller;
 
-import fr.aphp.mapbuilder.model.DataInvalidError;
-import fr.aphp.mapbuilder.model.DefinitionMissingError;
-import fr.aphp.mapbuilder.model.FhirPathError;
-import fr.aphp.mapbuilder.model.FileUnreadableError;
-import fr.aphp.mapbuilder.model.PackageUnloadableError;
-import fr.aphp.mapbuilder.model.ParsingError;
-import fr.aphp.mapbuilder.model.TransformationError;
+import fr.aphp.mapbuilder.core.model.DataInvalidError;
+import fr.aphp.mapbuilder.core.model.DefinitionMissingError;
+import fr.aphp.mapbuilder.core.model.FhirPathError;
+import fr.aphp.mapbuilder.core.model.FileUnreadableError;
+import fr.aphp.mapbuilder.core.model.PackageUnloadableError;
+import fr.aphp.mapbuilder.core.model.ParsingError;
+import fr.aphp.mapbuilder.core.model.TransformationError;
 import fr.aphp.mapbuilder.problems.ValidationServerProblem;
 import java.net.URI;
 import org.springframework.http.HttpStatus;

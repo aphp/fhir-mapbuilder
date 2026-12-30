@@ -4,9 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
-import fr.aphp.mapbuilder.model.DefinitionMissingError;
-import fr.aphp.mapbuilder.model.MissingDefinition;
-import fr.aphp.mapbuilder.model.TransformationError;
+import fr.aphp.mapbuilder.core.RunResult;
+import fr.aphp.mapbuilder.core.model.DefinitionMissingError;
+import fr.aphp.mapbuilder.core.model.MissingDefinition;
+import fr.aphp.mapbuilder.core.model.TransformationError;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;

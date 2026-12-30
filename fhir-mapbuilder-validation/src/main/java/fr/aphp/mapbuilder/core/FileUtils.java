@@ -1,4 +1,4 @@
-package fr.aphp.mapbuilder.utils;
+package fr.aphp.mapbuilder.core;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;

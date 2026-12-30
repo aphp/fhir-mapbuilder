@@ -4,10 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import ch.ahdis.matchbox.engine.MatchboxEngine;
+import fr.aphp.mapbuilder.core.RunResult;
+import fr.aphp.mapbuilder.core.model.TransformationError;
 import fr.aphp.mapbuilder.engine.EngineFactory;
 import fr.aphp.mapbuilder.engine.EngineHolder;
 import fr.aphp.mapbuilder.engine.TransformLimits;
-import fr.aphp.mapbuilder.model.TransformationError;
 import fr.aphp.mapbuilder.packages.TestPackages;
 import java.nio.file.Files;
 import java.nio.file.Path;

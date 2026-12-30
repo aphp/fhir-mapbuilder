@@ -1,4 +1,4 @@
-package fr.aphp.mapbuilder.model;
+package fr.aphp.mapbuilder.core.model;
 
 /**
  * The engine could not transform the data with the map: a domain error, shown to the user (ADR 0008). The message is the

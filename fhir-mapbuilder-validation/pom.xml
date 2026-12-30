@@ -12,6 +12,7 @@
         <commons.io.version>2.22.0</commons.io.version>
         <health.matchbox.version>5.0.4</health.matchbox.version>
         <mcp.sdk.version>2.2.1</mcp.sdk.version>
+        <archunit.version>1.5.1</archunit.version>
 
         <!-- Correctifs de sécurité : le BOM de Spring Boot 4 couvre toutes les
              versions corrigées qu'on forçait sur 3.5.16 (Tomcat, Jackson 2,
@@ -73,6 +74,13 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Ce que le cœur du serveur peut utiliser (ADR 0012) : ArchitectureTest. -->
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit</artifactId>
+            <version>${archunit.version}</version>
             <scope>test</scope>
         </dependency>
 

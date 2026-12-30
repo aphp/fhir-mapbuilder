@@ -1,4 +1,4 @@
-package fr.aphp.mapbuilder.service;
+package fr.aphp.mapbuilder.core;
 
 import java.nio.file.Path;
 import java.util.List;

@@ -1,4 +1,4 @@
-package fr.aphp.mapbuilder.model;
+package fr.aphp.mapbuilder.core.model;
 
 /**
  * An input file could not be read. Not a domain error (ADR 0004): the message is generic and the

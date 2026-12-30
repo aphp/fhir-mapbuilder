@@ -1,7 +1,7 @@
 package fr.aphp.mapbuilder.service;
 
 import ch.ahdis.matchbox.engine.MatchboxEngine;
-import fr.aphp.mapbuilder.model.UnboundVariable;
+import fr.aphp.mapbuilder.core.model.UnboundVariable;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.HashSet;

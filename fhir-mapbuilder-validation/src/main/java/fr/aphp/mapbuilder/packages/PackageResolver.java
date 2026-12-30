@@ -1,5 +1,7 @@
 package fr.aphp.mapbuilder.packages;
 
+import fr.aphp.mapbuilder.core.MissingPackage;
+import fr.aphp.mapbuilder.core.PackageId;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -26,6 +28,11 @@ public class PackageResolver {
 
     public PackageResolver(PackageSource source) {
         this.source = source;
+    }
+
+    /** The id and version a package gives itself. */
+    public static PackageId idOf(NpmPackage npm) {
+        return new PackageId(npm.name(), npm.version());
     }
 
     public PackageResolution resolve(NpmPackage root) {

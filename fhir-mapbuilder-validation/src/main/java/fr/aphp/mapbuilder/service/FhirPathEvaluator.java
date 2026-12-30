@@ -1,9 +1,10 @@
 package fr.aphp.mapbuilder.service;
 
 import ch.ahdis.matchbox.engine.MatchboxEngine;
-import fr.aphp.mapbuilder.model.DataInvalidError;
-import fr.aphp.mapbuilder.model.FhirPathError;
-import fr.aphp.mapbuilder.model.UnboundVariable;
+import fr.aphp.mapbuilder.core.model.DataInvalidError;
+import fr.aphp.mapbuilder.core.model.FhirPathError;
+import fr.aphp.mapbuilder.core.model.UnboundVariable;
+import fr.aphp.mapbuilder.engine.LexerErrors;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

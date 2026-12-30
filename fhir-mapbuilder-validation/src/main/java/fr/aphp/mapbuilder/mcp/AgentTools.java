@@ -1,12 +1,12 @@
 package fr.aphp.mapbuilder.mcp;
 
-import fr.aphp.mapbuilder.packages.PackageLoad;
+import fr.aphp.mapbuilder.core.PackageLoadJson;
+import fr.aphp.mapbuilder.core.ResultReport;
+import fr.aphp.mapbuilder.core.RunJson;
+import fr.aphp.mapbuilder.core.RunResult;
 import fr.aphp.mapbuilder.problems.ValidationServerProblem;
 import fr.aphp.mapbuilder.service.FhirPathRequest;
 import fr.aphp.mapbuilder.service.MatchBoxService;
-import fr.aphp.mapbuilder.service.ResultReport;
-import fr.aphp.mapbuilder.service.RunJson;
-import fr.aphp.mapbuilder.service.RunResult;
 import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.json.TypeRef;
 import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecification;
@@ -248,10 +248,8 @@ public final class AgentTools {
                 .build();
         return new SyncToolSpecification(
                 tool,
-                (context, request) -> answer(() -> {
-                    PackageLoad load = service.resetAndLoadEngine(argument(request, "path"));
-                    return json.convertValue(load, OBJECT);
-                }));
+                (context, request) -> answer(() -> json.readValue(
+                        PackageLoadJson.of(service.resetAndLoadEngine(argument(request, "path"))), OBJECT)));
     }
 
     @FunctionalInterface

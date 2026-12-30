@@ -1,4 +1,4 @@
-package fr.aphp.mapbuilder.model;
+package fr.aphp.mapbuilder.core.model;
 
 /**
  * The IG package itself could not be loaded: unreadable file, invalid archive, or refused by the engine. Not a domain

@@ -1,4 +1,4 @@
-package fr.aphp.mapbuilder.model;
+package fr.aphp.mapbuilder.core.model;
 
 /**
  * The FML parser rejected the map: a domain error, shown to the user (ADR 0008).
