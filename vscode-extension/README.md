@@ -203,7 +203,8 @@ To use a template, you need to apply it. There are two possible methods.
 
 Autocompletion works with the FHIR core package.
 
-It uses the `uses` and `group` definitions to provide suggestions.
+It uses the `uses` and `group` definitions to provide suggestions. In a file with several groups, it uses the inputs of the
+group the cursor is in.
 
 The extension supports autocompletion for FHIR objects and their attributes when the user types in a .fml file.
 
