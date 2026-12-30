@@ -108,7 +108,8 @@ limit. An error that names one of these properties means that its limit stopped 
 engine does not know. "(and 9 more)" counts the other missing ones. The "Load package and run again" button loads
 output/package.tgz, then runs the same map on the same data file again. If the package does not contain the definition
 either, a second message says so: check that the IG that defines it is a dependency of your IG, and that it could be
-loaded.
+loaded. A FHIRPath evaluation shows the same message and button when the type of the data file, such as a logical model,
+is not loaded.
 
 The FHIR MapBuilder use the output/package.tgz file to configure the matchbox-engine, which is the standardized place to
 store the package in a FIG building process. However, depending on your use case, you may not need such package.
@@ -180,7 +181,8 @@ Limits:
   each a type and a value.
 - A group that nothing calls has no elements unless its source input has a type, for example `source src : Patient`.
 - On a logical model, write the path without the type: `patient.nom`, not `ehr.patient.nom`, which finds nothing.
-- The data file is in JSON and has a `resourceType`.
+- The data file is in JSON and has a `resourceType`. When that type is a logical model whose package is not loaded, a
+  message offers to load the package and run the evaluation again.
 
 ## Templates
 

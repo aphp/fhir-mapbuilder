@@ -13,11 +13,13 @@ import {
 } from "vscode";
 import path from "path";
 import { isFmlFile } from "./MapDiagramPanel";
+import { missingDefinitionsOf, stillMissingMessage } from "./MissingDefinitionMessages";
 import { groupAt, groupNames } from "./SourceLocator";
 import {
     FhirPathAnswer,
     FhirPathRequest,
     FhirPathVariable,
+    MissingDefinition,
     Result,
     ServerProblem,
     ValidationServer,
@@ -46,6 +48,9 @@ const CHOOSE_A_FILE = { label: "$(folder-opened) Choose another file..." };
 interface GroupChoice {
     group?: string;
 }
+
+/** Offers to load the package that may have the missing definitions: whether it was loaded. */
+type OfferToLoadPackage = (missing: MissingDefinition[]) => Promise<boolean>;
 
 type GroupItem = QuickPickItem & GroupChoice;
 
@@ -89,7 +94,10 @@ export class FhirPathEvaluation {
     // The last choice for each FML file; the cursor comes first
     private readonly lastGroups = new Map<string, GroupChoice>();
 
-    constructor(private readonly server: ValidationServer) {}
+    constructor(
+        private readonly server: ValidationServer,
+        private readonly offerToLoadPackage: OfferToLoadPackage,
+    ) {}
 
     async run(): Promise<void> {
         const editor = window.activeTextEditor;
@@ -136,7 +144,11 @@ export class FhirPathEvaluation {
                 items,
             });
         } else {
-            void window.showErrorMessage(`FHIRPath evaluation failed: ${result.message}`);
+            // Still missing: the user already accepted to load the package
+            const missing = missingDefinitionsOf(result.problem);
+            void window.showErrorMessage(
+                missing ? stillMissingMessage(missing) : `FHIRPath evaluation failed: ${result.message}`,
+            );
         }
     }
 
@@ -147,7 +159,10 @@ export class FhirPathEvaluation {
         groups: string[],
     ): Promise<{ group?: string; result: Result<FhirPathAnswer> } | undefined> {
         const { source, group } = request;
-        const result = await this.evaluate(request);
+        const result = await this.evaluateLoadingPackage(request);
+        if (result === undefined) {
+            return undefined;
+        }
         const problem = result.ok ? undefined : result.problem;
         if (!problem?.unboundVariables) {
             return { group, result };
@@ -174,6 +189,17 @@ export class FhirPathEvaluation {
         }
         const variables = await this.askVariables(problem.unboundVariables, problem);
         return variables && { group, result: await this.evaluate({ ...request, variables }) };
+    }
+
+    // The type of the data file may be a logical model of a package not loaded yet. Undefined when the user does not
+    // load it, or when it cannot be loaded, which they have been told
+    private async evaluateLoadingPackage(request: FhirPathRequest): Promise<Result<FhirPathAnswer> | undefined> {
+        const result = await this.evaluate(request);
+        const missing = result.ok ? undefined : missingDefinitionsOf(result.problem);
+        if (missing === undefined) {
+            return result;
+        }
+        return (await this.offerToLoadPackage(missing)) ? this.evaluate(request) : undefined;
     }
 
     // The group at the cursor, or else the only one of the map, or else the user's choice: undefined when they cancel
@@ -325,8 +351,12 @@ function currentFirst<T>(choices: T[], isCurrent: (choice: T) => boolean): T[] {
 }
 
 /** Registers the command and the document that shows its result. */
-export function registerFhirPathEvaluation(server: ValidationServer, context: ExtensionContext): void {
-    const evaluation = new FhirPathEvaluation(server);
+export function registerFhirPathEvaluation(
+    server: ValidationServer,
+    offerToLoadPackage: OfferToLoadPackage,
+    context: ExtensionContext,
+): void {
+    const evaluation = new FhirPathEvaluation(server, offerToLoadPackage);
     const registrations: Disposable[] = [
         workspace.registerTextDocumentContentProvider(RESULT_SCHEME, evaluation.results),
         commands.registerCommand("fhirMapBuilder.EvaluateFhirPath", () => evaluation.run()),
