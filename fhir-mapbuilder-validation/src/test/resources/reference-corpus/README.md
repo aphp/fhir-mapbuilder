@@ -17,11 +17,15 @@ Les StructureMaps et les entrées des IG d'AP-HP, avec les sorties capturées su
 
 `ReferenceCorpusTest` (dans `fr.aphp.mapbuilder.corpus`) charge le contexte Spring complet et passe par MockMvc, avec le filtre du token d'API actif. C'est un test paramétré : un cas JUnit par entrée de `cases.json`, nommé par son `id`. Pour chaque cas, il appelle :
 
-1. `/api/matchbox/resetAndLoadEngine` avec le paquet de l'IG ;
+1. `/api/matchbox/resetAndLoadEngine` avec le paquet de l'IG, seulement si le moteur ne l'a pas déjà (voir « Un moteur par paquet ») ;
 2. `/api/matchbox/parse` avec la map ;
 3. `/api/matchbox/validate` avec la map, les données et un output folder sous `target/reference-corpus-output/<cas>/`.
 
 Il capture le statut, le type de contenu et le corps de chaque réponse (`reset.json`, `parse.json`, `validate.json`), puis les fichiers de l'output folder (`output-params.log`, `output-result.json`, `output-qa.json`, `output-result-report.json`). Après normalisation, il les compare avec `expected/<cas>/`. **Tout écart fait échouer le build**, sans seuil ni tolérance. Un fichier en trop ou en moins est aussi un écart.
+
+## Un moteur par paquet
+
+Les cas d'un même paquet se suivent sur le même moteur : le recharger prend une dizaine de secondes, un cas moins d'une seconde en général. Une map enregistrée par un cas reste donc visible pour les suivants, ce qui pourrait masquer un import absent du paquet. Pour jouer un cas sur un moteur neuf, ajouter `-Dreference-corpus.case=<id>`.
 
 ## Dépendances des IG
 
@@ -54,4 +58,4 @@ Ajouter un cas : ajouter la map et les données (avec leur ligne dans `PROVENANC
 
 ## Durée
 
-Environ 15 secondes par cas, soit environ quatre minutes et demie pour les 18 : chaque cas recharge le moteur et les dépendances de son IG.
+L'essentiel du temps va aux deux chargements du moteur, un par paquet, et non aux cas.

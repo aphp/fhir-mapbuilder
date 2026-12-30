@@ -35,7 +35,9 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * {@code reference-corpus/README.md}).
  *
  * <p>Each case goes through the HTTP API, with the API token filter on, as the extension calls it: reset the engine
- * with the case's IG package, parse the map, then validate and transform the data. The status, the body and the files
+ * with the case's IG package, parse the map, then validate and transform the data. The cases of one package run in a
+ * row on one engine, since a reset takes far longer than a case: a map registered by a case stays visible to the next
+ * ones. {@code -Dreference-corpus.case=<id>} runs a case on an engine of its own. The status, the body and the files
  * of the output folder are compared with {@code expected/<case>/}, after the closed list of
  * {@code NORMALISATION.md}. Any difference fails. {@code -Dreference-corpus.update=true} rewrites the expected
  * outputs instead, for review in the pull request.
@@ -70,6 +72,10 @@ class ReferenceCorpusTest {
             CORPUS, "<corpus>",
             OUTPUT, "<output>"));
 
+    // The package the engine holds, and the normalised answer of its load
+    private Path loadedPackage;
+    private String loadAnswer;
+
     /** An entry of cases.json. {@code knownBug} links to the analysis of a bug the captured outputs record as is. */
     record Case(String id, Path packagePath, Path map, Path data, String knownBug) {
         @Override
@@ -102,7 +108,10 @@ class ReferenceCorpusTest {
                     CORPUS.resolve(entry.path("data").asText()),
                     entry.path("knownBug").asText(null)));
         }
-        return cases.stream().filter(corpusCase -> CASE_FILTER.isEmpty() || CASE_FILTER.equals(corpusCase.id()));
+        // By package, for one reset each; the sort keeps the order of cases.json within a package
+        return cases.stream()
+                .filter(corpusCase -> CASE_FILTER.isEmpty() || CASE_FILTER.equals(corpusCase.id()))
+                .sorted(Comparator.comparing(Case::packagePath));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -123,10 +132,7 @@ class ReferenceCorpusTest {
         Path output = OUTPUT.resolve(corpusCase.id());
         deleteFolder(output);
         Map<String, String> actual = new TreeMap<>();
-        actual.put(
-                "reset.json",
-                call(get("/api/matchbox/resetAndLoadEngine")
-                        .param("path", corpusCase.packagePath().toString())));
+        actual.put("reset.json", load(corpusCase.packagePath()));
         actual.put(
                 "parse.json",
                 call(get("/api/matchbox/parse").param("source", corpusCase.map().toString())));
@@ -145,6 +151,15 @@ class ReferenceCorpusTest {
             }
         }
         return actual;
+    }
+
+    // Resets the engine only when the package changes: the answer is the same for every case of a package
+    private String load(Path packagePath) throws Exception {
+        if (!packagePath.equals(loadedPackage)) {
+            loadAnswer = call(get("/api/matchbox/resetAndLoadEngine").param("path", packagePath.toString()));
+            loadedPackage = packagePath;
+        }
+        return loadAnswer;
     }
 
     private static void writeExpected(Path expected, Map<String, String> actual) throws IOException {
