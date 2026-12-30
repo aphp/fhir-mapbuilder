@@ -40,6 +40,10 @@ _Avoid_: FHIRPath run, expression test
 A StructureDefinition that is not in the loaded packages, and that a StructureMap declares as a source or a target, or that is the type of the data file of a **FHIRPath evaluation**. The evaluation cannot start without it. In a map, it is blocking when it is the map's first source or first target: the transformation cannot start without it. A map that lacks only other ones may still run.
 _Avoid_: Missing profile, unknown structure, missing dependency (a package, not a definition)
 
+**Definition catalogue**:
+What the extension knows of the StructureDefinitions in the packages of the project, so that completion can propose the elements of a map's source or target. It is separate from the packages loaded in the **validation server**: a definition may be in one and not in the other.
+_Avoid_: Definition provider, FHIR entities, package cache (where the packages are stored)
+
 **Wrong result**:
 The extension reports a validation verdict or a transformation result that differs from what the engine should give for the same StructureMap and inputs: a false success, a false error or a wrong output, whatever the root cause (ours or Matchbox's). Crashes, hangs and UI problems are ordinary bugs.
 _Avoid_: Incorrect output, false positive
