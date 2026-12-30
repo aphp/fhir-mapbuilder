@@ -1,4 +1,4 @@
-package fr.aphp.mapbuilder.model;
+package fr.aphp.mapbuilder.core.model;
 
 import java.util.List;
 

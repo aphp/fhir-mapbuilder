@@ -30,7 +30,7 @@ class TransformLimitsConfigTest {
                 .run(context -> {
                     EngineHolder holder = context.getBean(EngineHolder.class);
                     assertLimits(holder);
-                    holder.replace(ig.toString());
+                    holder.loadPackage(ig.toString());
                     assertLimits(holder);
                 });
     }

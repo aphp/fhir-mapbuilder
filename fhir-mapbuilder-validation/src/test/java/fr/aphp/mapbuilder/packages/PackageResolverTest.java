@@ -3,6 +3,8 @@ package fr.aphp.mapbuilder.packages;
 import static fr.aphp.mapbuilder.packages.TestPackages.npm;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import fr.aphp.mapbuilder.core.MissingPackage;
+import fr.aphp.mapbuilder.core.PackageId;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -19,7 +21,7 @@ class PackageResolverTest {
         final List<String> requested = new ArrayList<>();
 
         FakeSource with(NpmPackage npm) {
-            packages.put(PackageId.of(npm), npm);
+            packages.put(PackageResolver.idOf(npm), npm);
             return this;
         }
 
@@ -35,7 +37,7 @@ class PackageResolverTest {
     }
 
     private static List<String> ids(List<NpmPackage> packages) {
-        return packages.stream().map(p -> PackageId.of(p).toString()).toList();
+        return packages.stream().map(p -> PackageResolver.idOf(p).toString()).toList();
     }
 
     @Test

@@ -5,12 +5,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ch.ahdis.matchbox.engine.MatchboxEngine;
 import com.jayway.jsonpath.JsonPath;
+import fr.aphp.mapbuilder.core.FileUtils;
+import fr.aphp.mapbuilder.core.RunResult;
+import fr.aphp.mapbuilder.core.model.FileUnreadableError;
+import fr.aphp.mapbuilder.core.model.ParsingError;
+import fr.aphp.mapbuilder.core.model.TransformationError;
 import fr.aphp.mapbuilder.engine.EngineHolder;
-import fr.aphp.mapbuilder.model.FileUnreadableError;
-import fr.aphp.mapbuilder.model.ParsingError;
-import fr.aphp.mapbuilder.model.TransformationError;
 import fr.aphp.mapbuilder.packages.TestPackages;
-import fr.aphp.mapbuilder.utils.FileUtils;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;

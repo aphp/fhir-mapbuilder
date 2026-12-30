@@ -1,5 +1,6 @@
 package fr.aphp.mapbuilder.packages;
 
+import fr.aphp.mapbuilder.core.PackageId;
 import java.io.IOException;
 import org.hl7.fhir.utilities.npm.FilesystemPackageCacheManager;
 import org.hl7.fhir.utilities.npm.NpmPackage;

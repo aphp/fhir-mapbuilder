@@ -2,9 +2,10 @@ package fr.aphp.mapbuilder.engine;
 
 import ch.ahdis.matchbox.engine.MatchboxEngine;
 import ch.ahdis.matchbox.engine.cli.VersionUtil;
-import fr.aphp.mapbuilder.model.PackageUnloadableError;
-import fr.aphp.mapbuilder.packages.PackageLoad;
-import fr.aphp.mapbuilder.packages.PackageLoader;
+import fr.aphp.mapbuilder.core.Engine;
+import fr.aphp.mapbuilder.core.EngineSession;
+import fr.aphp.mapbuilder.core.PackageLoad;
+import fr.aphp.mapbuilder.core.model.PackageUnloadableError;
 import fr.aphp.mapbuilder.packages.PackageSource;
 import java.util.List;
 import java.util.concurrent.locks.ReentrantLock;
@@ -13,7 +14,7 @@ import java.util.concurrent.locks.ReentrantLock;
  * The one owner of the engine. Every engine operation runs under one exclusive lock: parsing writes to the engine too,
  * so a read/write lock would not do (ADR 0011). The lock is reentrant, so an operation may call another one.
  */
-public class EngineHolder {
+public class EngineHolder implements Engine {
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(EngineHolder.class);
 
@@ -42,6 +43,13 @@ public class EngineHolder {
         }
     }
 
+    /** The lock is reentrant: a thread closes its session before it opens another one or loads a package. */
+    @Override
+    public EngineSession open() {
+        Hold hold = hold();
+        return new MatchboxSession(engine, hold);
+    }
+
     /**
      * Keeps the engine for a sequence of operations, until the hold is closed: no other thread's operation runs between
      * them, and they all see the same engine. Use it in a try-with-resources.
@@ -62,7 +70,8 @@ public class EngineHolder {
      * Builds a new engine, loads the IG package and its dependencies into it (ADR 0009), then swaps it in. A failed
      * load leaves the previous engine in place.
      */
-    public PackageLoad replace(String packagePath) throws PackageUnloadableError {
+    @Override
+    public PackageLoad loadPackage(String packagePath) throws PackageUnloadableError {
         return withEngine(current -> {
             MatchboxEngine next = factory.newEngine();
             PackageLoad load = packages.load(next, packagePath);

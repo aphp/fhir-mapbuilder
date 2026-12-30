@@ -1,17 +1,17 @@
 package fr.aphp.mapbuilder.controller;
 
-import fr.aphp.mapbuilder.model.DataInvalidError;
-import fr.aphp.mapbuilder.model.DefinitionMissingError;
-import fr.aphp.mapbuilder.model.FhirPathError;
-import fr.aphp.mapbuilder.model.FileUnreadableError;
-import fr.aphp.mapbuilder.model.PackageUnloadableError;
-import fr.aphp.mapbuilder.model.ParsingError;
-import fr.aphp.mapbuilder.model.TransformationError;
-import fr.aphp.mapbuilder.model.ValidationError;
-import fr.aphp.mapbuilder.packages.PackageLoad;
+import fr.aphp.mapbuilder.core.PackageLoadJson;
+import fr.aphp.mapbuilder.core.RunJson;
+import fr.aphp.mapbuilder.core.model.DataInvalidError;
+import fr.aphp.mapbuilder.core.model.DefinitionMissingError;
+import fr.aphp.mapbuilder.core.model.FhirPathError;
+import fr.aphp.mapbuilder.core.model.FileUnreadableError;
+import fr.aphp.mapbuilder.core.model.PackageUnloadableError;
+import fr.aphp.mapbuilder.core.model.ParsingError;
+import fr.aphp.mapbuilder.core.model.TransformationError;
+import fr.aphp.mapbuilder.core.model.ValidationError;
 import fr.aphp.mapbuilder.service.FhirPathRequest;
 import fr.aphp.mapbuilder.service.MatchBoxService;
-import fr.aphp.mapbuilder.service.RunJson;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import org.hl7.fhir.r4.formats.JsonParser;
@@ -81,8 +81,9 @@ public class MatchBoxController {
 
     /** The IG package and its dependencies (ADR 0009): a dependency that cannot be loaded is reported, not failed. */
     @GetMapping("/resetAndLoadEngine")
-    public PackageLoad resetAndLoadEngine(@RequestParam String path) throws PackageUnloadableError {
+    public ResponseEntity<String> resetAndLoadEngine(@RequestParam String path) throws PackageUnloadableError {
         log.info("Get Reset And Load Engine Request, path:{}", path);
-        return matchBoxService.resetAndLoadEngine(path);
+        String load = PackageLoadJson.of(matchBoxService.resetAndLoadEngine(path));
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(load);
     }
 }

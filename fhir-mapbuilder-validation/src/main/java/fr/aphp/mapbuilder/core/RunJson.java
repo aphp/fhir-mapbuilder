@@ -1,11 +1,10 @@
-package fr.aphp.mapbuilder.service;
+package fr.aphp.mapbuilder.core;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import fr.aphp.mapbuilder.utils.FileUtils;
 import java.util.List;
 import org.hl7.fhir.utilities.validation.ValidationMessage;
 

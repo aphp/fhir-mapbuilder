@@ -1,6 +1,6 @@
 package fr.aphp.mapbuilder.service;
 
-import fr.aphp.mapbuilder.model.FhirPathError;
+import fr.aphp.mapbuilder.core.model.FhirPathError;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;

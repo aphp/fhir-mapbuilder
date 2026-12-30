@@ -2,11 +2,11 @@ package fr.aphp.mapbuilder.problems;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import fr.aphp.mapbuilder.model.FileUnreadableError;
-import fr.aphp.mapbuilder.model.PackageUnloadableError;
-import fr.aphp.mapbuilder.model.ParsingError;
-import fr.aphp.mapbuilder.model.TransformationError;
-import fr.aphp.mapbuilder.model.ValidationError;
+import fr.aphp.mapbuilder.core.model.FileUnreadableError;
+import fr.aphp.mapbuilder.core.model.PackageUnloadableError;
+import fr.aphp.mapbuilder.core.model.ParsingError;
+import fr.aphp.mapbuilder.core.model.TransformationError;
+import fr.aphp.mapbuilder.core.model.ValidationError;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import org.junit.jupiter.api.Test;

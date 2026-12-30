@@ -3,8 +3,9 @@ package fr.aphp.mapbuilder.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jayway.jsonpath.JsonPath;
-import fr.aphp.mapbuilder.packages.PackageId;
-import fr.aphp.mapbuilder.utils.FileUtils;
+import fr.aphp.mapbuilder.core.FileUtils;
+import fr.aphp.mapbuilder.core.PackageId;
+import fr.aphp.mapbuilder.core.RunResult;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;

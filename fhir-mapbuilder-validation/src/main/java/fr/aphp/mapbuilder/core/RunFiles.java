@@ -1,6 +1,5 @@
-package fr.aphp.mapbuilder.service;
+package fr.aphp.mapbuilder.core;
 
-import fr.aphp.mapbuilder.utils.FileUtils;
 import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;

@@ -1,4 +1,4 @@
-package fr.aphp.mapbuilder.model;
+package fr.aphp.mapbuilder.core.model;
 
 /**
  * The validation engine itself failed. Not a finding about the map (those go to {@code qa.json}):

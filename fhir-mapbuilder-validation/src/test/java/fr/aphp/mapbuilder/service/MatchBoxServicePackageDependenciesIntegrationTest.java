@@ -4,13 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jayway.jsonpath.JsonPath;
+import fr.aphp.mapbuilder.core.MissingPackage;
+import fr.aphp.mapbuilder.core.PackageId;
+import fr.aphp.mapbuilder.core.PackageLoad;
+import fr.aphp.mapbuilder.core.model.PackageUnloadableError;
 import fr.aphp.mapbuilder.engine.EngineFactory;
 import fr.aphp.mapbuilder.engine.EngineHolder;
-import fr.aphp.mapbuilder.model.PackageUnloadableError;
 import fr.aphp.mapbuilder.packages.CachePackageSource;
-import fr.aphp.mapbuilder.packages.MissingPackage;
-import fr.aphp.mapbuilder.packages.PackageId;
-import fr.aphp.mapbuilder.packages.PackageLoad;
 import fr.aphp.mapbuilder.packages.TestPackages;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
