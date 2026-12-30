@@ -1,4 +1,12 @@
-import { CompletionItem, ConfigurationTarget, OutputChannel, ProgressLocation, window, workspace } from "vscode";
+import {
+    CompletionItem,
+    ConfigurationTarget,
+    OutputChannel,
+    ProgressLocation,
+    TextDocument,
+    window,
+    workspace,
+} from "vscode";
 import fs from "fs";
 import path from "path";
 import axios from "axios";
@@ -139,8 +147,9 @@ export async function executeWithProgress(message: string, task: () => Promise<v
     );
 }
 
-export function isEmptyOrBlank(str: string): boolean {
-    return !str || str.trim() === "";
+/** Whether the document is an FML file on disk: the only files the validation server parses. */
+export function isFmlFile(document: TextDocument): boolean {
+    return document.languageId === "fml" && document.uri.scheme === "file";
 }
 
 /**
