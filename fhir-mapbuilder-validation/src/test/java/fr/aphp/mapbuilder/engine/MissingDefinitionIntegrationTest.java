@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
+import fr.aphp.mapbuilder.core.AnswerJson;
 import fr.aphp.mapbuilder.core.FhirPathEvaluations;
-import fr.aphp.mapbuilder.core.FhirPathJson;
 import fr.aphp.mapbuilder.core.FhirPathRequest;
 import fr.aphp.mapbuilder.core.RunResult;
 import fr.aphp.mapbuilder.core.ValidationRuns;
@@ -104,7 +104,7 @@ class MissingDefinitionIntegrationTest {
                                 .containsExactly(new MissingDefinition("ehr", "source")));
 
         fresh.loadPackage(corpus.resolve("packages/aphp.fhir.fr.dm.tgz").toString());
-        assertThat(FhirPathJson.of(evaluations.evaluate(request))).contains("Dupont");
+        assertThat(AnswerJson.of(evaluations.evaluate(request))).contains("Dupont");
     }
 
     private DefinitionMissingError missing(String rule, String... uses) {

@@ -1,11 +1,9 @@
 package fr.aphp.mapbuilder.controller;
 
+import fr.aphp.mapbuilder.core.AnswerJson;
 import fr.aphp.mapbuilder.core.Engine;
 import fr.aphp.mapbuilder.core.FhirPathEvaluations;
-import fr.aphp.mapbuilder.core.FhirPathJson;
 import fr.aphp.mapbuilder.core.FhirPathRequest;
-import fr.aphp.mapbuilder.core.PackageLoadJson;
-import fr.aphp.mapbuilder.core.RunJson;
 import fr.aphp.mapbuilder.core.ValidationRuns;
 import fr.aphp.mapbuilder.core.model.DataInvalidError;
 import fr.aphp.mapbuilder.core.model.DefinitionMissingError;
@@ -54,7 +52,7 @@ public class MatchBoxController {
 
         log.info("Get Validate Request, source:{}, data:{}, output:{}", source, data, output);
 
-        String run = RunJson.of(runs.run(source, data, output));
+        String run = AnswerJson.of(runs.run(source, data, output));
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(run);
     }
 
@@ -82,7 +80,7 @@ public class MatchBoxController {
 
         log.info("Get FHIRPath Evaluation Request, data:{}", request.data());
 
-        String items = FhirPathJson.of(evaluations.evaluate(request));
+        String items = AnswerJson.of(evaluations.evaluate(request));
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(items);
     }
 
@@ -90,7 +88,7 @@ public class MatchBoxController {
     @GetMapping("/resetAndLoadEngine")
     public ResponseEntity<String> resetAndLoadEngine(@RequestParam String path) throws PackageUnloadableError {
         log.info("Get Reset And Load Engine Request, path:{}", path);
-        String load = PackageLoadJson.of(engine.loadPackage(path));
+        String load = AnswerJson.of(engine.loadPackage(path));
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(load);
     }
 }

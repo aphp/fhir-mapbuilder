@@ -113,6 +113,9 @@ Spring's `ProblemDetail`), with `type` = `urn:fhir-mapbuilder:problem:<name>`:
   domain problem is a tool result with `isError`, `internal` a protocol error
   with the generic message. A missing or wrong API token answers `401` with the
   `token-rejected` type and no `WWW-Authenticate` header, on every endpoint.
+  _Amended 2026-12-30:_ `ValidationServerProblem` is in the core (ADR 0012), and
+  `AnswerJson` writes its JSON, with that of the runs, the FHIRPath evaluations
+  and the package loads (#403). REST sends this text as it is.
 - The extension reads the problem into its `Result`, and shows an `fml-syntax`
   error that has a position as a diagnostic on the token in the `.fml`. The
   diagnostic goes away once the map parses: on a success, and on a

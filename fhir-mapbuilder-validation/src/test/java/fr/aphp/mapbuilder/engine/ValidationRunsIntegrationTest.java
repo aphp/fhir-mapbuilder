@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ch.ahdis.matchbox.engine.MatchboxEngine;
 import com.jayway.jsonpath.JsonPath;
-import fr.aphp.mapbuilder.core.FileUtils;
+import fr.aphp.mapbuilder.core.AnswerJson;
 import fr.aphp.mapbuilder.core.RunResult;
 import fr.aphp.mapbuilder.core.ValidationRuns;
 import fr.aphp.mapbuilder.core.model.FileUnreadableError;
@@ -85,8 +85,7 @@ class ValidationRunsIntegrationTest {
                 .matches("\\d{4}_\\d{2}_\\d{2}_\\d{2}_\\d{2}_\\d{2}_params\\.log");
         assertThat(Files.readString(run.paramsLogFile())).startsWith("FML : ").contains("DATA : ");
         // The quality report file is written when the validator has something to say, and holds what the run returns
-        run.qualityReportFile()
-                .ifPresent(qa -> assertThat(qa).hasContent(FileUtils.serializeListObject(run.qualityReport())));
+        run.qualityReportFile().ifPresent(qa -> assertThat(qa).hasContent(AnswerJson.of(run.qualityReport())));
         try (var files = Files.list(out)) {
             assertThat(files.toList())
                     .containsExactlyInAnyOrderElementsOf(Stream.concat(

@@ -2,9 +2,11 @@ package fr.aphp.mapbuilder.controller;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -18,11 +20,13 @@ import fr.aphp.mapbuilder.core.ResultReport;
 import fr.aphp.mapbuilder.core.RunResult;
 import fr.aphp.mapbuilder.core.ValidationRuns;
 import fr.aphp.mapbuilder.core.model.DefinitionMissingError;
+import fr.aphp.mapbuilder.core.model.FhirPathError;
 import fr.aphp.mapbuilder.core.model.FileUnreadableError;
 import fr.aphp.mapbuilder.core.model.MissingDefinition;
 import fr.aphp.mapbuilder.core.model.PackageUnloadableError;
 import fr.aphp.mapbuilder.core.model.ParsingError;
 import fr.aphp.mapbuilder.core.model.TransformationError;
+import fr.aphp.mapbuilder.core.model.UnboundVariable;
 import fr.aphp.mapbuilder.core.model.ValidationError;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -218,6 +222,44 @@ class MatchBoxControllerTest {
                 .andExpect(jsonPath("$.detail").value("Found \"tgt\" expecting \";\""))
                 .andExpect(jsonPath("$.line").value(7))
                 .andExpect(jsonPath("$.column").value(18));
+    }
+
+    @Test
+    void evaluateFhirPath_answersTheWholeProblem_andNothingElse() throws Exception {
+        when(evaluations.evaluate(any()))
+                .thenThrow(new FhirPathError(
+                        List.of(
+                                new UnboundVariable(
+                                        "nom",
+                                        List.of(
+                                                new UnboundVariable.Candidate(
+                                                        "Dupont <é>", "HumanName", "Patient.name[0]", null),
+                                                new UnboundVariable.Candidate("7", "integer", null, "7")),
+                                        null),
+                                new UnboundVariable("tgt", List.of(), UnboundVariable.Reason.PRODUCED_BY_MAP),
+                                UnboundVariable.withoutMap("x")),
+                        "Write its type.",
+                        "It does not parse."));
+
+        mockMvc.perform(post("/api/matchbox/evaluateFhirPath")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"expression\":\"%nom\",\"data\":\"data.json\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(content().json("""
+                                {"type": "urn:fhir-mapbuilder:problem:fhirpath",
+                                 "title": "FHIRPath error",
+                                 "status": 422,
+                                 "detail": "No value for the variables of the expression: %nom, %tgt, %x.",
+                                 "unboundVariables": ["nom", "tgt", "x"],
+                                 "candidates": {
+                                   "nom": {"elements": [
+                                     {"label": "Dupont <é>", "type": "HumanName", "path": "Patient.name[0]"},
+                                     {"label": "7", "type": "integer", "value": "7"}]},
+                                   "tgt": {"elements": [], "reason": "produced-by-map"}},
+                                 "suggestion": "Write its type.",
+                                 "mapNotUsed": "It does not parse."}
+                                """, true));
     }
 
     @Test

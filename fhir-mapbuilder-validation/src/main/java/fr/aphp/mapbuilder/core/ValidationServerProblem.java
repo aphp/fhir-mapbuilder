@@ -1,4 +1,4 @@
-package fr.aphp.mapbuilder.problems;
+package fr.aphp.mapbuilder.core;
 
 import fr.aphp.mapbuilder.core.model.DataInvalidError;
 import fr.aphp.mapbuilder.core.model.DefinitionMissingError;
@@ -9,14 +9,12 @@ import fr.aphp.mapbuilder.core.model.PackageUnloadableError;
 import fr.aphp.mapbuilder.core.model.ParsingError;
 import fr.aphp.mapbuilder.core.model.TransformationError;
 import fr.aphp.mapbuilder.core.model.UnboundVariable;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import org.slf4j.Logger;
 
 /**
- * What a failure of the validation server is answered as (ADR 0008), without any web framework: REST turns it into
- * {@code application/problem+json}, MCP into a tool result or a protocol error (ADR 0011).
+ * What a failure of the validation server is answered as (ADR 0008), without any web framework: REST sends it as
+ * {@code application/problem+json}, MCP as a tool result or a protocol error (ADR 0011).
  *
  * <p>Every problem but {@code internal} is a domain problem, which the caller can act on. An internal problem never
  * echoes its cause, which may name a path: that goes to the log only (ADR 0004).
@@ -125,79 +123,6 @@ public record ValidationServerProblem(
     public static ValidationServerProblem tokenRejected() {
         return withoutPosition(
                 "token-rejected", 401, "API token rejected", "The API token does not match the validation server's.");
-    }
-
-    /**
-     * What the problem carries besides its type, title, status and detail, as plain JSON values: the same members in REST
-     * and in the agent tools.
-     */
-    public Map<String, Object> members() {
-        Map<String, Object> members = new LinkedHashMap<>();
-        if (line != null && column != null) {
-            members.put("line", line);
-            members.put("column", column);
-        }
-        if (!unbound.isEmpty()) {
-            members.put(
-                    "unboundVariables",
-                    unbound.stream().map(UnboundVariable::name).toList());
-        }
-        Map<String, Object> candidates = new LinkedHashMap<>();
-        for (UnboundVariable variable : unbound) {
-            if (variable.reason() != null) {
-                candidates.put(
-                        variable.name(),
-                        Map.of(
-                                "elements",
-                                List.of(),
-                                "reason",
-                                variable.reason().code()));
-            } else if (!variable.candidates().isEmpty()) {
-                candidates.put(
-                        variable.name(),
-                        Map.of(
-                                "elements",
-                                variable.candidates().stream()
-                                        .map(ValidationServerProblem::json)
-                                        .toList()));
-            }
-        }
-        if (!candidates.isEmpty()) {
-            members.put("candidates", candidates);
-        }
-        if (suggestion != null) {
-            members.put("suggestion", suggestion);
-        }
-        if (mapNotUsed != null) {
-            members.put("mapNotUsed", mapNotUsed);
-        }
-        if (!missingDefinitions.isEmpty()) {
-            members.put(
-                    "missingDefinitions",
-                    missingDefinitions.stream()
-                            .map(ValidationServerProblem::json)
-                            .toList());
-        }
-        return members;
-    }
-
-    private static Map<String, Object> json(UnboundVariable.Candidate candidate) {
-        Map<String, Object> json = new LinkedHashMap<>();
-        json.put("label", candidate.label());
-        json.put("type", candidate.type());
-        if (candidate.path() != null) {
-            json.put("path", candidate.path());
-        } else {
-            json.put("value", candidate.value());
-        }
-        return json;
-    }
-
-    private static Map<String, Object> json(MissingDefinition definition) {
-        Map<String, Object> json = new LinkedHashMap<>();
-        json.put("url", definition.url());
-        json.put("mode", definition.mode());
-        return json;
     }
 
     /** The full type, as problem+json carries it. */

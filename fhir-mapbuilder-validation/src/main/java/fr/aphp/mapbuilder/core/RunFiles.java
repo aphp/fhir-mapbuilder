@@ -67,12 +67,12 @@ final class RunFiles {
     }
 
     void writeQualityReport(List<ValidationMessage> messages) throws IOException {
-        FileUtils.writeFile(qualityReport().toString(), FileUtils.serializeListObject(messages), false);
+        FileUtils.writeFile(qualityReport().toString(), AnswerJson.of(messages), false);
         qualityReportWritten = true;
     }
 
     void writeResultReport(ResultReport report) throws IOException {
-        FileUtils.writeFile(resultReport().toString(), RunJson.of(report), false);
+        FileUtils.writeFile(resultReport().toString(), AnswerJson.of(report), false);
     }
 
     Path folder() {

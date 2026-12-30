@@ -1,5 +1,7 @@
 package fr.aphp.mapbuilder.controller;
 
+import fr.aphp.mapbuilder.core.AnswerJson;
+import fr.aphp.mapbuilder.core.ValidationServerProblem;
 import fr.aphp.mapbuilder.core.model.DataInvalidError;
 import fr.aphp.mapbuilder.core.model.DefinitionMissingError;
 import fr.aphp.mapbuilder.core.model.FhirPathError;
@@ -7,17 +9,14 @@ import fr.aphp.mapbuilder.core.model.FileUnreadableError;
 import fr.aphp.mapbuilder.core.model.PackageUnloadableError;
 import fr.aphp.mapbuilder.core.model.ParsingError;
 import fr.aphp.mapbuilder.core.model.TransformationError;
-import fr.aphp.mapbuilder.problems.ValidationServerProblem;
-import java.net.URI;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ProblemDetail;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
- * The REST adapter of {@link ValidationServerProblem}: turns the failures of {@link MatchBoxController} into
+ * The REST adapter of {@link ValidationServerProblem}: sends the failures of {@link MatchBoxController} as
  * {@code application/problem+json} (RFC 9457, ADR 0008), with a {@code type} the extension can switch on and the
  * position of a syntax error.
  */
@@ -35,10 +34,10 @@ public class ValidationServerProblems extends ResponseEntityExceptionHandler {
         DataInvalidError.class,
         PackageUnloadableError.class
     })
-    public ProblemDetail domain(Exception error) {
+    public ResponseEntity<Object> domain(Exception error) {
         ValidationServerProblem problem = ValidationServerProblem.of(error);
         problem.logTo(log, error);
-        return problemDetail(problem);
+        return answer(problem);
     }
 
     // Anything else is a failure of the server, never of the map: a generic message, the detail for the log. Spring's
@@ -47,14 +46,12 @@ public class ValidationServerProblems extends ResponseEntityExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Object> internal(Exception error) {
         log.error("Unexpected error", error);
-        return ResponseEntity.internalServerError().body(problemDetail(ValidationServerProblem.of(error)));
+        return answer(ValidationServerProblem.of(error));
     }
 
-    private static ProblemDetail problemDetail(ValidationServerProblem problem) {
-        ProblemDetail detail = ProblemDetail.forStatusAndDetail(HttpStatus.valueOf(problem.status()), problem.detail());
-        detail.setType(URI.create(problem.typeUri()));
-        detail.setTitle(problem.title());
-        problem.members().forEach(detail::setProperty);
-        return detail;
+    private static ResponseEntity<Object> answer(ValidationServerProblem problem) {
+        return ResponseEntity.status(problem.status())
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .body(AnswerJson.of(problem));
     }
 }

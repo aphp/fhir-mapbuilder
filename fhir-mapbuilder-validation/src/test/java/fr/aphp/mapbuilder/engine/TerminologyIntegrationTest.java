@@ -3,7 +3,7 @@ package fr.aphp.mapbuilder.engine;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jayway.jsonpath.JsonPath;
-import fr.aphp.mapbuilder.core.FileUtils;
+import fr.aphp.mapbuilder.core.AnswerJson;
 import fr.aphp.mapbuilder.core.PackageId;
 import fr.aphp.mapbuilder.core.RunResult;
 import fr.aphp.mapbuilder.core.ValidationRuns;
@@ -73,7 +73,7 @@ class TerminologyIntegrationTest {
 
         RunResult run = runs.run(fml, inputJson, out.toString());
 
-        assertThat(FileUtils.serializeListObject(run.qualityReport()))
+        assertThat(AnswerJson.of(run.qualityReport()))
                 .doesNotContainPattern("ValueSet 'http://hl7.org/fhir/ValueSet/[^']*' not found");
     }
 
