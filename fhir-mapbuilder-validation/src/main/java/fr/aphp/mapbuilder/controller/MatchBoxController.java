@@ -71,7 +71,7 @@ public class MatchBoxController {
      */
     @PostMapping("/evaluateFhirPath")
     public ResponseEntity<String> evaluateFhirPath(@RequestBody FhirPathRequest request)
-            throws FileUnreadableError, DataInvalidError, FhirPathError, IOException {
+            throws FileUnreadableError, DataInvalidError, DefinitionMissingError, FhirPathError, IOException {
 
         log.info("Get FHIRPath Evaluation Request, data:{}", request.data());
 

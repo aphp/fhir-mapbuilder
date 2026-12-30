@@ -24,6 +24,9 @@ Amended for #382: a `fhirpath` problem says what the variables without a value c
 Amended for #377: a transformation that fails for want of a definition answers the
 `definition-missing` type.
 
+Amended 2026-12-30: so does a FHIRPath evaluation whose data file is of a type that is
+not in the loaded packages.
+
 ## Context
 
 Every failure of `/api/matchbox/parse` and `/api/matchbox/validate` came back
@@ -50,7 +53,7 @@ Spring's `ProblemDetail`), with `type` = `urn:fhir-mapbuilder:problem:<name>`:
 | `transformation` | 422 | the engine cannot transform the data with the map (writing the output folder is not part of it) | the engine's text |
 | `definition-missing` | 422 | the transformation failed, and the first source or the first target structure of the map is not in the loaded packages | our own text, which names the blocking definition, plus `missingDefinitions`: the `{ url, mode }` of every source and target structure that is absent, the blocking one first (the source when both are) |
 | `fhirpath` | 422 | `/evaluateFhirPath` only: the expression, or the value of a variable, is refused | the engine's text, or ours for a variable, plus `line` and `column` in the expression when the lexer gives them, and `unboundVariables`, the names without a value; when the request names the map, also `candidates`, `suggestion` and `mapNotUsed` (#382, below) |
-| `data-invalid` | 422 | `/evaluateFhirPath` only: the data file can be read, but the engine cannot parse it; a validation run answers `transformation` | the engine's text |
+| `data-invalid` | 422 | `/evaluateFhirPath` only: the data file can be read, but the engine cannot parse it, and its type is not missing (`definition-missing`, below); a validation run answers `transformation` | the engine's text |
 | `file-unreadable` | 500 | the `.fml` or the data file cannot be read | a generic text |
 | `internal` | 500 | anything else | `Unexpected error. See the validation server logs.` |
 | `package-unloadable` | 500 | `/resetAndLoadEngine` only: the IG package itself cannot be read or loaded (ADR 0009); a missing dependency is not an error | a generic text |
@@ -95,6 +98,13 @@ Spring's `ProblemDetail`), with `type` = `urn:fhir-mapbuilder:problem:<name>`:
   For the same reason, a failure stays `transformation` when both are present,
   even if another structure is absent. The engine's text still goes to the log
   and to the result file.
+  _Amended 2026-12-30:_ `/evaluateFhirPath` answers it too, instead of
+  `data-invalid`, when the engine cannot parse the data file and no loaded
+  definition matches its `resourceType`, such as a logical model whose package
+  is not loaded. That type is the only entry of `missingDefinitions`, as the
+  file writes it (a name or a URL), with the mode `source`; the map is not
+  read. This too is a lookup after the failure. The engine's text is not
+  logged: it may quote the data.
 - `ValidationServerProblems`, a `@RestControllerAdvice` scoped to
   `MatchBoxController`, holds the mapping. The controller has no `try/catch`.
   _Amended 2026-12-08:_ the mapping is now `ValidationServerProblem.of`, a

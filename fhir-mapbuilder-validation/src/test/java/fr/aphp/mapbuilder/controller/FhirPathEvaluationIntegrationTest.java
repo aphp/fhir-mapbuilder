@@ -297,7 +297,8 @@ class FhirPathEvaluationIntegrationTest {
                 "[]",
                 "{\"resourceType\":\"Patient\",",
                 "{\"city\":\"Paris\"}",
-                "{\"resourceType\":\"NoSuchModel\"}"
+                "{\"resourceType\":1}",
+                "{\"resourceType\":\"Patient\",\"contained\":[{\"resourceType\":\"NoSuchModel\"}]}"
             })
     void aDataFileTheEngineCannotParse_isADataInvalidProblem(String data) throws Exception {
         evaluate(data, "id")
@@ -305,6 +306,20 @@ class FhirPathEvaluationIntegrationTest {
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.type").value("urn:fhir-mapbuilder:problem:data-invalid"))
                 .andExpect(jsonPath("$.detail").isNotEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"NoSuchModel", "http://example.org/StructureDefinition/NoSuchModel"})
+    void aDataFileOfAnUnknownType_isADefinitionMissingProblem(String type) throws Exception {
+        evaluate("{\"resourceType\":\"" + type + "\",\"id\":\"x\"}", "id")
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value("urn:fhir-mapbuilder:problem:definition-missing"))
+                .andExpect(
+                        jsonPath("$.detail").value("StructureDefinition " + type + " is not in the loaded packages."))
+                .andExpect(jsonPath("$.missingDefinitions", hasSize(1)))
+                .andExpect(jsonPath("$.missingDefinitions[0].url").value(type))
+                .andExpect(jsonPath("$.missingDefinitions[0].mode").value("source"));
     }
 
     @Test

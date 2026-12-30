@@ -1,6 +1,7 @@
 package fr.aphp.mapbuilder.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import fr.aphp.mapbuilder.model.DefinitionMissingError;
@@ -9,6 +10,7 @@ import fr.aphp.mapbuilder.model.TransformationError;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -76,6 +78,27 @@ class MissingDefinitionIntegrationTest {
                 () -> run(BROKEN, uses(PATIENT, "source"), uses(PATIENT, "target"), uses(ABSENT, "target")));
 
         assertThat(error).isNotNull().hasMessageNotContaining(ABSENT);
+    }
+
+    @Test
+    void aFhirPathEvaluation_namesTheLogicalModelOfItsData_andWorksOnceThePackageIsLoaded() throws Exception {
+        Path corpus = Path.of("src", "test", "resources", "reference-corpus").toAbsolutePath();
+        MatchBoxService fresh = TestServices.onAnR4Engine();
+        FhirPathRequest request = new FhirPathRequest(
+                "patient.nom",
+                corpus.resolve("inputs/test-ehr-Dupont-Jean.json").toString(),
+                corpus.resolve("maps/StructureMap-EHR2FSL.fml").toString(),
+                null,
+                Map.of());
+
+        assertThatThrownBy(() -> fresh.evaluateFhirPath(request))
+                .isInstanceOfSatisfying(
+                        DefinitionMissingError.class,
+                        error -> assertThat(error.getMissingDefinitions())
+                                .containsExactly(new MissingDefinition("ehr", "source")));
+
+        fresh.resetAndLoadEngine(corpus.resolve("packages/aphp.fhir.fr.dm.tgz").toString());
+        assertThat(fresh.evaluateFhirPath(request)).contains("Dupont");
     }
 
     private DefinitionMissingError missing(String rule, String... uses) {

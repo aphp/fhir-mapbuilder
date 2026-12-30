@@ -133,8 +133,10 @@ model. It runs no map and writes no file. Neither the expression nor the values 
 
 - ```422 Unprocessable Content``` - `application/problem+json` (ADR 0008) of type `urn:fhir-mapbuilder:problem:fhirpath`
   when the expression or a variable is refused, with the `line` and `column` of a syntax error, and the variables
-  without a value in `unboundVariables`; of type `urn:fhir-mapbuilder:problem:data-invalid` when the engine cannot parse
-  the data file. With `source`, a `fhirpath` problem also has:
+  without a value in `unboundVariables`; of type `urn:fhir-mapbuilder:problem:definition-missing` when the
+  `resourceType` of the data file is not in the loaded packages, with that type in `missingDefinitions`: load the IG
+  package that has it, then evaluate again; of type `urn:fhir-mapbuilder:problem:data-invalid` when the engine cannot
+  parse the data file for another reason. With `source`, a `fhirpath` problem also has:
   - `candidates`: for each unbound variable, the `elements` to choose from, each with a `label`, a `type` and a `path`,
     or a `value` when the map computes it. When there are none, `reason` is `produced-by-map`, `no-element` or
     `not-in-group`. When the expression is written as such in the group, only the elements of its rules are given;
@@ -270,7 +272,7 @@ In each case the transformation succeeded: errors on the result never fail the r
 A domain problem of ADR 0008 (`fml-syntax`, `transformation`, `definition-missing`, `fhirpath`, `data-invalid`,
 `file-unreadable`, `package-unloadable`) comes back as a tool result with `isError: true`, with its type, its message,
 the line and column of a syntax error, the `unboundVariables` of a FHIRPath expression with their `candidates`, and the `missingDefinitions` of
-a map. Any other failure of a tool is a JSON-RPC error with a generic message; its detail goes to the server log. A malformed MCP
+a map or a data file. Any other failure of a tool is a JSON-RPC error with a generic message; its detail goes to the server log. A malformed MCP
 request gets the SDK's own JSON-RPC error. `/shutdown` is not a tool.
 
 Example configuration of an MCP client, for a server on port 9031 (the port the extension starts it on, unless
