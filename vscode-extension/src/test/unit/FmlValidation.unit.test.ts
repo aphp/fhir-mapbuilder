@@ -87,6 +87,17 @@ suite("FmlValidation", () => {
             ]);
         });
 
+        test("validates the map opened during the load when none was open before", async () => {
+            sinon.stub(window, "showInformationMessage");
+            window.activeTextEditor = undefined;
+            load.callsFake(async () => {
+                window.activeTextEditor = { document: { uri: { fsPath: "/ws/other.fml" } } };
+                return { ok: true, data: LOADED };
+            });
+            await val.validateAfterLoadingPackage();
+            assert.strictEqual((server.validateStructureMap as sinon.SinonStub).firstCall.args[0], "/ws/other.fml");
+        });
+
         test("shows one error, followed by its cause, and validates nothing when nothing was loaded", async () => {
             const err = sinon.stub(window, "showErrorMessage");
             load.resolves({ ok: false, message: "HTTP 500" });
@@ -320,31 +331,6 @@ suite("FmlValidation", () => {
                 ["The package was loaded, but it does not contain StructureDefinition CoreDataSet (and 2 more)."],
             ]);
             assert.strictEqual(validate.callCount, 2);
-        });
-
-        test("does not run again when the package cannot be loaded", async () => {
-            pressTheButtonFromAnotherEditor();
-            validate.resolves(FAILURE);
-            load.resolves({ ok: false, message: "HTTP 500" });
-            await run();
-            assert.deepStrictEqual(error.lastCall.args, ["Failed to load package: HTTP 500"]);
-            assert.strictEqual(validate.callCount, 1);
-        });
-
-        test("neither loads nor runs again when there is no package", async () => {
-            pressTheButtonFromAnotherEditor();
-            validate.resolves(FAILURE);
-            (val.isPackagePath as sinon.SinonStub).resolves(false);
-            await run();
-            assert.match(String(error.lastCall.args[0]), /There is no output.package\.tgz/);
-            assert.strictEqual(load.called, false);
-            assert.strictEqual(validate.callCount, 1);
-        });
-
-        test("shows the server's text when it does not list the definitions", async () => {
-            validate.resolves({ ...FAILURE, problem: { type: "definition-missing", detail: "the server's text" } });
-            await run();
-            assert.deepStrictEqual(error.args, [["Validation error occurred: the server's text"]]);
         });
 
         test("clears a former syntax error: the map parsed", async () => {

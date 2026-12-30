@@ -2,7 +2,8 @@ import { OutputChannel, Terminal, window, workspace, WorkspaceConfiguration } fr
 import fs from "fs";
 import { FmlDiagnostics } from "./FmlDiagnostics";
 import { missingMessage, stillMissingMessage } from "./core/MissingDefinitionMessages";
-import { missingDefinitionsOf, type MissingDefinition, type Result, type ResultReport } from "./core/ServerResults";
+import type { MissingDefinition } from "./core/ServerResults";
+import { ValidationRun, type ValidationRunServer, type ValidationRunView } from "./core/ValidationRun";
 import type { RequestedLoadView, WorkingPackage } from "./core/WorkingPackage";
 import { packageLoadView } from "./PackageLoadMessages";
 import { showResultReport } from "./ResultReportMessages";
@@ -12,29 +13,24 @@ import { UiConstants } from "./constants/UiConstants";
 const LOAD_AND_RUN_AGAIN = "Load package and run again";
 
 /** The validation server, as the validation commands use it. */
-export interface FmlValidationServer {
+export interface FmlValidationServer extends ValidationRunServer {
     /** The working package the server loads, if any. */
     readonly packagePath: string | undefined;
-    validateStructureMap(sourceFilePath: string, dataFile?: string): Promise<Result<ResultReport | undefined>>;
 }
 
-/** The files of a validation run, kept to run it again whatever the active editor is by then. */
-interface RunInputs {
-    map: string;
-    data: string;
-}
-
+/** The validation commands: they choose the files and show the messages of a validation run. */
 export class FmlValidation {
     logger: OutputChannel;
     terminal!: Terminal;
     config: WorkspaceConfiguration;
     server: FmlValidationServer;
     private readonly loadView: RequestedLoadView;
+    private readonly validationRun: ValidationRun;
 
     constructor(
         outputChannel: OutputChannel,
         server: FmlValidationServer,
-        private readonly diagnostics: FmlDiagnostics,
+        diagnostics: FmlDiagnostics,
         private readonly workingPackage: WorkingPackage,
     ) {
         this.logger = outputChannel;
@@ -44,29 +40,42 @@ export class FmlValidation {
             ...packageLoadView(outputChannel, (message) => void window.showInformationMessage(message)),
             checkPackage: () => this.checkPackagePath(),
         };
+        this.validationRun = new ValidationRun({
+            server,
+            diagnostics,
+            workingPackage,
+            view: validationRunView(outputChannel),
+            loadView: this.loadView,
+        });
     }
 
-    /** Loads the package, then validates the map that was open when the command started. */
+    /**
+     * Loads the package, then validates the map that was open when the command started; if none was, the one open once
+     * the package is loaded.
+     */
     public async validateAfterLoadingPackage(): Promise<void> {
-        const editor = window.activeTextEditor;
-        await this.workingPackage.loadThenValidate(this.loadView, () =>
-            this.validateWithPossibilityToChooseFiles(editor),
-        );
+        const map = activeFile();
+        await this.workingPackage.loadThenValidate(this.loadView, () => this.chooseDataFileAndRun(map ?? activeFile()));
     }
 
     public async validateWithDefaultFiles(): Promise<void> {
         logData("Start validation", this.logger);
         this.initConfig();
-        await this.run({ map: window.activeTextEditor?.document.uri.fsPath ?? "", data: getDataFile() });
+        await this.validationRun.run({ map: activeFile() ?? "", data: getDataFile() });
     }
 
-    public async validateWithPossibilityToChooseFiles(editor = window.activeTextEditor): Promise<void> {
+    public async validateWithPossibilityToChooseFiles(): Promise<void> {
+        const map = activeFile();
+        await this.checkPackagePathWarningMessage();
+        await this.chooseDataFileAndRun(map);
+    }
+
+    private async chooseDataFileAndRun(map: string | undefined): Promise<void> {
         logData("Start validation", this.logger);
         this.initConfig();
-        await this.checkPackagePathWarningMessage();
         const data = await pickDataFile();
-        if (editor && data !== undefined) {
-            await this.run({ map: editor.document.uri.fsPath, data });
+        if (map !== undefined && data !== undefined) {
+            await this.validationRun.run({ map, data });
         }
     }
 
@@ -90,43 +99,9 @@ export class FmlValidation {
         return true;
     }
 
-    private async run(inputs: RunInputs, packageJustLoaded = false): Promise<void> {
-        await executeWithProgress("Validation in progress...", async () => {
-            const result = await this.server.validateStructureMap(inputs.map, inputs.data);
-            if (inputs.map) {
-                this.diagnostics.update(inputs.map, result);
-            }
-            const missing = missingDefinitionsOf(result);
-            logData("End validation", this.logger);
-            if (result.ok && result.data) {
-                // Not awaited: the progress would stay until the user closes the message
-                void showResultReport(result.data);
-            } else if (result.ok) {
-                window.showInformationMessage("Validation completed successfully.");
-            } else if (missing && packageJustLoaded) {
-                window.showErrorMessage(stillMissingMessage(missing));
-            } else if (missing) {
-                // Not awaited either
-                void this.runOnceLoaded(missing, inputs);
-            } else {
-                window.showErrorMessage(`Validation error occurred: ${result.message}`);
-            }
-        });
-    }
-
-    // Resolves once the message is closed, or the new run is over
-    private async runOnceLoaded(missing: MissingDefinition[], inputs: RunInputs): Promise<void> {
-        if (await this.offerToLoadPackage(missing)) {
-            await this.run(inputs, true);
-        }
-    }
-
     /** Names the missing definitions and offers to load the package: whether it was loaded. */
-    public async offerToLoadPackage(missing: MissingDefinition[]): Promise<boolean> {
-        if ((await window.showErrorMessage(missingMessage(missing), LOAD_AND_RUN_AGAIN)) !== LOAD_AND_RUN_AGAIN) {
-            return false;
-        }
-        return this.workingPackage.loadOnRequest(this.loadView);
+    public offerToLoadPackage(missing: MissingDefinition[]): Promise<boolean> {
+        return this.validationRun.offerToLoadPackage(missing);
     }
 
     private initConfig() {
@@ -148,4 +123,27 @@ export class FmlValidation {
             return false;
         }
     }
+}
+
+function activeFile(): string | undefined {
+    return window.activeTextEditor?.document.uri.fsPath;
+}
+
+function validationRunView(logger: OutputChannel): ValidationRunView {
+    return {
+        whileRunning: (run) =>
+            executeWithProgress("Validation in progress...", async () => {
+                await run();
+                logData("End validation", logger);
+            }),
+        // Not awaited: the run is over, whether the user closes the message or not
+        completed: (report) =>
+            void (report
+                ? showResultReport(report)
+                : window.showInformationMessage("Validation completed successfully.")),
+        failed: (message) => void window.showErrorMessage(`Validation error occurred: ${message}`),
+        offerToLoad: async (missing) =>
+            (await window.showErrorMessage(missingMessage(missing), LOAD_AND_RUN_AGAIN)) === LOAD_AND_RUN_AGAIN,
+        stillMissing: (missing) => void window.showErrorMessage(stillMissingMessage(missing)),
+    };
 }
