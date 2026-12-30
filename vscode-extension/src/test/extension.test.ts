@@ -58,9 +58,14 @@ suite("Extension Commands Test Suite", () => {
 
         diagnostics = new FmlDiagnostics(vscode.languages.createDiagnosticCollection("fml-test"));
 
-        fmlValidationInstance = new FmlValidation(vscode.window.createOutputChannel("test"), mockApi, diagnostics);
-
         mapBuilderWatcherInstance = new MapBuilderWatcher(vscode.window.createOutputChannel("test"), mockApi);
+
+        fmlValidationInstance = new FmlValidation(
+            vscode.window.createOutputChannel("test"),
+            mockApi,
+            diagnostics,
+            mapBuilderWatcherInstance.workingPackage,
+        );
 
         sinon.stub(vscode.window, "showOpenDialog").resolves([vscode.Uri.file("/data/in.json")]);
 

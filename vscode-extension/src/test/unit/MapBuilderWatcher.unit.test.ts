@@ -244,7 +244,6 @@ suite("MapBuilderWatcher", () => {
             const err = sinon.stub(window, "showErrorMessage");
 
             await w.loadPackageAndParseFmlFiles();
-            await new Promise((resolve) => setImmediate(resolve)); // the re-parse is not awaited
 
             assert.strictEqual(err.called, false);
             assert.strictEqual((server.parseStructureMap as sinon.SinonStub).called, false);

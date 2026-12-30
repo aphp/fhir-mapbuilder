@@ -1,15 +1,10 @@
-import vscode, { OutputChannel, Terminal, window, workspace, WorkspaceConfiguration } from "vscode";
+import { OutputChannel, Terminal, window, workspace, WorkspaceConfiguration } from "vscode";
 import fs from "fs";
 import { FmlDiagnostics } from "./FmlDiagnostics";
 import { missingMessage, stillMissingMessage } from "./core/MissingDefinitionMessages";
-import {
-    missingDefinitionsOf,
-    type MissingDefinition,
-    type PackageLoad,
-    type Result,
-    type ResultReport,
-} from "./core/ServerResults";
-import { loadedMessage, reportMissingDependencies } from "./PackageLoadMessages";
+import { missingDefinitionsOf, type MissingDefinition, type Result, type ResultReport } from "./core/ServerResults";
+import type { RequestedLoadView, WorkingPackage } from "./core/WorkingPackage";
+import { packageLoadView } from "./PackageLoadMessages";
 import { showResultReport } from "./ResultReportMessages";
 import { executeWithProgress, getDataFile, logData, pickDataFile } from "./utils";
 import { UiConstants } from "./constants/UiConstants";
@@ -21,7 +16,6 @@ export interface FmlValidationServer {
     /** The working package the server loads, if any. */
     readonly packagePath: string | undefined;
     validateStructureMap(sourceFilePath: string, dataFile?: string): Promise<Result<ResultReport | undefined>>;
-    resetAndLoadEngine(): Promise<Result<PackageLoad>>;
 }
 
 /** The files of a validation run, kept to run it again whatever the active editor is by then. */
@@ -35,31 +29,26 @@ export class FmlValidation {
     terminal!: Terminal;
     config: WorkspaceConfiguration;
     server: FmlValidationServer;
+    private readonly loadView: RequestedLoadView;
 
     constructor(
         outputChannel: OutputChannel,
         server: FmlValidationServer,
         private readonly diagnostics: FmlDiagnostics,
+        private readonly workingPackage: WorkingPackage,
     ) {
         this.logger = outputChannel;
         this.config = workspace.getConfiguration(UiConstants.configName);
         this.server = server;
+        this.loadView = {
+            ...packageLoadView(outputChannel, (message) => void window.showInformationMessage(message)),
+            checkPackage: () => this.checkPackagePath(),
+        };
     }
 
-    /** Whether the package was loaded; the user is told either way. */
-    public async loadPackage(): Promise<boolean> {
-        let loaded = false;
-        await executeWithProgress("Loading new package in progress...", async () => {
-            const result = await this.server.resetAndLoadEngine();
-            loaded = result.ok;
-            if (result.ok) {
-                vscode.window.showInformationMessage(loadedMessage(result.data));
-                reportMissingDependencies(result.data, this.logger);
-            } else {
-                vscode.window.showErrorMessage(`Failed to load package: ${result.message}`);
-            }
-        });
-        return loaded;
+    /** Loads the package, then validates as {@link validateWithPossibilityToChooseFiles}. */
+    public async validateAfterLoadingPackage(): Promise<void> {
+        await this.workingPackage.loadThenValidate(this.loadView, () => this.validateWithPossibilityToChooseFiles());
     }
 
     public async validateWithDefaultFiles(): Promise<void> {
@@ -135,7 +124,7 @@ export class FmlValidation {
         if ((await window.showErrorMessage(missingMessage(missing), LOAD_AND_RUN_AGAIN)) !== LOAD_AND_RUN_AGAIN) {
             return false;
         }
-        return (await this.checkPackagePath()) && (await this.loadPackage());
+        return this.workingPackage.loadOnRequest(this.loadView);
     }
 
     private initConfig() {

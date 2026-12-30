@@ -73,7 +73,7 @@ After few seconds, the results are available in the **fml-generated** folder.
 ### Load current package and Validate StructureMap
 
 1. Select the "Load current package and Validate StructureMap" option
-2. the package.tgz file available in the output folder is automatically loaded in the matchbox-engine.
+2. the package.tgz file available in the output folder is automatically loaded in the matchbox-engine, then all the fml files in the repo are parsed again. If the package cannot be loaded, the command stops there.
 3. Select the json test file
 
 After few seconds, the results are available in the **fml-generated** folder.
@@ -87,7 +87,7 @@ The current \output\package.tgz file (assuming that the user is working on a FHI
 
 * Any evolution in fml files in the repository (modification or creation) is automaticaly detected and lead to the loading of the modified fml file.
 
-* Building the IG is also detected (output/qa.json creation specifically) and lead to the loading of 'output/package.tgz'.
+* Building the IG is also detected (output/qa.json creation specifically) and lead to the loading of 'output/package.tgz', then of all the fml files in the repo.
 
 #### Configuration
 The `FhirMapBuilder.javaVmArgs` setting lets you pass extra JVM arguments to the matchbox java process (inserted
@@ -106,7 +106,7 @@ limit. An error that names one of these properties means that its limit stopped 
 #### Troubleshooting
 **"StructureDefinition … is not in the loaded packages"**: the map declares, in `uses`, a source or a target that the
 engine does not know. "(and 9 more)" counts the other missing ones. The "Load package and run again" button loads
-output/package.tgz, then runs the same map on the same data file again. If the package does not contain the definition
+output/package.tgz and parses the maps of the workspace, then runs the same map on the same data file again. If the package does not contain the definition
 either, a second message says so: check that the IG that defines it is a dependency of your IG, and that it could be
 loaded. A FHIRPath evaluation shows the same message and button when the type of the data file, such as a logical model,
 is not loaded.
