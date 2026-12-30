@@ -2,6 +2,7 @@ package fr.aphp.mapbuilder.lifecycle;
 
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.LongSupplier;
 
@@ -35,6 +36,12 @@ public class ServerConsumers {
         declaredAt.remove(id);
     }
 
+    /** The identifiers of the consumers, without the expired ones. */
+    public synchronized List<String> ids() {
+        forgetExpired(nanoTime.getAsLong());
+        return List.copyOf(declaredAt.keySet());
+    }
+
     /**
      * Forgets the expired declarations, then says whether there has been no consumer for the delay before the stop. To be
      * called regularly: the delay runs from the first call that finds none, not from an expiry. After the machine has slept, when every declaration has expired,
@@ -42,7 +49,7 @@ public class ServerConsumers {
      */
     public synchronized boolean checkUnusedForLong() {
         long now = nanoTime.getAsLong();
-        declaredAt.values().removeIf(at -> now - at >= EXPIRY.toNanos());
+        forgetExpired(now);
         if (!declaredAt.isEmpty()) {
             unusedSince = null;
             return false;
@@ -51,5 +58,9 @@ public class ServerConsumers {
             unusedSince = now;
         }
         return now - unusedSince >= DELAY_BEFORE_STOP.toNanos();
+    }
+
+    private void forgetExpired(long now) {
+        declaredAt.values().removeIf(at -> now - at >= EXPIRY.toNanos());
     }
 }

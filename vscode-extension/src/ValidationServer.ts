@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { accessSync, constants, existsSync } from "fs";
 import { API_TOKEN_ENV_VAR } from "./ApiToken";
 import { ServerAddress, serverAddress } from "./ServerAddress";
@@ -49,14 +49,20 @@ export interface Logger {
     log(line: string): void;
 }
 
-/** Values the caller has already resolved from the settings and the workspace. */
-export interface ValidationServerConfig {
-    port: number;
+/** The settings a restart reads again. */
+export interface LaunchSettings {
     jarPath: string;
     /** `undefined` means the `java` on the PATH. */
     javaPath: string | undefined;
     javaVmArgs: string[];
     includeWorkingPackage: boolean;
+}
+
+/** Values the caller has already resolved from the settings and the workspace. */
+export interface ValidationServerConfig extends LaunchSettings {
+    /** The version of the extension. */
+    version: string;
+    port: number;
     /** `.../output/package.tgz` of the first workspace folder, or `undefined` without a workspace. */
     packagePath: string | undefined;
     /** The folder that receives the output folder of each run. */
@@ -64,11 +70,21 @@ export interface ValidationServerConfig {
     apiToken: string;
 }
 
+export interface ServerStart {
+    /** Whether the call launched the process, or found a server. */
+    started: boolean;
+}
+
+/** Why the running server is not the one this window would launch. */
+export type LaunchDifference = "version" | "settings";
+
 const MIN_JAVA_VERSION = 17;
 const READY_INTERVAL_MS = 1000;
 const READY_MAX_WAIT_MS = 400_000;
 const READY_REQUEST_TIMEOUT_MS = 5000;
 const PROBE_TIMEOUT_MS = 5000;
+// The server lets the calls in progress end, for 30 s at most, before it closes
+const STOP_MAX_WAIT_MS = 60_000;
 // A declaration lasts 60 s (ADR 0013): the window is still known when a renewal is lost
 const RENEWAL_INTERVAL_MS = 20_000;
 // VS Code gives a closing window about 5 s: enough for a renewal under way, then the withdrawal
@@ -83,24 +99,25 @@ const fail = <T>(message: string): Result<T> => ({ ok: false, message });
  * user: callers decide what to show.
  */
 export class ValidationServer {
-    private pendingStart: Promise<Result<{ started: boolean }>> | undefined;
+    private pendingStart: Promise<Result<ServerStart>> | undefined;
     private tokenAccepted = false;
     private tokenRejected = false;
     private readonly address: ServerAddress;
+    private readonly consumerId = randomUUID();
     private readonly consumerUrl: string;
     private renewal: ReturnType<typeof setInterval> | undefined;
     private latestDeclaration: Promise<void> = Promise.resolve();
     private windowClosed = false;
 
     constructor(
-        private readonly config: ValidationServerConfig,
+        private config: ValidationServerConfig,
         private readonly http: HttpClient,
         private readonly launcher: ProcessLauncher,
         private readonly logger: Logger,
         private readonly onTokenMismatch: () => void,
     ) {
         this.address = serverAddress(config.port, config.apiToken);
-        this.consumerUrl = this.address.url(`/consumers/${randomUUID()}`);
+        this.consumerUrl = this.address.url(`/consumers/${this.consumerId}`);
     }
 
     /** The working package the server loads, if any: `extension.ts` decides where it is. */
@@ -112,11 +129,16 @@ export class ValidationServer {
      * `started` is true only when this call launched the process. One start at a time: every caller during a start
      * awaits the same promise. It is dropped once settled, so a server that crashes later is launched again.
      */
-    public ensureRunning(): Promise<Result<{ started: boolean }>> {
+    public ensureRunning(): Promise<Result<ServerStart>> {
         if (this.tokenRejected) {
             return Promise.resolve(this.skippedForRejectedToken());
         }
-        this.pendingStart ??= this.checkOrLaunch()
+        return this.pendingStart ?? this.start(this.checkOrLaunch());
+    }
+
+    // Until the server is there, every caller awaits this start
+    private start(starting: Promise<Result<ServerStart>>): Promise<Result<ServerStart>> {
+        this.pendingStart = starting
             .then((result) => {
                 if (result.ok) {
                     this.becomeConsumer(result.data.started);
@@ -127,6 +149,102 @@ export class ValidationServer {
                 this.pendingStart = undefined;
             });
         return this.pendingStart;
+    }
+
+    /**
+     * Stops the server, waits until it no longer answers, then launches it with these settings (ADR 0013). Meanwhile, the
+     * calls of this window wait. `started` is false when another window launched its own first.
+     */
+    public async restart(settings: LaunchSettings): Promise<Result<ServerStart>> {
+        let underWay: Result<ServerStart> | undefined;
+        while (this.pendingStart) {
+            underWay = await this.pendingStart;
+        }
+        if (this.tokenRejected) {
+            return this.skippedForRejectedToken();
+        }
+        const launchedWith = JSON.stringify([this.config.javaPath, this.launchArgs()]);
+        this.config = { ...this.config, ...settings };
+        const unchanged = JSON.stringify([this.config.javaPath, this.launchArgs()]) === launchedWith;
+        if (underWay?.ok && underWay.data.started && unchanged) {
+            // The command was what activated the extension: the server is as new as it gets
+            return underWay;
+        }
+        return this.start(this.stopThenLaunch());
+    }
+
+    private async stopThenLaunch(): Promise<Result<ServerStart>> {
+        // Before the stop: a wrong Java must not cost every window a server that works
+        const java = this.resolveJavaCommand();
+        if (!java.ok) {
+            return java;
+        }
+        if ((await this.healthStatus(READY_REQUEST_TIMEOUT_MS)) !== undefined) {
+            const asked = await this.call("/shutdown", {});
+            if (!asked.ok) {
+                return asked;
+            }
+            const deadline = performance.now() + STOP_MAX_WAIT_MS;
+            while ((await this.healthStatus(READY_REQUEST_TIMEOUT_MS)) !== undefined) {
+                if (performance.now() >= deadline) {
+                    return fail("the running validation server did not stop within the expected time.");
+                }
+                await new Promise((resolve) => setTimeout(resolve, READY_INTERVAL_MS));
+            }
+        }
+        this.tokenAccepted = false;
+        return this.checkOrLaunch();
+    }
+
+    /** How many other windows use the running server; undefined when one runs but cannot say. */
+    public async otherConsumers(): Promise<number | undefined> {
+        const state = await this.readState();
+        if (state.ok && Array.isArray(state.data?.consumers)) {
+            return state.data.consumers.filter((id) => id !== this.consumerId).length;
+        }
+        return (await this.healthStatus(READY_REQUEST_TIMEOUT_MS)) === undefined ? 0 : undefined;
+    }
+
+    /**
+     * How the running server differs from the one this window would launch: undefined when it does not, when it was
+     * started by hand, or when it cannot say. The IG package is not compared: it depends on the folder of each window.
+     */
+    public async launchDifference(): Promise<LaunchDifference | undefined> {
+        const state = await this.readState();
+        if (!state.ok) {
+            return undefined;
+        }
+        if (state.data === undefined) {
+            return "version";
+        }
+        const { launchId } = state.data;
+        if (typeof launchId !== "string" || launchId === this.launchId()) {
+            return undefined;
+        }
+        return launchId.startsWith(`${this.config.version}+`) ? "settings" : "version";
+    }
+
+    // What the server says of itself: undefined for one too old to have the endpoint
+    private async readState(): Promise<Result<{ consumers?: unknown[]; launchId?: unknown } | undefined>> {
+        const sent = await this.send("/server", {}, PROBE_TIMEOUT_MS);
+        if (sent.ok && sent.data.status === 404) {
+            return ok(undefined);
+        }
+        const state = this.read(sent);
+        if (!state.ok) {
+            return state;
+        }
+        return typeof state.data === "object" && state.data !== null
+            ? ok(state.data)
+            : fail("the validation server did not say its state");
+    }
+
+    // Given to the server at launch, which only gives it back. A digest of the settings: it needs no quoting on a command
+    // line, and the server never gives their values
+    private launchId(): string {
+        const { version, javaPath, javaVmArgs } = this.config;
+        const settings = JSON.stringify([javaPath ?? "", ...javaVmArgs]);
+        return `${version}+${createHash("sha256").update(settings).digest("hex").slice(0, 12)}`;
     }
 
     /**
@@ -181,7 +299,7 @@ export class ValidationServer {
         if (sent.ok && sent.data.status === 404) {
             return fail(
                 "the running validation server is older than the extension and cannot evaluate FHIRPath." +
-                    " Stop it, then reload the window.",
+                    ' Run the command "Restart Validation Server".',
             );
         }
         const response = this.read(sent);
@@ -262,7 +380,7 @@ export class ValidationServer {
         );
     }
 
-    private async checkOrLaunch(): Promise<Result<{ started: boolean }>> {
+    private async checkOrLaunch(): Promise<Result<ServerStart>> {
         if (await this.isHealthy()) {
             return this.tokenAccepted ? ok({ started: false }) : this.probeToken();
         }
@@ -277,7 +395,7 @@ export class ValidationServer {
     // Whoever holds the port may have been started with another token: find out now, not on the first request.
     // /health is open, so a parameterless call to a protected endpoint is the probe: the token filter answers 401
     // before any parameter is bound.
-    private async probeToken(): Promise<Result<{ started: boolean }>> {
+    private async probeToken(): Promise<Result<ServerStart>> {
         const response = await this.send("/api/matchbox/parse", {}, PROBE_TIMEOUT_MS);
         if (!response.ok) {
             // Unreachable or too slow: inconclusive, the regular calls report their own failures
@@ -388,7 +506,7 @@ export class ValidationServer {
         }
     }
 
-    private async launch(): Promise<Result<{ started: boolean }>> {
+    private async launch(): Promise<Result<ServerStart>> {
         const command = this.resolveJavaCommand();
         if (!command.ok) {
             return command;
@@ -434,6 +552,7 @@ export class ValidationServer {
         const args = [
             `-Dserver.port=${this.config.port}`,
             "-Dmapbuilder.stop-without-consumers=true",
+            `-Dmapbuilder.launch-id=${this.launchId()}`,
             "-Dfile.encoding=UTF-8",
             ...this.config.javaVmArgs,
             "-jar",

@@ -25,6 +25,7 @@ const TOKEN = "the-token";
 
 function config(overrides: Partial<ValidationServerConfig> = {}): ValidationServerConfig {
     return {
+        version: "1.15.0",
         port: 9031,
         jarPath: "/ext/target/fhir-mapbuilder-validation.jar",
         javaPath: undefined,
@@ -92,6 +93,11 @@ class FakeHttp implements HttpClient {
     callsTo(pathname: string) {
         return this.calls.filter((c) => new URL(c.url).pathname === pathname);
     }
+}
+
+/** The argument that gives the server its launch identifier. */
+function launchIdOf(args: string[]): string {
+    return args.find((arg) => /^-Dmapbuilder\.launch-id=1\.15\.0\+[0-9a-f]{12}$/.test(arg)) ?? "no launch identifier";
 }
 
 class FakeProcess implements LaunchedProcess {
@@ -189,6 +195,7 @@ suite("ValidationServer", () => {
                     args: [
                         "-Dserver.port=9555",
                         "-Dmapbuilder.stop-without-consumers=true",
+                        launchIdOf(launcher.spawns[0].args),
                         "-Dfile.encoding=UTF-8",
                         "-Xmx4g",
                         "-jar",
@@ -930,6 +937,201 @@ suite("ValidationServer", () => {
 
             assert.deepStrictEqual(http.consumerCalls, []);
             assert.strictEqual(http.callsTo("/shutdown").length, 0);
+        });
+    });
+
+    suite("restart (ADR 0013)", () => {
+        const { jarPath, javaPath, javaVmArgs, includeWorkingPackage } = config();
+        const SETTINGS = { jarPath, javaPath, javaVmArgs, includeWorkingPackage };
+        let clock: sinon.SinonFakeTimers;
+
+        setup(() => {
+            clock = sinon.useFakeTimers();
+            http.routes["/shutdown"] = () => {
+                // As the server does: it still answers for a while
+                setTimeout(() => (http.running = false), 3000);
+                return { status: 200, data: "Application is shutting down..." };
+            };
+        });
+
+        async function settled<T>(promise: Promise<T>, ms: number): Promise<T> {
+            await clock.tickAsync(ms);
+            return promise;
+        }
+
+        test("stops the server, waits until it no longer answers, and launches it with the new settings", async () => {
+            const s = server();
+            await s.ensureRunning();
+            const restarted = s.restart({ ...SETTINGS, javaVmArgs: ["-Xmx8g"] });
+            await clock.tickAsync(2000);
+            assert.strictEqual(launcher.spawns.length, 1, "the port is not free yet");
+
+            assert.deepStrictEqual(await settled(restarted, 5000), { ok: true, data: { started: true } });
+            assert.deepStrictEqual(http.callsTo("/shutdown")[0].headers, { "X-MapBuilder-Token": TOKEN });
+            assert.strictEqual(launcher.spawns.length, 2);
+            assert.ok(launcher.spawns[1].args.includes("-Xmx8g"));
+            assert.notStrictEqual(launchIdOf(launcher.spawns[1].args), launchIdOf(launcher.spawns[0].args));
+        });
+
+        test("the calls made meanwhile wait for the new server, and launch no other", async () => {
+            const s = server();
+            await s.ensureRunning();
+            const restarted = s.restart(SETTINGS);
+            await clock.tickAsync(3500);
+            const validated = s.validateStructureMap("/ws/a.fml");
+            await clock.tickAsync(5000);
+
+            assert.strictEqual((await restarted).ok, true);
+            assert.strictEqual((await validated).ok, true);
+            assert.strictEqual(launcher.spawns.length, 2);
+        });
+
+        test("the window declares itself at once to the new server", async () => {
+            const s = server();
+            await s.ensureRunning();
+            http.consumerCalls = [];
+            await settled(s.restart(SETTINGS), 5000);
+            assert.deepStrictEqual(
+                http.consumerCalls.map(({ method }) => method),
+                ["PUT"],
+            );
+        });
+
+        test("launches the server when none runs, without asking anything to stop", async () => {
+            assert.deepStrictEqual(await server().restart(SETTINGS), { ok: true, data: { started: true } });
+            assert.strictEqual(http.callsTo("/shutdown").length, 0);
+        });
+
+        test("does nothing more when the command itself has just launched the server", async () => {
+            const s = server();
+            void s.ensureRunning();
+            assert.deepStrictEqual(await s.restart(SETTINGS), { ok: true, data: { started: true } });
+            assert.strictEqual(launcher.spawns.length, 1);
+        });
+
+        test("restarts after a start under way whose settings have changed", async () => {
+            const s = server();
+            void s.ensureRunning();
+            await settled(s.restart({ ...SETTINGS, includeWorkingPackage: false }), 5000);
+            assert.strictEqual(launcher.spawns.length, 2);
+            assert.ok(!launcher.spawns[1].args.includes("-ig"));
+        });
+
+        test("says when another window has launched its server first", async () => {
+            const s = server();
+            await s.ensureRunning();
+            http.routes["/shutdown"] = () => {
+                const get = http.get.bind(http);
+                // One refused connection, then the server of the other window
+                const stub = sinon.stub(http, "get");
+                stub.onFirstCall().rejects(new Error("connect ECONNREFUSED"));
+                stub.callsFake(get);
+                return { status: 200, data: "" };
+            };
+            assert.deepStrictEqual(await s.restart(SETTINGS), { ok: true, data: { started: false } });
+            assert.strictEqual(launcher.spawns.length, 1);
+        });
+
+        test("fails, launching nothing, when the server refuses or does not stop", async () => {
+            const s = server();
+            await s.ensureRunning();
+            http.routes["/shutdown"] = () => ({ status: 500, data: "boom" });
+            assert.deepStrictEqual(await s.restart(SETTINGS), { ok: false, message: "HTTP 500: boom" });
+
+            http.routes["/shutdown"] = () => ({ status: 200, data: "" });
+            const result = await settled(s.restart(SETTINGS), 62_000);
+            assert.match(!result.ok ? result.message : "", /did not stop within the expected time/);
+            assert.strictEqual(launcher.spawns.length, 1);
+        });
+
+        test("does not stop a server that works when the Java of the new settings is not valid", async () => {
+            const s = server();
+            await s.ensureRunning();
+            const result = await s.restart({ ...SETTINGS, javaPath: "/nowhere/java" });
+            assert.match(!result.ok ? result.message : "", /Java executable not found/);
+            assert.strictEqual(http.callsTo("/shutdown").length, 0);
+        });
+
+        test("does not stop a server that rejects the token", async () => {
+            http.running = true;
+            http.routes["/api/matchbox/parse"] = () => ({ status: 401, data: "" });
+            const s = server();
+            await s.ensureRunning();
+            assert.strictEqual((await s.restart(SETTINGS)).ok, false);
+            assert.strictEqual(http.callsTo("/shutdown").length, 0);
+            assert.strictEqual(onTokenMismatch.callCount, 1);
+        });
+    });
+
+    suite("the running server and this window", () => {
+        /** The identifier that a window with this configuration gives the server it launches. */
+        async function launchId(overrides: Partial<ValidationServerConfig> = {}): Promise<string> {
+            const other = new FakeHttp();
+            const otherLauncher = new FakeLauncher(other);
+            const window = new ValidationServer(config(overrides), other, otherLauncher, logger, onTokenMismatch);
+            await window.ensureRunning();
+            return launchArgument(otherLauncher.spawns[0].args);
+        }
+
+        function launchArgument(args: string[]): string {
+            const prefix = "-Dmapbuilder.launch-id=";
+            return args.find((arg) => arg.startsWith(prefix))!.slice(prefix.length);
+        }
+
+        async function difference(answer: HttpResponse): Promise<string | undefined> {
+            http.running = true;
+            http.routes["/server"] = () => answer;
+            return server().launchDifference();
+        }
+
+        const state = (id: string | null, consumers: string[] = []) => ({
+            status: 200,
+            data: { consumers, launchId: id },
+        });
+
+        test("do not differ with the same version and settings, whatever the package", async () => {
+            const same = await launchId({ packagePath: "/other/output/package.tgz", includeWorkingPackage: false });
+            assert.strictEqual(await difference(state(same)), undefined);
+        });
+
+        test("differ by the version of the extension, first", async () => {
+            assert.strictEqual(await difference(state(await launchId({ version: "1.14.0" }))), "version");
+            assert.strictEqual(
+                await difference(state(await launchId({ version: "1.15.0-beta", javaVmArgs: ["-Xmx8g"] }))),
+                "version",
+            );
+        });
+
+        test("differ by the Java settings", async () => {
+            assert.strictEqual(await difference(state(await launchId({ javaVmArgs: ["-Xmx8g"] }))), "settings");
+            const java = sinon.stub(fs, "existsSync").returns(true);
+            sinon.stub(fs, "accessSync").returns(undefined);
+            const other = await launchId({ javaPath: "/jdk/bin/java" });
+            java.restore();
+            assert.strictEqual(await difference(state(other)), "settings");
+        });
+
+        test("differ when the server is too old to say its state", async () => {
+            assert.strictEqual(await difference({ status: 404, data: "" }), "version");
+        });
+
+        test("do not differ for a jar started by hand, nor when the server does not say", async () => {
+            assert.strictEqual(await difference(state(null)), undefined);
+            assert.strictEqual(await difference({ status: 500, data: "" }), undefined);
+            assert.strictEqual(await difference({ status: 200, data: "" }), undefined);
+        });
+
+        test("the other consumers are counted without this window", async () => {
+            const s = server();
+            await s.ensureRunning();
+            const own = http.consumerCalls[0].url.split("/").at(-1)!;
+            http.routes["/server"] = () => state(null, ["one", own, "two"]);
+            assert.strictEqual(await s.otherConsumers(), 2);
+            http.routes["/server"] = () => ({ status: 404, data: "" });
+            assert.strictEqual(await s.otherConsumers(), undefined, "too old to say");
+            http.running = false;
+            http.routes["/server"] = () => Promise.reject(new Error("connect ECONNREFUSED"));
+            assert.strictEqual(await s.otherConsumers(), 0, "no server");
         });
     });
 

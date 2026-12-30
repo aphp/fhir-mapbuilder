@@ -16,6 +16,7 @@ import fr.aphp.mapbuilder.core.FhirPathEvaluations;
 import fr.aphp.mapbuilder.core.ValidationRuns;
 import fr.aphp.mapbuilder.engine.EngineHolder;
 import fr.aphp.mapbuilder.lifecycle.ServerConsumers;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.hl7.fhir.r4.model.StructureMap;
@@ -43,9 +44,10 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
             MatchBoxController.class,
             HealthController.class,
             ShutdownController.class,
-            ConsumersController.class
+            ConsumersController.class,
+            ServerController.class
         },
-        properties = "mapbuilder.api.token=secret-token")
+        properties = {"mapbuilder.api.token=secret-token", "mapbuilder.launch-id=1.2.3+abc"})
 class ApiTokenAuthenticationTest {
 
     private static final String HEADER = "X-MapBuilder-Token";
@@ -141,6 +143,23 @@ class ApiTokenAuthenticationTest {
         mockMvc.perform(delete("/consumers/window").header(HEADER, "secret-token"))
                 .andExpect(status().isNoContent());
         Mockito.verify(consumers).withdraw("window");
+    }
+
+    @Test
+    void server_saysItsConsumersAndItsLaunch_onlyWithTheToken() throws Exception {
+        Mockito.when(consumers.ids()).thenReturn(List.of("window"));
+
+        expectTokenRejected(mockMvc.perform(get("/server")));
+        mockMvc.perform(get("/server").header(HEADER, "secret-token"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"consumers\":[\"window\"],\"launchId\":\"1.2.3+abc\"}"));
+    }
+
+    @Test
+    void aJarStartedByHand_hasNoLaunchId() throws Exception {
+        MockMvc byHand = MockMvcBuilders.standaloneSetup(new ServerController(consumers, null))
+                .build();
+        byHand.perform(get("/server")).andExpect(jsonPath("$.launchId").value(org.hamcrest.Matchers.nullValue()));
     }
 
     @Test
