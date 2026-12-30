@@ -54,36 +54,30 @@ export async function extractTGZ(logger: OutputChannel, filePath: string, output
     logger.appendLine(`${new Date().toLocaleString("fr-FR")} : End extractTGZ for ${filePath}`);
 }
 
-export function collectFilesWithExtension(filepath: string, files: string[], extension: string): void {
-    const stats = fs.statSync(filepath);
-
-    if (stats.isDirectory()) {
-        const entries = fs.readdirSync(filepath);
-        for (const entry of entries) {
-            const fullPath = path.join(filepath, entry);
-            collectFilesWithExtension(fullPath, files, extension);
-        }
-    } else if (filepath.endsWith(extension)) {
-        files.push(filepath);
-    }
-}
-
-export function retrieveAllLines(logger: OutputChannel, fmlFile: string): string[] {
-    logger.appendLine(`${new Date().toLocaleString("fr-FR")} : Start eretrieveAllLines`);
-
+/** With a logger, what cannot be read is logged and skipped; without one, it throws. */
+export function collectFilesWithExtension(
+    filepath: string,
+    files: string[],
+    extension: string,
+    logger?: OutputChannel,
+): void {
     try {
-        // Lire tout le contenu du fichier de manière synchrone
-        const fileContent: string = fs.readFileSync(fmlFile, "utf-8");
+        const stats = fs.statSync(filepath);
 
-        // Diviser le contenu en lignes
-        const lines: string[] = fileContent.split(/\r?\n/);
-        logger.appendLine(`${new Date().toLocaleString("fr-FR")} : End retrieveAllLines`);
-
-        return lines;
+        if (stats.isDirectory()) {
+            const entries = fs.readdirSync(filepath);
+            for (const entry of entries) {
+                const fullPath = path.join(filepath, entry);
+                collectFilesWithExtension(fullPath, files, extension, logger);
+            }
+        } else if (filepath.endsWith(extension)) {
+            files.push(filepath);
+        }
     } catch (error) {
-        console.error("Error reading file :", error);
-        logger.appendLine(`${new Date().toLocaleString("fr-FR")} : Error reading file ${error}`);
-        return [];
+        if (!logger) {
+            throw error;
+        }
+        logger.appendLine(`${new Date().toLocaleString("fr-FR")} : Error reading ${filepath} : ${error}`);
     }
 }
 
@@ -99,40 +93,23 @@ export function retrieveLines(logger: OutputChannel, lines: string[], startStrin
     return returnLines;
 }
 
-export function retrieveSourceAndTargetFromGroupLine(logger: OutputChannel, groupLine: string): string[] {
-    logger.appendLine(`${new Date().toLocaleString("fr-FR")} : Start retrieveSourceAndTargetFromGroupLine`);
-    const regex = /\((.*?)\)/;
-    const match = groupLine.match(regex);
-    let parenthesisString = "";
-    const returnLines: string[] = [];
-
-    if (match && match[1]) {
-        parenthesisString = match[1];
-    }
-
-    const splitParenthesisString = parenthesisString.split(",");
-
-    splitParenthesisString.forEach((line) => {
-        returnLines.push(line);
-    });
-
-    logger.appendLine(`${new Date().toLocaleString("fr-FR")} : End retrieveSourceAndTargetFromGroupLine`);
-    return returnLines;
+/** The inputs of the group that starts the text, on one line or several, without their comments. */
+export function retrieveSourceAndTargetFromGroup(logger: OutputChannel, groupText: string): string[] {
+    logger.appendLine(`${new Date().toLocaleString("fr-FR")} : Start retrieveSourceAndTargetFromGroup`);
+    const withoutComments = groupText.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, " ");
+    // No "{" before the parenthesis: it would belong to a rule, not to the inputs
+    const inputs = /^[^({]*\(([^)]*)\)/.exec(withoutComments)?.[1] ?? "";
+    logger.appendLine(`${new Date().toLocaleString("fr-FR")} : End retrieveSourceAndTargetFromGroup`);
+    return inputs.split(",").map((input) => input.trim());
 }
 
-export function retrieveNameAndAlias(logger: OutputChannel, line: string): [string, string, string] {
+/** The name, type alias and mode of a group's input. The alias of an untyped input is empty. */
+export function retrieveNameAndAlias(logger: OutputChannel, input: string): [string, string, string] {
     logger.appendLine(`${new Date().toLocaleString("fr-FR")} : Start retrieveNameAndAlias`);
-    let splitSrcLine: string[];
-    let element: string;
-    if (line.startsWith("source")) {
-        element = "source";
-        splitSrcLine = line.replace("source ", "").split(":");
-    } else {
-        element = "target";
-        splitSrcLine = line.replace("target ", "").split(":");
-    }
+    const element = input.startsWith("source") ? "source" : "target";
+    const [name, alias = ""] = input.replace(/^(source|target)\s/, "").split(":");
     logger.appendLine(`${new Date().toLocaleString("fr-FR")} : End retrieveNameAndAlias`);
-    return [splitSrcLine[0].replace(/\s/g, ""), splitSrcLine[1].replace(/\s/g, ""), element];
+    return [name.replace(/\s/g, ""), alias.replace(/\s/g, ""), element];
 }
 
 export function retrieveUrlAliasAs(logger: OutputChannel, line: string): [string, string, string] {
