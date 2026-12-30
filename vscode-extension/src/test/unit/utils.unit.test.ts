@@ -20,10 +20,9 @@ import {
     getDataFile,
     isEmptyOrBlank,
     logData,
-    retrieveAllLines,
     retrieveLines,
     retrieveNameAndAlias,
-    retrieveSourceAndTargetFromGroupLine,
+    retrieveSourceAndTargetFromGroup,
     retrieveType,
     retrieveUrlAliasAs,
     testPath,
@@ -48,12 +47,12 @@ suite("utils", () => {
             assert.deepStrictEqual(retrieveLines(logger, lines, "uses"), ["uses a", "uses b"]);
         });
 
-        test("retrieveSourceAndTargetFromGroupLine splits the parenthesised list", () => {
-            assert.deepStrictEqual(retrieveSourceAndTargetFromGroupLine(logger, "group x(a, b)"), ["a", " b"]);
+        test("retrieveSourceAndTargetFromGroup splits the parenthesised list", () => {
+            assert.deepStrictEqual(retrieveSourceAndTargetFromGroup(logger, "group x(a, b)"), ["a", "b"]);
         });
 
-        test("retrieveSourceAndTargetFromGroupLine with no parentheses yields one empty entry", () => {
-            assert.deepStrictEqual(retrieveSourceAndTargetFromGroupLine(logger, "group x"), [""]);
+        test("retrieveSourceAndTargetFromGroup with no parentheses yields one empty entry", () => {
+            assert.deepStrictEqual(retrieveSourceAndTargetFromGroup(logger, "group x"), [""]);
         });
 
         test("retrieveNameAndAlias parses a source line", () => {
@@ -118,14 +117,24 @@ suite("utils", () => {
             assert.ok(out.some((f) => f.endsWith("c.fml")));
         });
 
-        test("retrieveAllLines splits file content on newlines", () => {
-            sinon.stub(fs, "readFileSync").returns("line1\nline2\r\nline3");
-            assert.deepStrictEqual(retrieveAllLines(logger, "/x.fml"), ["line1", "line2", "line3"]);
-        });
+        test("collectFilesWithExtension logs and skips an unreadable entry when given a logger", () => {
+            sinon.stub(fs, "statSync").callsFake((p: fs.PathLike) => {
+                if (String(p).endsWith("dangling.fml")) {
+                    throw new Error("ENOENT");
+                }
+                return { isDirectory: () => String(p).endsWith("root") } as fs.Stats;
+            });
+            sinon
+                .stub(fs, "readdirSync")
+                .returns(["dangling.fml", "a.fml"] as unknown as ReturnType<typeof fs.readdirSync>);
 
-        test("retrieveAllLines returns [] when the read throws", () => {
-            sinon.stub(fs, "readFileSync").throws(new Error("ENOENT"));
-            assert.deepStrictEqual(retrieveAllLines(logger, "/missing.fml"), []);
+            const out: string[] = [];
+            collectFilesWithExtension("root", out, ".fml", logger);
+
+            assert.strictEqual(out.length, 1);
+            assert.ok(out[0].endsWith("a.fml"));
+            sinon.assert.calledWithMatch(logger.appendLine as sinon.SinonStub, /dangling\.fml.*ENOENT/);
+            assert.throws(() => collectFilesWithExtension("root", [], ".fml"), /ENOENT/);
         });
 
         test("testPath is true when accessSync succeeds, false when it throws", () => {

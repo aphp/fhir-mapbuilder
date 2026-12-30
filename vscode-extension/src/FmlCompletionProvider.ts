@@ -4,7 +4,6 @@ import {
     Position,
     ProviderResult,
     CompletionItem,
-    CompletionList,
     workspace,
     FileSystemWatcher,
     CancellationToken,
@@ -17,9 +16,8 @@ import path from "path";
 import { UserDefinition } from "./Models";
 import {
     collectFilesWithExtension,
-    retrieveAllLines,
     retrieveLines,
-    retrieveSourceAndTargetFromGroupLine,
+    retrieveSourceAndTargetFromGroup,
     retrieveNameAndAlias,
     retrieveUrlAliasAs,
     retrieveType,
@@ -66,104 +64,27 @@ export class FmlCompletionProvider implements CompletionItemProvider {
             this.logger.appendLine(
                 `${new Date().toLocaleString("fr-FR")} : Start collectFilesFromPath for ${folderPath}`,
             );
-            collectFilesWithExtension(folderPath, fmlFiles, ".fml");
+            collectFilesWithExtension(folderPath, fmlFiles, ".fml", this.logger);
             this.logger.appendLine(
                 `${new Date().toLocaleString("fr-FR")} : End collectFilesFromPath for ${folderPath}`,
             );
         });
 
-        fmlFiles.forEach((fmlFile) => {
-            this.userDefinitions.set(fmlFile, []);
-            const fileText = fs.readFileSync(fmlFile).toString();
-            const allLines = retrieveAllLines(this.logger, fmlFile);
-            const lines = retrieveLines(this.logger, allLines, "uses");
-            if (lines.length > 0) {
-                lines.forEach((line) => {
-                    const [urlLine, aliasLine, asLine] = retrieveUrlAliasAs(this.logger, line);
-                    const typeLine = retrieveType(this.logger, urlLine);
-                    const userDef: UserDefinition = {
-                        url: urlLine,
-                        alias: aliasLine === "" ? typeLine : aliasLine,
-                        as: asLine,
-                        type: typeLine,
-                    };
-                    this.userDefinitions.get(fmlFile)?.push(userDef);
-                });
-            }
-
-            const groupLine = retrieveLines(this.logger, allLines, "group");
-            if (groupLine.length > 0) {
-                // Hope for only one group definition per file
-                const returnLines = retrieveSourceAndTargetFromGroupLine(this.logger, groupLine[0]);
-                returnLines.forEach((line) => {
-                    const [name, alias, element] = retrieveNameAndAlias(this.logger, line);
-                    const objToUpdate = this.userDefinitions
-                        .get(fmlFile)
-                        ?.find((obj) => obj.as === element && obj.alias === alias);
-                    if (objToUpdate) {
-                        objToUpdate.name = name;
-                    }
-                });
-            }
-
-            const hash = crypto.createHash("sha256");
-            hash.update(fileText);
-            const newHash = hash.digest().toString();
-            this.latestHashes.set(fmlFile, newHash);
-        });
+        fmlFiles.forEach((fmlFile) => this.indexFile(fmlFile));
         this.logger.appendLine(`${new Date().toLocaleString("fr-FR")} : End scanAll`);
     }
 
-    public provideCompletionItems(
-        document: TextDocument,
-        position: Position,
-    ): ProviderResult<CompletionItem[] | CompletionList> {
-        return new Promise((resolve, reject) => {
-            try {
-                let sourceName: string = "";
-                let targetName: string = "";
-                let definition;
+    public async provideCompletionItems(document: TextDocument, position: Position): Promise<CompletionItem[]> {
+        const linePrefix = document.lineAt(position).text.substring(0, position.character);
+        const completed = /(\w+)\.$/.exec(linePrefix)?.[1];
+        const definitions = this.userDefinitions.get(document.fileName) ?? [];
 
-                const linePrefix = document.lineAt(position).text.substring(0, position.character);
+        // Only a typed input has a name here: nothing is completed after an untyped one
+        const source = definitions.find((elem) => elem.as === "source" && elem.name);
+        const target = definitions.find((elem) => elem.as === "target" && elem.name);
+        const input = [source, target].find((elem) => elem && elem.name === completed);
 
-                // get file and source/target available for this file
-                const fmlFile = document.fileName;
-                const userDef = this.userDefinitions.get(fmlFile);
-
-                if (userDef) {
-                    sourceName = userDef.find((elem) => elem.as === "source" && elem.name !== "")?.name ?? "";
-                    targetName = userDef.find((elem) => elem.as === "target" && elem.name !== "")?.name ?? "";
-                }
-
-                if (!linePrefix.endsWith(`${sourceName}.`) && !linePrefix.endsWith(`${targetName}.`)) {
-                    reject();
-                }
-
-                // Source and Target manage
-                if (linePrefix.endsWith(`${sourceName}.`)) {
-                    // retireve all elements for the utl
-                    definition = getAllParamsFromUrl(
-                        this.logger,
-                        userDef?.find((elem) => elem.name === sourceName)?.url ?? "",
-                        this.definitionProvider,
-                    );
-                    resolve(definition);
-                } else if (linePrefix.endsWith(`${targetName}.`)) {
-                    // retireve all elements for the url
-                    definition = getAllParamsFromUrl(
-                        this.logger,
-                        userDef?.find((elem) => elem.name === targetName)?.url ?? "",
-                        this.definitionProvider,
-                    );
-                    resolve(definition);
-                }
-
-                // if we're not completing either of those, we don't have anything useful to say.
-                reject();
-            } catch (err) {
-                reject(err);
-            }
-        });
+        return input ? getAllParamsFromUrl(this.logger, input.url, this.definitionProvider) : [];
     }
 
     public updateFmlDefintion(filepath: string | Uri, file?: TextDocument) {
@@ -177,55 +98,56 @@ export class FmlCompletionProvider implements CompletionItemProvider {
         // get fml files from path
         const fmlFiles: string[] = [];
         this.logger.appendLine(`${new Date().toLocaleString("fr-FR")} : Start collectFilesFromPath for ${filepath}`);
-        collectFilesWithExtension(filepath, fmlFiles, ".fml");
+        collectFilesWithExtension(filepath, fmlFiles, ".fml", this.logger);
         this.logger.appendLine(`${new Date().toLocaleString("fr-FR")} : Start collectFilesFromPath for ${filepath}`);
 
-        fmlFiles.forEach((fmlFile) => {
+        fmlFiles.forEach((fmlFile) => this.indexFile(fmlFile, file));
+        this.logger.appendLine(`${new Date().toLocaleString("fr-FR")} : End updateFmlDefintion`);
+    }
+
+    /** Reads the header of a file, unless it has not changed. A file that cannot be read is logged, never thrown. */
+    private indexFile(fmlFile: string, file?: TextDocument): void {
+        try {
             const fileText = file ? file.getText() : fs.readFileSync(fmlFile).toString();
             const hash = crypto.createHash("sha256");
             hash.update(fileText);
             const newHash = hash.digest().toString();
-
-            if (this.latestHashes.get(fmlFile) !== newHash) {
-                if (this.userDefinitions.has(fmlFile)) {
-                    this.userDefinitions.delete(fmlFile);
-                }
-
-                this.userDefinitions.set(fmlFile, []);
-                const allLines = retrieveAllLines(this.logger, fmlFile);
-                const lines = retrieveLines(this.logger, allLines, "uses");
-                if (lines.length > 0) {
-                    lines.forEach((line) => {
-                        const [urlLine, aliasLine, asLine] = retrieveUrlAliasAs(this.logger, line);
-                        const typeLine = retrieveType(this.logger, urlLine);
-                        const userDef: UserDefinition = {
-                            url: urlLine,
-                            alias: aliasLine === "" ? typeLine : aliasLine,
-                            as: asLine,
-                            type: typeLine,
-                        };
-                        this.userDefinitions.get(fmlFile)?.push(userDef);
-                    });
-                }
-
-                const groupLine = retrieveLines(this.logger, allLines, "group");
-                if (groupLine.length > 0) {
-                    // Hope for only one group definition per file
-                    const returnLines = retrieveSourceAndTargetFromGroupLine(this.logger, groupLine[0]);
-                    returnLines.forEach((line) => {
-                        const [name, alias, element] = retrieveNameAndAlias(this.logger, line);
-                        const objToUpdate = this.userDefinitions
-                            .get(fmlFile)
-                            ?.find((obj) => obj.as === element && obj.alias === alias);
-                        if (objToUpdate) {
-                            objToUpdate.name = name;
-                        }
-                    });
-                }
-                this.latestHashes.set(fmlFile, newHash);
+            if (this.latestHashes.get(fmlFile) === newHash) {
+                return;
             }
-        });
-        this.logger.appendLine(`${new Date().toLocaleString("fr-FR")} : End updateFmlDefintion`);
+
+            // Set again at the end only: a file that fails is read again at its next change, whatever its content
+            this.latestHashes.delete(fmlFile);
+            const definitions: UserDefinition[] = [];
+            this.userDefinitions.set(fmlFile, definitions);
+
+            const allLines = fileText.split(/\r?\n/);
+            retrieveLines(this.logger, allLines, "uses").forEach((line) => {
+                const [url, alias, as] = retrieveUrlAliasAs(this.logger, line);
+                const type = retrieveType(this.logger, url);
+                definitions.push({ url, alias: alias === "" ? type : alias, as, type });
+            });
+
+            // Hope for only one group definition per file
+            const groupStart = allLines.findIndex((line) => line.startsWith("group"));
+            if (groupStart !== -1) {
+                const groupText = allLines.slice(groupStart).join("\n");
+                retrieveSourceAndTargetFromGroup(this.logger, groupText).forEach((input) => {
+                    const [name, alias, element] = retrieveNameAndAlias(this.logger, input);
+                    // An untyped input matches no definition: its alias is empty
+                    const definition = definitions.find((obj) => obj.as === element && obj.alias === alias);
+                    if (definition) {
+                        definition.name = name;
+                    }
+                });
+            }
+
+            this.latestHashes.set(fmlFile, newHash);
+        } catch (error) {
+            this.logger.appendLine(
+                `${new Date().toLocaleString("fr-FR")} : Error indexing ${fmlFile} for completion : ${error}`,
+            );
+        }
     }
 
     public handleDeletedFile(filepath: string | Uri): void {

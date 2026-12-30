@@ -68,6 +68,76 @@ suite("FmlCompletionProvider", () => {
             assert.strictEqual(defs[0].name, "patient");
             assert.ok(p.latestHashes.has("/ws/map.fml"));
         });
+
+        // Scans the given files, in order; an Error stands for a file that cannot be read.
+        async function scan(files: Record<string, string | Error>): Promise<FmlCompletionProvider> {
+            setWorkspaceFolders(["/ws"]);
+            sinon.stub(utils, "collectFilesWithExtension").callsFake((_p, found) => {
+                (found as string[]).push(...Object.keys(files));
+            });
+            sinon.stub(fs, "readFileSync").callsFake((file) => {
+                const content = files[file as string];
+                if (content instanceof Error) {
+                    throw content;
+                }
+                return content;
+            });
+            const p = new FmlCompletionProvider(provider, logger);
+            await p.scanAll();
+            return p;
+        }
+
+        function names(p: FmlCompletionProvider, file: string): (string | undefined)[] | undefined {
+            return p.userDefinitions.get(file)?.map((def) => def.name);
+        }
+
+        const USES = [
+            'uses "http://acme/Src" alias Src as source',
+            'uses "http://acme/Patient" alias Pat as target',
+            "",
+        ].join("\n");
+
+        test("indexes the files that come after a group with an untyped input", async () => {
+            const p = await scan({
+                "/ws/untyped.fml": `${USES}group g(source src, target tgt : Pat) {`,
+                "/ws/map.fml": FML,
+            });
+
+            assert.deepStrictEqual(names(p, "/ws/untyped.fml"), [undefined, "tgt"]);
+            assert.deepStrictEqual(names(p, "/ws/map.fml"), ["patient"]);
+        });
+
+        test("completes the typed target of a group whose source is untyped, and not the source", async () => {
+            const p = await scan({ "/ws/map.fml": `${USES}group g(source newtgt, target tgt : Pat) {` });
+            const complete = async (text: string) => {
+                const document = { fileName: "/ws/map.fml", lineAt: () => ({ text }) };
+                const items = await p.provideCompletionItems(document as never, { character: 100 } as never);
+                return (items as { label: unknown }[]).map((item) => item.label);
+            };
+
+            assert.deepStrictEqual(await complete("tgt."), ["name"]);
+            assert.deepStrictEqual(await complete("newtgt."), []);
+        });
+
+        test("reads the inputs of a multi-line group, comments aside", async () => {
+            const p = await scan({
+                "/ws/multi.fml": `${USES}group g(\r\n  source src : Src, // the patient (raw), as read\r\n  /* out */ target tgt : Pat\r\n) {`,
+                "/ws/map.fml": FML,
+            });
+
+            assert.deepStrictEqual(names(p, "/ws/multi.fml"), ["src", "tgt"]);
+            assert.deepStrictEqual(names(p, "/ws/map.fml"), ["patient"]);
+        });
+
+        test("logs a file it cannot read and indexes the next ones", async () => {
+            const p = await scan({ "/ws/locked.fml": new Error("EACCES"), "/ws/map.fml": FML });
+
+            assert.deepStrictEqual(names(p, "/ws/map.fml"), ["patient"]);
+            sinon.assert.calledWithMatch(
+                logger.appendLine as sinon.SinonStub,
+                /Error indexing \/ws\/locked\.fml.*EACCES/,
+            );
+        });
     });
 
     suite("provideCompletionItems", () => {
@@ -80,10 +150,10 @@ suite("FmlCompletionProvider", () => {
             return new FmlCompletionProvider(provider, logger);
         }
 
-        test("rejects when the line prefix matches no source or target", async () => {
+        test("completes nothing when the line prefix matches no source or target", async () => {
             const p = build();
             p.userDefinitions.set("/ws/map.fml", []);
-            await assert.rejects(Promise.resolve(p.provideCompletionItems(doc("nothing here") as never, position)));
+            assert.deepStrictEqual(await p.provideCompletionItems(doc("nothing here") as never, position), []);
         });
 
         test("resolves source completions from the source url", async () => {
@@ -100,8 +170,6 @@ suite("FmlCompletionProvider", () => {
 
         test("resolves target completions from the target url", async () => {
             const p = build();
-            // a source entry is needed too: with sourceName === "" any line ending
-            // in "." would match the source branch first.
             p.userDefinitions.set("/ws/map.fml", [
                 { url: "http://acme/Src", alias: "S", as: "source", name: "src" },
                 { url: "http://acme/Patient", alias: "Bun", as: "target", name: "bundle" },
@@ -143,8 +211,6 @@ suite("FmlCompletionProvider", () => {
         });
 
         test("indexes a file passed as a TextDocument, using getText", () => {
-            // `retrieveAllLines` still reads from disk even when `getText` is used.
-            sinon.stub(fs, "readFileSync").returns(FML);
             const p = new FmlCompletionProvider(provider, logger);
             const file = { uri: { fsPath: "/ws/map.fml" }, getText: () => FML };
 
@@ -173,6 +239,19 @@ suite("FmlCompletionProvider", () => {
             p.updateFmlDefintion("/ws/map.fml");
 
             assert.strictEqual(p.userDefinitions.get("/ws/map.fml")?.[0].url, "http://acme/Obs");
+        });
+
+        test("indexes a file again once a content that could not be indexed is reverted", () => {
+            const read = sinon.stub(fs, "readFileSync").returns(FML);
+            const p = new FmlCompletionProvider(provider, logger);
+
+            p.updateFmlDefintion("/ws/map.fml");
+            read.returns("uses");
+            p.updateFmlDefintion("/ws/map.fml");
+            read.returns(FML);
+            p.updateFmlDefintion("/ws/map.fml");
+
+            assert.strictEqual(p.userDefinitions.get("/ws/map.fml")?.[0].name, "patient");
         });
     });
 
