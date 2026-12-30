@@ -45,7 +45,7 @@ class FakeHttp implements HttpClient {
     calls: { url: string; headers?: Record<string, string>; body?: unknown }[] = [];
     routes: Record<string, Route> = {};
 
-    async get(url: string, headers?: Record<string, string>): Promise<HttpResponse> {
+    async get(url: string, headers?: Record<string, string>, _timeoutMs?: number): Promise<HttpResponse> {
         this.calls.push({ url, headers });
         const { pathname } = new URL(url);
         if (pathname === "/health") {
@@ -264,31 +264,83 @@ suite("ValidationServer", () => {
                 launcher.comesUp = false;
             });
 
-            test("waits between attempts until /health answers", async () => {
-                const pending = server().ensureRunning();
-                await clock.tickAsync(20000 * 3);
+            test("notices within a second that /health answers", async () => {
+                let result: unknown;
+                void server()
+                    .ensureRunning()
+                    .then((settled) => (result = settled));
+                await clock.tickAsync(21_300);
+                assert.strictEqual(result, undefined);
                 http.running = true;
-                await clock.tickAsync(20000);
+                await clock.tickAsync(1000);
 
-                assert.deepStrictEqual(await pending, { ok: true, data: { started: true } });
+                assert.deepStrictEqual(result, { ok: true, data: { started: true } });
             });
 
-            test("gives up after 20 attempts 20 s apart", async () => {
+            test("gives up after 400 s", async () => {
+                let settled = false;
                 const pending = server().ensureRunning();
-                await clock.tickAsync(20000 * 19);
-                assert.strictEqual(http.callsTo("/health").length, 1 + 20, "still polling at the 20th attempt");
-                await clock.tickAsync(20000);
+                void pending.then(() => (settled = true));
+                await clock.tickAsync(399_000);
+                assert.strictEqual(settled, false, "still waiting");
+                await clock.tickAsync(1000);
 
                 const result = await pending;
-                assert.strictEqual(result.ok, false);
                 assert.match(!result.ok ? result.message : "", /did not start within the expected time/);
+            });
+
+            test("does not wait longer when /health is slow to fail", async () => {
+                const get = http.get.bind(http);
+                sinon.stub(http, "get").callsFake(async (...args) => {
+                    await new Promise((resolve) => setTimeout(resolve, 2000));
+                    return get(...args);
+                });
+                let settled = false;
+                void server()
+                    .ensureRunning()
+                    .then(() => (settled = true));
+                await clock.tickAsync(405_000);
+
+                assert.strictEqual(settled, true);
+            });
+
+            test("does not wait longer when /health never answers", async () => {
+                sinon.stub(http, "get").callsFake(
+                    (_url, _headers, timeoutMs?: number) =>
+                        new Promise((_, reject) => {
+                            // As axios does: without a timeout, it waits for ever
+                            if (launcher.spawns.length === 0) {
+                                reject(new Error("connect ECONNREFUSED"));
+                            } else if (timeoutMs !== undefined) {
+                                setTimeout(() => reject(new Error("timeout")), timeoutMs);
+                            }
+                        }),
+                );
+                let settled = false;
+                void server()
+                    .ensureRunning()
+                    .then(() => (settled = true));
+                await clock.tickAsync(410_000);
+
+                assert.strictEqual(settled, true);
+            });
+
+            test("does not log each attempt", async () => {
+                const pending = server().ensureRunning();
+                await clock.tickAsync(1000);
+                const logged = logger.lines.length;
+                await clock.tickAsync(60_000);
+                assert.strictEqual(logger.lines.length, logged);
+                http.running = true;
+                await clock.tickAsync(1000);
+                await pending;
             });
 
             test("stops waiting as soon as the process exits, with its exit code", async () => {
                 const pending = server().ensureRunning();
                 await clock.tickAsync(0);
                 launcher.processes[0].exit?.(1);
-                await clock.tickAsync(0); // not the next 20 s attempt: right away
+                await clock.tickAsync(0); // not the next attempt: right away
 
                 const result = await pending;
                 assert.deepStrictEqual(result, {
@@ -301,7 +353,7 @@ suite("ValidationServer", () => {
                 const pending = server().ensureRunning();
                 await clock.tickAsync(0);
                 launcher.processes[0].error?.(new Error("spawn EACCES"));
-                await clock.tickAsync(0); // not the next 20 s attempt: right away
+                await clock.tickAsync(0); // not the next attempt: right away
 
                 assert.deepStrictEqual(await pending, {
                     ok: false,

@@ -62,8 +62,9 @@ export interface ValidationServerConfig {
 }
 
 const MIN_JAVA_VERSION = 17;
-const READY_MAX_ATTEMPTS = 20;
-const READY_INTERVAL_MS = 20000;
+const READY_INTERVAL_MS = 1000;
+const READY_MAX_WAIT_MS = 400_000;
+const READY_REQUEST_TIMEOUT_MS = 5000;
 const PROBE_TIMEOUT_MS = 5000;
 
 const ok = <T>(data: T): Result<T> => ({ ok: true, data });
@@ -320,9 +321,9 @@ export class ValidationServer {
         return fail(message);
     }
 
-    private async isHealthy(): Promise<boolean> {
+    private async isHealthy(timeoutMs?: number): Promise<boolean> {
         try {
-            const response = await this.http.get(this.address.url("/health"));
+            const response = await this.http.get(this.address.url("/health"), undefined, timeoutMs);
             return response.status === 200;
         } catch {
             return false;
@@ -374,12 +375,14 @@ export class ValidationServer {
     private async waitUntilReady(ended: Promise<string>): Promise<Result<void>> {
         let endReason: string | undefined;
         void ended.then((reason) => (endReason = reason));
-        for (let attempt = 1; attempt <= READY_MAX_ATTEMPTS; attempt++) {
-            if (await this.isHealthy()) {
+        this.logger.log(`Waiting for the validation server, for at most ${READY_MAX_WAIT_MS / 1000} s.`);
+        // A deadline, not a number of attempts: a slow answer must not make the wait longer
+        const deadline = performance.now() + READY_MAX_WAIT_MS;
+        while (performance.now() < deadline) {
+            if (await this.isHealthy(READY_REQUEST_TIMEOUT_MS)) {
                 this.logger.log("Validation server is ready.");
                 return ok(undefined);
             }
-            this.logger.log(`Waiting for the validation server. Attempt ${attempt}/${READY_MAX_ATTEMPTS} failed.`);
             await sleepUnless(READY_INTERVAL_MS, ended);
             if (endReason) {
                 return fail(endReason);
