@@ -82,7 +82,9 @@ After few seconds, the results are available in the **fml-generated** folder.
 
 #### Technical insight
 
-When the user first interact with an fml file, a matchbox-engine starts.
+When you open a folder that contains FML files, in a subfolder too, a matchbox-engine starts. Opening a single FML file
+starts it as well. If it cannot start, without Java for example, a notification says why.
+
 The current \output\package.tgz file (assuming that the user is working on a FHIR IG), and all the fml files in the repo are loaded in the engine.
 
 * Every VS Code window shares this server. It stops by itself about 30 seconds after the last window that uses it has
@@ -91,6 +93,10 @@ The current \output\package.tgz file (assuming that the user is working on a FHI
 * Any evolution in fml files in the repository (modification or creation) is automaticaly detected and lead to the loading of the modified fml file.
 
 * Building the IG is also detected (output/qa.json creation specifically) and lead to the loading of 'output/package.tgz', then of all the fml files in the repo.
+
+* When all the fml files are loaded, their errors go to the "FHIR MapBuilder Service" output, without a notification. The
+  Problems panel shows the syntax errors too. A file that you create or change afterwards still gets a notification
+  if it does not parse.
 
 #### Configuration
 The `FhirMapBuilder.javaVmArgs` setting lets you pass extra JVM arguments to the matchbox java process (inserted
@@ -263,13 +269,14 @@ error and the list of the missing definitions, so it can correct the map or the 
 
 **In VS Code**, agents (Copilot agent mode and the other chat extensions that use VS Code's MCP servers) see the
 tools with no setup: the extension declares the server, with its API token. Once the extension is active, it starts
-the server when an agent first uses the tools, and says why if it cannot. If the tools still fail, opening an FML file
-starts the server.
+the server when an agent first uses the tools, and says why if it cannot. If the tools still fail, opening a folder that
+contains FML files, or an FML file, starts the server.
 
 **Outside VS Code** (Claude Code, Cursor…), run the command **FHIR MapBuilder: Copy MCP Server Configuration** and
 paste the JSON it copies into your client's MCP configuration, such as a `.mcp.json` file. It holds the URL of the
-server and the API token: keep it out of version control. The server must already run: VS Code open on an FML file,
-or the standalone jar, which logs its token at startup when none is given (see the validation server's README). An agent
+server and the API token: keep it out of version control. The server must already run: VS Code open on a folder
+that contains FML files or on an FML file, or the standalone jar, which logs its token at startup when none is given
+(see the validation server's README). An agent
 does not keep the server running: it stops once no VS Code window uses it, even if the agent still needs it.
 
 A request with a wrong token gets `401` with the message "The API token does not match the validation server's." and

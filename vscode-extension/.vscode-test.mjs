@@ -11,6 +11,12 @@ export default defineConfig({
 			// Répertoire source scanné par `includeAll` ci-dessous.
 			srcDir: 'src',
 		},
+		{
+			// Un hôte ouvert sur un dossier : l'activation par `workspaceContains`.
+			files: 'out/test/folder/*.test.js',
+			workspaceFolder: 'src/test/folder/fixtures/project',
+			srcDir: 'src',
+		},
 	],
 	// Couverture : avec `vscode-test --coverage`, @vscode/test-cli collecte le
 	// format V8 pendant le run et c8 le convertit. Le rapport `lcov` atterrit

@@ -163,11 +163,15 @@ suite("extension activation", () => {
     });
 
     suite("startup", () => {
-        test("says the server started when this window launched it", async () => {
+        test("says in the log only that the server started when this window launched it", async () => {
+            const log = sinon.spy(UiConstants.detailsChannel, "appendLine");
+
             await activate(contextWithSecrets("t").context);
             await settle();
 
-            assert.strictEqual(showInfo.calledWith("Validation server started"), true);
+            assert.strictEqual(spawn.calledOnce, true);
+            assert.strictEqual(showInfo.called, false);
+            assert.strictEqual(log.getCalls().filter((c) => c.args[0].endsWith("Validation server started")).length, 1);
         });
 
         test("stays silent and launches nothing when a server already answers", async () => {
@@ -210,6 +214,7 @@ suite("extension activation", () => {
                 await activate(context);
                 await settle();
 
+                assert.strictEqual(showError.called, false, "no notification: the user did not ask for this parse");
                 assert.strictEqual(created.length, 1, "one collection for the whole window");
                 assert.ok(context.subscriptions.includes(created[0] as never), "disposed with the extension");
                 const [diagnostic] = created[0].get(Uri.file(map)) ?? [];

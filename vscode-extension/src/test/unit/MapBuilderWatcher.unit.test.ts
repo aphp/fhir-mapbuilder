@@ -32,6 +32,8 @@ function makeServer(): MapBuilderWatcherServer {
     };
 }
 
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
 suite("MapBuilderWatcher", () => {
     let server: MapBuilderWatcherServer;
     let collect: sinon.SinonStub;
@@ -82,8 +84,6 @@ suite("MapBuilderWatcher", () => {
         });
 
         const fire = (listeners: UriListener[], file: string) => listeners.forEach((l) => l(Uri.file(file)));
-        const settle = () => new Promise((resolve) => setImmediate(resolve));
-
         test("a saved map is parsed once, logged as updated, and published to the subscribers", async () => {
             const logger = makeLogger();
             const w = makeWatcher(logger);
@@ -110,6 +110,71 @@ suite("MapBuilderWatcher", () => {
             assert.deepStrictEqual((server.parseStructureMap as sinon.SinonStub).args, [["/ws/new.fml"]]);
             const lines = (logger.appendLine as sinon.SinonSpy).getCalls().map((c) => c.args[0] as string);
             assert.ok(lines.some((l) => l.includes("New file detected: /ws/new.fml.")));
+        });
+
+        suite("the notification of a map that does not parse (#430)", () => {
+            const MESSAGE = "Error parsing StructureMap in file /ws/a.fml: bad group";
+            const FAILURE = { ok: false, message: "bad group" };
+            let err: sinon.SinonStub;
+
+            setup(() => {
+                (server.parseStructureMap as sinon.SinonStub).resolves(FAILURE);
+                err = sinon.stub(window, "showErrorMessage");
+            });
+
+            const findMap = () => collect.callsFake((_p, files) => (files as string[]).push("/ws/a.fml"));
+            // The server answers a parse once the test calls the function kept for it
+            const holdAnswers = () => {
+                const answers: ((result: unknown) => void)[] = [];
+                (server.parseStructureMap as sinon.SinonStub).callsFake(
+                    () => new Promise((resolve) => answers.push(resolve)),
+                );
+                return answers;
+            };
+
+            for (const event of ["changed", "created"] as const) {
+                test(`a map ${event} after all the maps were parsed is notified`, async () => {
+                    const w = makeWatcher();
+                    findMap();
+                    await w.parseAllFmlFiles();
+                    assert.strictEqual(err.called, false);
+
+                    fire(watchers[0][event], "/ws/a.fml");
+                    await settle();
+
+                    assert.deepStrictEqual(err.args, [[MESSAGE]]);
+                });
+            }
+
+            test("a map changed while all the maps are parsed is notified", async () => {
+                const w = makeWatcher();
+                findMap();
+                const answers = holdAnswers();
+                const all = w.parseAllFmlFiles();
+                await settle();
+
+                fire(watchers[0].changed, "/ws/a.fml");
+                answers.forEach((answer) => answer(FAILURE));
+                await all;
+                await settle();
+
+                assert.deepStrictEqual(err.args, [[MESSAGE]]);
+            });
+
+            test("a changed map is notified even if the parse of all the maps overtakes its own", async () => {
+                const w = makeWatcher();
+                findMap();
+                const answers = holdAnswers();
+                fire(watchers[0].changed, "/ws/a.fml");
+                const all = w.parseAllFmlFiles();
+                await settle();
+                assert.strictEqual(answers.length, 2);
+
+                answers.forEach((answer) => answer(FAILURE));
+                await all;
+
+                assert.deepStrictEqual(err.args, [[MESSAGE]]);
+            });
         });
     });
 
@@ -212,6 +277,51 @@ suite("MapBuilderWatcher", () => {
 
         assert.strictEqual(total, 3);
         assert.strictEqual(perPath.calledOnce, true);
+    });
+
+    suite("the errors of all the maps go to the log, without a notification (#430)", () => {
+        const failures = (logger: OutputChannel) =>
+            (logger.appendLine as sinon.SinonSpy)
+                .getCalls()
+                .map((c) => c.args[0] as string)
+                .filter((l) => l.includes("Error parsing StructureMap in file"));
+
+        setup(() => {
+            collect.callsFake((p, files) => {
+                (files as string[]).push(...(p === "/ws" ? ["/ws/a.fml", "/ws/b.fml"] : [p as string]));
+            });
+            (server.parseStructureMap as sinon.SinonStub).resolves({ ok: false, message: "bad group" });
+        });
+
+        function assertLoggedOnly(logger: OutputChannel, err: sinon.SinonStub): void {
+            assert.strictEqual(err.called, false);
+            const logged = failures(logger);
+            assert.strictEqual(logged.length, 2);
+            assert.match(logged[0], /\/ws\/a\.fml: bad group$/);
+            assert.match(logged[1], /\/ws\/b\.fml: bad group$/);
+        }
+
+        test("at activation", async () => {
+            const err = sinon.stub(window, "showErrorMessage");
+            const logger = makeLogger();
+
+            makeWatcher(logger);
+            await settle();
+
+            assertLoggedOnly(logger, err);
+        });
+
+        test("after a package load", async () => {
+            const err = sinon.stub(window, "showErrorMessage");
+            const logger = makeLogger();
+            const w = makeWatcher(logger);
+            await settle();
+            (logger.appendLine as sinon.SinonSpy).resetHistory();
+
+            await w.loadPackageAndParseFmlFiles();
+
+            assertLoggedOnly(logger, err);
+        });
     });
 
     suite("parseAllFmlFiles when the validation server cannot start (#283)", () => {
