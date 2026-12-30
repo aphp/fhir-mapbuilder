@@ -75,6 +75,18 @@ suite("FmlValidation", () => {
             assert.deepStrictEqual(warn.firstCall.args, [MISSING_WARNING]);
         });
 
+        test("validates the map open when the command starts, even if the user opens another one meanwhile", async () => {
+            sinon.stub(window, "showInformationMessage");
+            load.callsFake(async () => {
+                window.activeTextEditor = { document: { uri: { fsPath: "/ws/other.fml" } } };
+                return { ok: true, data: LOADED };
+            });
+            await val.validateAfterLoadingPackage();
+            assert.deepStrictEqual((server.validateStructureMap as sinon.SinonStub).args, [
+                ["/ws/map.fml", Uri.file("/data/in.json").fsPath],
+            ]);
+        });
+
         test("shows one error, followed by its cause, and validates nothing when nothing was loaded", async () => {
             const err = sinon.stub(window, "showErrorMessage");
             load.resolves({ ok: false, message: "HTTP 500" });

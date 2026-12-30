@@ -73,7 +73,7 @@ After few seconds, the results are available in the **fml-generated** folder.
 ### Load current package and Validate StructureMap
 
 1. Select the "Load current package and Validate StructureMap" option
-2. the package.tgz file available in the output folder is automatically loaded in the matchbox-engine, then all the fml files in the repo are parsed again. If the package cannot be loaded, the command stops there.
+2. the package.tgz file available in the output folder is automatically loaded in the matchbox-engine, then all the fml files in the repo are parsed again. If the package cannot be loaded, the command stops there. The fml file open when the command starts is the one validated, even if you open another one meanwhile.
 3. Select the json test file
 
 After few seconds, the results are available in the **fml-generated** folder.
