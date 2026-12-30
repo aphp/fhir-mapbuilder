@@ -46,9 +46,12 @@ export class FmlValidation {
         };
     }
 
-    /** Loads the package, then validates as {@link validateWithPossibilityToChooseFiles}. */
+    /** Loads the package, then validates the map that was open when the command started. */
     public async validateAfterLoadingPackage(): Promise<void> {
-        await this.workingPackage.loadThenValidate(this.loadView, () => this.validateWithPossibilityToChooseFiles());
+        const editor = window.activeTextEditor;
+        await this.workingPackage.loadThenValidate(this.loadView, () =>
+            this.validateWithPossibilityToChooseFiles(editor),
+        );
     }
 
     public async validateWithDefaultFiles(): Promise<void> {
@@ -57,11 +60,10 @@ export class FmlValidation {
         await this.run({ map: window.activeTextEditor?.document.uri.fsPath ?? "", data: getDataFile() });
     }
 
-    public async validateWithPossibilityToChooseFiles(): Promise<void> {
+    public async validateWithPossibilityToChooseFiles(editor = window.activeTextEditor): Promise<void> {
         logData("Start validation", this.logger);
         this.initConfig();
         await this.checkPackagePathWarningMessage();
-        const editor = window.activeTextEditor;
         const data = await pickDataFile();
         if (editor && data !== undefined) {
             await this.run({ map: editor.document.uri.fsPath, data });
