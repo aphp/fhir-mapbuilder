@@ -182,7 +182,7 @@ class ValidationRunsTest {
         assertThat(run.qualityReportFile())
                 .hasValueSatisfying(qa -> assertThat(qa)
                         .hasFileName("2026_12_08_10_15_30_qa.json")
-                        .hasContent(FileUtils.serializeListObject(List.of(finding))));
+                        .hasContent(AnswerJson.of(List.of(finding))));
     }
 
     @Test

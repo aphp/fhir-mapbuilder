@@ -1,6 +1,7 @@
 package fr.aphp.mapbuilder.config;
 
-import fr.aphp.mapbuilder.problems.ValidationServerProblem;
+import fr.aphp.mapbuilder.core.AnswerJson;
+import fr.aphp.mapbuilder.core.ValidationServerProblem;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -10,13 +11,10 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.HexFormat;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Rejects every request that does not carry the API token, except {@code /health}, with the {@code token-rejected}
@@ -35,7 +33,6 @@ public class ApiTokenFilter extends OncePerRequestFilter {
     private static final String OPEN_PATH = "/health";
     private static final int GENERATED_TOKEN_BYTES = 32;
     private static final SecureRandom RANDOM = new SecureRandom();
-    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final byte[] token;
 
@@ -70,14 +67,9 @@ public class ApiTokenFilter extends OncePerRequestFilter {
     // an OAuth discovery (ADR 0011)
     private static void reject(HttpServletResponse response) throws IOException {
         ValidationServerProblem problem = ValidationServerProblem.tokenRejected();
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("type", problem.typeUri());
-        body.put("title", problem.title());
-        body.put("status", problem.status());
-        body.put("detail", problem.detail());
         response.setStatus(problem.status());
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        response.getWriter().write(JSON.writeValueAsString(body));
+        response.getWriter().write(AnswerJson.of(problem));
     }
 }

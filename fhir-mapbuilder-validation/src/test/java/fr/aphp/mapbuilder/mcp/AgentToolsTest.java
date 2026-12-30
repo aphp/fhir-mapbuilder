@@ -9,6 +9,7 @@ import static org.mockito.Mockito.mock;
 import fr.aphp.mapbuilder.core.Engine;
 import fr.aphp.mapbuilder.core.FhirPathEvaluations;
 import fr.aphp.mapbuilder.core.ValidationRuns;
+import fr.aphp.mapbuilder.core.model.ParsingError;
 import io.modelcontextprotocol.json.McpJsonDefaults;
 import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecification;
 import io.modelcontextprotocol.spec.McpError;
@@ -41,6 +42,27 @@ class AgentToolsTest {
                             error -> assertThat(error.getJsonRpcError().message())
                                     .isEqualTo("Unexpected error. See the validation server logs."));
         }
+    }
+
+    @Test
+    void aDomainProblem_isAToolResult_withoutTheHttpStatus() throws Exception {
+        doThrow(new ParsingError("m", "Found \"tgt\"", 7, 18, null)).when(runs).parse("a");
+
+        McpSchema.CallToolResult result = call("parse_structure_map", Map.of("source", "a"));
+
+        assertThat(result.isError()).isTrue();
+        assertThat(result.structuredContent())
+                .isEqualTo(Map.of(
+                        "type",
+                        "urn:fhir-mapbuilder:problem:fml-syntax",
+                        "title",
+                        "FML syntax error",
+                        "detail",
+                        "Found \"tgt\"",
+                        "line",
+                        7,
+                        "column",
+                        18));
     }
 
     private McpSchema.CallToolResult call(String name, Map<String, Object> arguments) {

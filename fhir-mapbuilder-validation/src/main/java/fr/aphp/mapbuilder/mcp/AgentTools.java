@@ -1,15 +1,13 @@
 package fr.aphp.mapbuilder.mcp;
 
+import fr.aphp.mapbuilder.core.AnswerJson;
 import fr.aphp.mapbuilder.core.Engine;
 import fr.aphp.mapbuilder.core.FhirPathEvaluations;
-import fr.aphp.mapbuilder.core.FhirPathJson;
 import fr.aphp.mapbuilder.core.FhirPathRequest;
-import fr.aphp.mapbuilder.core.PackageLoadJson;
 import fr.aphp.mapbuilder.core.ResultReport;
-import fr.aphp.mapbuilder.core.RunJson;
 import fr.aphp.mapbuilder.core.RunResult;
 import fr.aphp.mapbuilder.core.ValidationRuns;
-import fr.aphp.mapbuilder.problems.ValidationServerProblem;
+import fr.aphp.mapbuilder.core.ValidationServerProblem;
 import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.json.TypeRef;
 import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecification;
@@ -119,7 +117,7 @@ public final class AgentTools {
                 (context, request) -> answer(() -> {
                     RunResult run = runs.run(
                             argument(request, "source"), argument(request, "data"), argument(request, "output"));
-                    return json.readValue(RunJson.of(run), OBJECT);
+                    return json.readValue(AnswerJson.of(run), OBJECT);
                 }));
     }
 
@@ -228,7 +226,7 @@ public final class AgentTools {
         return new SyncToolSpecification(
                 tool,
                 (context, request) -> answer(() -> json.readValue(
-                        FhirPathJson.of(
+                        AnswerJson.of(
                                 evaluations.evaluate(json.convertValue(request.arguments(), FhirPathRequest.class))),
                         OBJECT)));
     }
@@ -256,8 +254,8 @@ public final class AgentTools {
                 .build();
         return new SyncToolSpecification(
                 tool,
-                (context, request) -> answer(() ->
-                        json.readValue(PackageLoadJson.of(engine.loadPackage(argument(request, "path"))), OBJECT)));
+                (context, request) -> answer(
+                        () -> json.readValue(AnswerJson.of(engine.loadPackage(argument(request, "path"))), OBJECT)));
     }
 
     @FunctionalInterface
@@ -285,17 +283,18 @@ public final class AgentTools {
                         .build();
             }
             problem.logTo(log, failure);
+            Map<String, Object> structured = structured(problem);
             return CallToolResult.builder()
-                    .addTextContent(text(problem))
-                    .structuredContent(structured(problem))
+                    .addTextContent(text(problem, structured))
+                    .structuredContent(structured)
                     .isError(true)
                     .build();
         }
     }
 
     // Many clients only show the text of an error to the agent, which needs what it can choose from, or what is missing
-    private String text(ValidationServerProblem problem) {
-        Map<String, Object> help = new LinkedHashMap<>(problem.members());
+    private String text(ValidationServerProblem problem, Map<String, Object> structured) {
+        Map<String, Object> help = new LinkedHashMap<>(structured);
         help.keySet().retainAll(List.of("candidates", "suggestion", "mapNotUsed", "missingDefinitions"));
 
         String position =
@@ -308,13 +307,15 @@ public final class AgentTools {
         }
     }
 
-    private static Map<String, Object> structured(ValidationServerProblem problem) {
-        Map<String, Object> structured = new LinkedHashMap<>();
-        structured.put("type", problem.typeUri());
-        structured.put("title", problem.title());
-        structured.put("detail", problem.detail());
-        structured.putAll(problem.members());
-        return structured;
+    // Without the HTTP status, which means nothing here
+    private Map<String, Object> structured(ValidationServerProblem problem) {
+        try {
+            Map<String, Object> structured = new LinkedHashMap<>(json.readValue(AnswerJson.of(problem), OBJECT));
+            structured.remove("status");
+            return structured;
+        } catch (IOException impossible) {
+            throw new UncheckedIOException(impossible);
+        }
     }
 
     private static String argument(McpSchema.CallToolRequest request, String name) {

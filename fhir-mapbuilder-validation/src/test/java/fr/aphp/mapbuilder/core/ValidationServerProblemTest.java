@@ -1,4 +1,4 @@
-package fr.aphp.mapbuilder.problems;
+package fr.aphp.mapbuilder.core;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
