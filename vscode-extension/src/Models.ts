@@ -26,14 +26,6 @@ export type SushiConfiguration = {
     canonical?: string;
 };
 
-export type UserDefinition = {
-    url: string;
-    alias?: string;
-    as?: string;
-    type?: string;
-    name?: string;
-};
-
 export type FhirSettings = {
     url: string;
     authenticationType?: string;

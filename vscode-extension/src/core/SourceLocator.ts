@@ -9,6 +9,7 @@
  * hyphens dropped). This is a lexical scan, not an FML parser (ADR 0010): it only skips comments and quoted text and
  * counts braces and semicolons.
  */
+import { groupDeclarations, isGroupDeclaration, tokenize, type Token } from "./FmlTokens";
 
 /** A map diagram node: a group, or a rule of a group, by the names the StructureMap gives them. */
 export interface SourceReference {
@@ -22,27 +23,6 @@ export interface SourceRange {
     end: number;
 }
 
-interface Token extends SourceRange {
-    text: string;
-}
-
-// One alternative per kind of lexeme, tried at each position. Whitespace and comments (the first group) are skipped.
-// Quoted text is one token, backslash escapes included: string constants ('…'), quoted names ("…") and FHIRPath
-// delimited identifiers (`…`). An unclosed comment or quoted text runs to the end of the text, as while typing.
-const LEXEME =
-    /(\s+|\/\/.*|\/\*[\s\S]*?(?:\*\/|$))|'(?:\\[\s\S]|[^'\\])*'?|"(?:\\[\s\S]|[^"\\])*"?|`(?:\\[\s\S]|[^`\\])*`?|\w+|[\s\S]/y;
-
-function tokenize(fml: string): Token[] {
-    const tokens: Token[] = [];
-    const lexeme = new RegExp(LEXEME);
-    for (let match = lexeme.exec(fml); match; match = lexeme.exec(fml)) {
-        if (match[1] === undefined) {
-            tokens.push({ text: match[0], start: match.index, end: lexeme.lastIndex });
-        }
-    }
-    return tokens;
-}
-
 // The name the parser keeps for a rule written `"…";`: HAPI's StructureMapUtilities stores
 // fixName(readConstant(…)), the quoted text with its escapes resolved and its hyphens dropped.
 function ruleName(quoted: string): string {
@@ -53,16 +33,6 @@ function ruleName(quoted: string): string {
             escaped.length > 1 ? String.fromCharCode(parseInt(escaped.slice(1), 16)) : (escapes[escaped] ?? escaped),
         )
         .replace(/-/g, "");
-}
-
-// Whether tokens[i] opens a group declaration, `group <name>(`, of any name or of the one given.
-function isGroupDeclaration(tokens: Token[], i: number, name?: string): boolean {
-    return (
-        tokens[i].text === "group" &&
-        tokens[i + 1] !== undefined &&
-        (name === undefined || tokens[i + 1].text === name) &&
-        tokens[i + 2]?.text === "("
-    );
 }
 
 /**
@@ -117,7 +87,7 @@ export function locate(fmlText: string, reference: SourceReference): SourceRange
 /** The names of the groups the text declares, in its order, each once. */
 export function groupNames(fmlText: string): string[] {
     const tokens = tokenize(fmlText);
-    return [...new Set(tokens.flatMap((_, i) => (isGroupDeclaration(tokens, i) ? [tokens[i + 1].text] : [])))];
+    return [...new Set(groupDeclarations(tokens).map((i) => tokens[i + 1].text))];
 }
 
 /** The name of the group the offset is in, from its declaration to the end of its body; undefined outside any group. */

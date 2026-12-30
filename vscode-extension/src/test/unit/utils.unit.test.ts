@@ -18,11 +18,6 @@ import {
     getDataFile,
     isEmptyOrBlank,
     logData,
-    retrieveLines,
-    retrieveNameAndAlias,
-    retrieveSourceAndTargetFromGroup,
-    retrieveType,
-    retrieveUrlAliasAs,
     testPath,
 } from "../../utils";
 import { setConfig, window } from "./vscode.mock";
@@ -40,51 +35,6 @@ suite("utils", () => {
     teardown(standardTeardown);
 
     suite("string parsing helpers", () => {
-        test("retrieveLines keeps only lines starting with the prefix", () => {
-            const lines = ["uses a", "group g", "uses b", "  uses c"];
-            assert.deepStrictEqual(retrieveLines(logger, lines, "uses"), ["uses a", "uses b"]);
-        });
-
-        test("retrieveSourceAndTargetFromGroup splits the parenthesised list", () => {
-            assert.deepStrictEqual(retrieveSourceAndTargetFromGroup(logger, "group x(a, b)"), ["a", "b"]);
-        });
-
-        test("retrieveSourceAndTargetFromGroup with no parentheses yields one empty entry", () => {
-            assert.deepStrictEqual(retrieveSourceAndTargetFromGroup(logger, "group x"), [""]);
-        });
-
-        test("retrieveNameAndAlias parses a source line", () => {
-            assert.deepStrictEqual(retrieveNameAndAlias(logger, "source patient : Patient"), [
-                "patient",
-                "Patient",
-                "source",
-            ]);
-        });
-
-        test("retrieveNameAndAlias parses a target line", () => {
-            assert.deepStrictEqual(retrieveNameAndAlias(logger, "target bundle : Bundle"), [
-                "bundle",
-                "Bundle",
-                "target",
-            ]);
-        });
-
-        test("retrieveUrlAliasAs reads uses/alias/as tokens", () => {
-            assert.deepStrictEqual(retrieveUrlAliasAs(logger, 'uses "http://acme/Patient" alias Pat as source'), [
-                "http://acme/Patient",
-                "Pat",
-                "source",
-            ]);
-        });
-
-        test("retrieveUrlAliasAs leaves alias/as empty when only uses is present", () => {
-            assert.deepStrictEqual(retrieveUrlAliasAs(logger, 'uses "http://acme/Obs"'), ["http://acme/Obs", "", ""]);
-        });
-
-        test("retrieveType returns the last url segment", () => {
-            assert.strictEqual(retrieveType(logger, "http://acme/fhir/StructureDefinition/Patient"), "Patient");
-        });
-
         test("isEmptyOrBlank", () => {
             assert.strictEqual(isEmptyOrBlank(""), true);
             assert.strictEqual(isEmptyOrBlank("   "), true);
