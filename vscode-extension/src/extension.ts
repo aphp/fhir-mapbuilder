@@ -67,7 +67,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<{
     // Every parse of a map, published once (#312): the diagnostics show its syntax error
     watcher.mapParse.onParsed((file, result) => diagnostics.update(file, result));
     addMapDiagramCommand(watcher.mapParse, context);
-    registerFhirPathEvaluation(validationServer, context);
+    registerFhirPathEvaluation(validationServer, (missing) => newValidation().offerToLoadPackage(missing), context);
     addAgentTools(config, validationServer, context);
 
     // Start at launch, without holding up the activation

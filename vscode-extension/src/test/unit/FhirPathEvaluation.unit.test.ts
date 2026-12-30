@@ -35,6 +35,7 @@ suite("FhirPathEvaluation", () => {
     let pick: sinon.SinonStub;
     let showError: sinon.SinonStub;
     let show: sinon.SinonStub;
+    let offerToLoad: sinon.SinonStub;
     let command: FhirPathEvaluation;
     let cursor: string;
 
@@ -82,7 +83,8 @@ suite("FhirPathEvaluation", () => {
         showError = sinon.stub(window, "showErrorMessage");
         sinon.stub(workspace, "openTextDocument").resolves("the document");
         show = sinon.stub(window, "showTextDocument").resolves();
-        command = new FhirPathEvaluation({ evaluateFhirPath: evaluate } as unknown as ValidationServer);
+        offerToLoad = sinon.stub().resolves(false);
+        command = new FhirPathEvaluation({ evaluateFhirPath: evaluate } as unknown as ValidationServer, offerToLoad);
     });
 
     teardown(() => {
@@ -558,6 +560,56 @@ suite("FhirPathEvaluation", () => {
             await command.run();
             assert.strictEqual(info.calledOnce, true);
             assert.strictEqual(evaluate.callCount, 3);
+        });
+    });
+
+    suite("definition of the data file missing", () => {
+        const MISSING = [{ url: "ehr", mode: "source" }];
+        const FAILURE = {
+            ok: false,
+            message: "the server's text",
+            problem: { type: "definition-missing", detail: "the server's text", missingDefinitions: MISSING },
+        };
+
+        test("offers to load the package, and only that, until the user accepts", async () => {
+            evaluate.resolves(FAILURE);
+            await command.run();
+            assert.deepStrictEqual(offerToLoad.args, [[MISSING]]);
+            assert.strictEqual(evaluate.callCount, 1);
+            assert.strictEqual(showError.called, false);
+            assert.strictEqual(show.called, false);
+        });
+
+        test("evaluates the same request again once the package is loaded, without asking again", async () => {
+            offerToLoad.resolves(true);
+            evaluate.onFirstCall().resolves(FAILURE);
+            await command.run();
+            assert.deepStrictEqual(evaluate.secondCall.args, evaluate.firstCall.args);
+            assert.strictEqual(input.callCount, 1);
+            assert.strictEqual(pickFile.callCount, 1);
+            assert.deepStrictEqual(shown().items, ITEMS);
+        });
+
+        test("goes on to the variables once the package is loaded", async () => {
+            offerToLoad.resolves(true);
+            evaluate.onFirstCall().resolves(FAILURE);
+            evaluate.onSecondCall().resolves(unbound(["x"]));
+            pick.resolves("string");
+            input.onSecondCall().resolves("typed");
+            await command.run();
+            assert.deepStrictEqual(evaluate.thirdCall.args[0].variables, { x: { type: "string", value: "typed" } });
+            assert.deepStrictEqual(shown().items, ITEMS);
+        });
+
+        test("says that the package does not help, without offering it again", async () => {
+            offerToLoad.resolves(true);
+            evaluate.resolves(FAILURE);
+            await command.run();
+            assert.strictEqual(offerToLoad.callCount, 1);
+            assert.strictEqual(evaluate.callCount, 2);
+            assert.deepStrictEqual(showError.args, [
+                ["The package was loaded, but it does not contain StructureDefinition ehr."],
+            ]);
         });
     });
 

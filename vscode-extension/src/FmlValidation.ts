@@ -102,7 +102,7 @@ export class FmlValidation {
                 window.showErrorMessage(stillMissingMessage(missing));
             } else if (missing) {
                 // Not awaited either
-                void this.offerToLoadPackage(missing, inputs);
+                void this.runOnceLoaded(missing, inputs);
             } else {
                 window.showErrorMessage(`Validation error occurred: ${result.message}`);
             }
@@ -110,13 +110,18 @@ export class FmlValidation {
     }
 
     // Resolves once the message is closed, or the new run is over
-    private async offerToLoadPackage(missing: MissingDefinition[], inputs: RunInputs): Promise<void> {
-        if ((await window.showErrorMessage(missingMessage(missing), LOAD_AND_RUN_AGAIN)) !== LOAD_AND_RUN_AGAIN) {
-            return;
-        }
-        if ((await this.checkPackagePath()) && (await this.loadPackage())) {
+    private async runOnceLoaded(missing: MissingDefinition[], inputs: RunInputs): Promise<void> {
+        if (await this.offerToLoadPackage(missing)) {
             await this.run(inputs, true);
         }
+    }
+
+    /** Names the missing definitions and offers to load the package: whether it was loaded. */
+    public async offerToLoadPackage(missing: MissingDefinition[]): Promise<boolean> {
+        if ((await window.showErrorMessage(missingMessage(missing), LOAD_AND_RUN_AGAIN)) !== LOAD_AND_RUN_AGAIN) {
+            return false;
+        }
+        return (await this.checkPackagePath()) && (await this.loadPackage());
     }
 
     private initConfig() {

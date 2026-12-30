@@ -9,7 +9,8 @@ import { ServerAddress, serverAddress } from "./ServerAddress";
  * error, in the FML or in a FHIRPath expression, has them. `unboundVariables` names the variables of a FHIRPath
  * expression that have no value. When the request named the map, `candidates` says what each of them can be,
  * `suggestion` how to change the map to get some, and `mapNotUsed` why the map could not be used (#382).
- * `missingDefinitions` lists the definitions a `definition-missing` map lacks, the blocking one first; it is never empty.
+ * `missingDefinitions` lists the definitions a `definition-missing` map or data file lacks, the blocking one first; it is
+ * never empty.
  */
 export type ServerProblemType =
     | "fml-syntax"
@@ -58,9 +59,9 @@ export interface VariableCandidate {
     value?: string;
 }
 
-/** A source or target structure of a map that is not in the loaded packages (#377). */
+/** A source or target structure of a map, or the type of a data file, that is not in the loaded packages (#377). */
 export interface MissingDefinition {
-    /** The canonical URL. */
+    /** The canonical URL, or the `resourceType` of the data file, which may be a name. */
     url: string;
     mode: "source" | "target";
 }
