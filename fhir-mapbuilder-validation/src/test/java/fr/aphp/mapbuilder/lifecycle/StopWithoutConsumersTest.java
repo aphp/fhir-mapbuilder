@@ -107,6 +107,18 @@ class StopWithoutConsumersTest {
     }
 
     @Test
+    void theConsumers_areThoseDeclared_neitherWithdrawnNorExpired() {
+        consumers.declare("crashed");
+        pass(40);
+        consumers.declare("open");
+        consumers.declare("closed");
+        consumers.withdraw("closed");
+        assertThat(consumers.ids()).containsExactlyInAnyOrder("crashed", "open");
+        now += Duration.ofSeconds(20).toNanos();
+        assertThat(consumers.ids()).containsExactly("open");
+    }
+
+    @Test
     void anUnknownConsumer_mayWithdraw() {
         consumers.declare("known");
         consumers.withdraw("unknown");

@@ -264,6 +264,7 @@ suite("extension activation", () => {
                 "fhirMapBuilder.CopyMcpServerConfiguration",
                 "fhirMapBuilder.EvaluateFhirPath",
                 "fhirMapBuilder.InsertTemplate",
+                "fhirMapBuilder.RestartValidationServer",
                 "fhirMapBuilder.ShowMapDiagram",
                 "fhirMapBuilder.Validation",
                 "fhirMapBuilder.ValidationAfterLoadingPackage",
@@ -301,6 +302,157 @@ suite("extension activation", () => {
 
             assert.ok((spawn.firstCall.args[1] as string[]).includes("-Dserver.port=9555"));
             assert.ok(get.getCalls().every((c) => (c.args[0] as string).startsWith("http://127.0.0.1:9555/")));
+        });
+    });
+
+    suite("the restart of the server (ADR 0013)", () => {
+        const RESTART = "fhirMapBuilder.RestartValidationServer";
+        let handlers: Map<string, () => Promise<void>>;
+        let warn: sinon.SinonStub;
+
+        setup(() => {
+            handlers = new Map();
+            sinon.stub(commands, "registerCommand").callsFake((id: unknown, handler: unknown) => {
+                handlers.set(id as string, handler as () => Promise<void>);
+                return { dispose: () => {} };
+            });
+            warn = sinon.stub(window, "showWarningMessage").resolves(undefined);
+            running = true;
+            get.withArgs(sinon.match(/\/shutdown$/)).callsFake(async () => {
+                running = false;
+                return { status: 200, data: "" };
+            });
+        });
+
+        function serverSays(consumers: string[], launchId: string | null): void {
+            get.withArgs(sinon.match(/\/server$/)).resolves({ status: 200, data: { consumers, launchId } });
+        }
+
+        test("the command restarts at once without other windows, with the settings of the moment", async () => {
+            serverSays([], null);
+            await activate(contextWithSecrets("t").context);
+            await settle();
+            setConfig("javaVmArgs", "-Xmx8g");
+
+            await handlers.get(RESTART)!();
+
+            assert.strictEqual(warn.called, false);
+            assert.ok((spawn.firstCall.args[1] as string[]).includes("-Xmx8g"));
+            assert.strictEqual(showInfo.calledWith("Validation server restarted"), true);
+        });
+
+        test("the maps are parsed again by the new server", async () => {
+            const folder = fs.mkdtempSync(path.join(os.tmpdir(), "fml-429-"));
+            try {
+                fs.writeFileSync(path.join(folder, "a.fml"), 'map "x" = "x"');
+                setWorkspaceFolders([folder]);
+                serverSays([], null);
+                await activate(contextWithSecrets("t").context);
+                await settle();
+                const parsed = () => callsTo("/api/matchbox/parse").filter((c) => /source=/.test(c.args[0])).length;
+                const before = parsed();
+
+                await handlers.get(RESTART)!();
+
+                assert.strictEqual(parsed(), before + 1);
+            } finally {
+                fs.rmSync(folder, { recursive: true, force: true });
+            }
+        });
+
+        test("the command says how many other windows use the server, and stops nothing unless confirmed", async () => {
+            serverSays(["one", "two"], null);
+            await activate(contextWithSecrets("t").context);
+            await settle();
+
+            await handlers.get(RESTART)!();
+            assert.match(warn.firstCall.args[0] as string, /^2 other VS Code windows use the validation server/);
+            assert.deepStrictEqual(warn.firstCall.args[1], { modal: true });
+            assert.strictEqual(callsTo("/shutdown").length, 0);
+
+            warn.resolves("Restart");
+            await handlers.get(RESTART)!();
+            assert.strictEqual(callsTo("/shutdown").length, 1);
+            assert.strictEqual(spawn.calledOnce, true);
+        });
+
+        test("a restart that fails says why, with a Show log button", async () => {
+            serverSays([], null);
+            await activate(contextWithSecrets("t").context);
+            await settle();
+            spawnSync.returns({ stderr: 'openjdk version "16.0.2"' });
+            showError.resolves("Show log");
+            const show = sinon.stub(UiConstants.detailsChannel, "show");
+
+            await handlers.get(RESTART)!();
+
+            assert.match(showError.firstCall.args[0] as string, /could not be restarted: Invalid Java version/);
+            assert.strictEqual(show.calledOnce, true);
+        });
+
+        test("a server of another version is offered a restart, once, and is left alone otherwise", async () => {
+            serverSays([], "0.0.1+000000000000");
+            await activate(contextWithSecrets("t").context);
+            await settle();
+
+            assert.strictEqual(warn.callCount, 1);
+            assert.match(warn.firstCall.args[0] as string, /comes from another version of the extension/);
+            assert.strictEqual(callsTo("/shutdown").length, 0);
+        });
+
+        test("the button of the offer restarts the server", async () => {
+            serverSays([], "0.0.1+000000000000");
+            warn.resolves("Restart");
+            await activate(contextWithSecrets("t").context);
+            await settle();
+
+            assert.strictEqual(callsTo("/shutdown").length, 1);
+            assert.strictEqual(spawn.calledOnce, true);
+        });
+
+        test("a server that cannot say who uses it is not restarted without the user's word", async () => {
+            get.withArgs(sinon.match(/\/server$/)).resolves({ status: 404, data: "" });
+            await activate(contextWithSecrets("t").context);
+            await settle();
+            warn.resetHistory();
+
+            await handlers.get(RESTART)!();
+
+            assert.match(warn.firstCall.args[0] as string, /^Other VS Code windows may use the validation server/);
+            assert.strictEqual(callsTo("/shutdown").length, 0);
+        });
+
+        test("nothing is offered once the user has run the command, which may be what activated the extension", async () => {
+            serverSays([], "0.0.1+000000000000");
+            await activate(contextWithSecrets("t").context);
+            const restarted = handlers.get(RESTART)!();
+            await settle();
+            await restarted;
+
+            assert.strictEqual(warn.called, false);
+            assert.strictEqual(spawn.calledOnce, true);
+        });
+
+        test("an offer left open does nothing once the server has been restarted", async () => {
+            serverSays([], "0.0.1+000000000000");
+            let click!: (choice: string) => void;
+            warn.returns(new Promise((resolve) => (click = resolve)));
+            await activate(contextWithSecrets("t").context);
+            await settle();
+            await handlers.get(RESTART)!();
+            serverSays([], null);
+
+            click("Restart");
+            await settle();
+
+            assert.strictEqual(callsTo("/shutdown").length, 1);
+        });
+
+        test("a jar started by hand is not offered a restart", async () => {
+            serverSays([], null);
+            await activate(contextWithSecrets("t").context);
+            await settle();
+            assert.strictEqual(warn.called, false);
         });
     });
 

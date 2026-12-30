@@ -133,6 +133,11 @@
         "category": "FHIR MapBuilder"
       },
       {
+        "command": "fhirMapBuilder.RestartValidationServer",
+        "title": "Restart Validation Server",
+        "category": "FHIR MapBuilder"
+      },
+      {
         "command": "fhirMapBuilder.ShowMapDiagram",
         "title": "Open Map Diagram to the Side",
         "category": "FHIR MapBuilder",

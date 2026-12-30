@@ -246,6 +246,24 @@ server is not a consumer. Without this property, the server takes the declaratio
 curl -X PUT -H "X-MapBuilder-Token: $MAPBUILDER_API_TOKEN" "http://localhost:8080/consumers/my-window"
 ```
 
+### Server State
+
+#### Endpoint: GET /server
+
+**Response:**
+
+- ```200 OK``` - The identifiers of the server consumers, and the launch identifier the extension gave with
+  `-Dmapbuilder.launch-id`, `null` for a jar started by hand. The extension reads it to know whether the server has its
+  version and its Java settings; it does not hold their values.
+
+  ```json
+  { "consumers": ["4f1c…"], "launchId": "1.15.0+9b74c9897bac" }
+  ```
+
+```shell
+curl -X GET -H "X-MapBuilder-Token: $MAPBUILDER_API_TOKEN" "http://localhost:8080/server"
+```
+
 ### Shutdown Application
 
 #### Endpoint: GET /shutdown

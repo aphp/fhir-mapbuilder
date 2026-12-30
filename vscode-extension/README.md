@@ -101,8 +101,12 @@ The same setting changes the limits of a transformation, 1,000,000 rules and 60 
 `-Dmapbuilder.transform.max-rules=5000000 -Dmapbuilder.transform.max-millis=300000` raises both, and `0` removes a
 limit. An error that names one of these properties means that its limit stopped the transformation.
 
-* A server that is already running keeps its settings, even when the window is reloaded: close every VS Code window that
-  uses it, wait until it has stopped, then open them again.
+* A server that is already running keeps its settings, even when the window is reloaded. Run the command **FHIR MapBuilder:
+  Restart Validation Server** to apply a change to `javaVmArgs` or `javaExecutablePath`, or after an update of the
+  extension. It needs no window reload, except for a new `port`. When other VS Code windows use the server, it says how
+  many and asks you to confirm; so it does when it runs a version too old to know them.
+* The extension offers this restart when it finds a server of another version or with other Java settings, never on its
+  own. The windows of projects with different settings share one server: the last restart decides.
 * The engine is shared by every VS Code window and every agent. With a higher limit, a slow map makes them wait until it
   ends.
 * A value that is not a whole number, 0 or more, stops the server at startup: see the "FHIR MapBuilder Service" output.

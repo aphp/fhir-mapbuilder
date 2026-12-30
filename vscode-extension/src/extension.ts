@@ -16,7 +16,8 @@ import { PackageCache } from "./PackageCache";
 import { serverAddress } from "./ServerAddress";
 import { SushiConfigWatcher } from "./SushiConfigWatcher";
 import { notifyTokenMismatch } from "./TokenMismatch";
-import { ValidationServer, ValidationServerConfig } from "./ValidationServer";
+import { ServerRestart } from "./ServerRestart";
+import { LaunchSettings, ValidationServer, ValidationServerConfig } from "./ValidationServer";
 import { axiosHttpClient, childProcessLauncher, outputChannelLogger } from "./ValidationServerAdapters";
 import { UiConstants } from "./constants/UiConstants";
 import { isFmlFile, logData } from "./utils";
@@ -63,6 +64,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<{
     const diagnostics = new FmlDiagnostics(diagnosticCollection);
     watcher = new MapBuilderWatcher(detailsChannel, validationServer);
     const { mapParse, workingPackage } = watcher;
+    const parseAllMaps = watcher.parseAllFmlFiles.bind(watcher);
     // Every parse of a map, published once (#312): the diagnostics show its syntax error
     mapParse.onParsed((file, result) => diagnostics.update(file, result));
     const newValidation = () => new FmlValidation(principalChannel, validationServer, diagnostics, workingPackage);
@@ -73,12 +75,27 @@ export async function activate(context: vscode.ExtensionContext): Promise<{
     addMapDiagramCommand(mapParse, context);
     registerFhirPathEvaluation(validationServer, (missing) => newValidation().offerToLoadPackage(missing), context);
     addAgentTools(config, validationServer, context);
+    const serverRestart = new ServerRestart(
+        {
+            otherConsumers: () => validationServer.otherConsumers(),
+            launchDifference: () => validationServer.launchDifference(),
+            restart: () => validationServer.restart(readLaunchSettings()),
+        },
+        detailsChannel,
+        // The new engine has forgotten the maps that others import
+        parseAllMaps,
+    );
+    context.subscriptions.push(
+        vscode.commands.registerCommand("fhirMapBuilder.RestartValidationServer", () => serverRestart.run()),
+    );
 
     // Start at launch, without holding up the activation
     void validationServer.ensureRunning().then(async (result) => {
         if (result.ok) {
             if (result.data.started) {
                 void vscode.window.showInformationMessage("Validation server started");
+            } else {
+                await serverRestart.offer();
             }
         } else if (!tokenMismatchNotified) {
             const choice = await vscode.window.showErrorMessage(
@@ -100,18 +117,27 @@ export function deactivate(): Promise<unknown> | undefined {
     return server?.withdraw();
 }
 
-// Read once: a change to a FhirMapBuilder.* setting applies after a window reload
-function buildServerConfig(apiToken: string): ValidationServerConfig {
+// Read at activation, then at each restart of the server
+function readLaunchSettings(): LaunchSettings {
     const settings = vscode.workspace.getConfiguration(UiConstants.configName);
     const jarName = settings.get<string>("jarName") || DEFAULT_JAR_NAME;
     const extensionPath = vscode.extensions.getExtension(UiConstants.extensionPublisher)?.extensionPath ?? "";
-    const workspaceFolder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
     return {
-        port: Number(settings.get("port")) || DEFAULT_PORT,
         jarPath: path.join(extensionPath, "target", `${jarName}.jar`),
         javaPath: settings.get<string>("javaExecutablePath") || undefined,
         javaVmArgs: (settings.get<string>("javaVmArgs") ?? "").split(/\s+/).filter((arg) => arg.length > 0),
         includeWorkingPackage: settings.get<boolean>("IncludeWorkingPackage") ?? true,
+    };
+}
+
+// Read once: a change to the port applies after a window reload
+function buildServerConfig(apiToken: string): ValidationServerConfig {
+    const settings = vscode.workspace.getConfiguration(UiConstants.configName);
+    const workspaceFolder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    return {
+        ...readLaunchSettings(),
+        version: String(vscode.extensions.getExtension(UiConstants.extensionPublisher)?.packageJSON?.version ?? ""),
+        port: Number(settings.get("port")) || DEFAULT_PORT,
         packagePath: workspaceFolder ? path.join(workspaceFolder, "output", "package.tgz") : undefined,
         outputFolderParent: path.join(workspaceFolder ?? os.homedir(), "fml-generated"),
         apiToken,
@@ -122,7 +148,7 @@ function buildServerConfig(apiToken: string): ValidationServerConfig {
 const MCP_PROVIDER_ID = "fhirMapBuilder.agentTools";
 
 // The agent tools (ADR 0011): VS Code agents get a complete definition, built from the port setting and the token
-// alone, so no server has to run for it. No change event: the configuration is read once per window, and a definition
+// alone, so no server has to run for it. No change event: the port and the token are read once per window, and a definition
 // pointing at a new port would reach a server nobody started.
 function addAgentTools(
     config: ValidationServerConfig,
