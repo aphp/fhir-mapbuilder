@@ -110,4 +110,4 @@ design is recorded in [`docs/adr/`](docs/adr/).
 
 ## 📜 License
 
-MIT — see [LICENSE.md](LICENSE.md). Developed by David Ouagne.
+MIT — see [LICENSE.md](LICENSE.md). Design by David Ouagne.
